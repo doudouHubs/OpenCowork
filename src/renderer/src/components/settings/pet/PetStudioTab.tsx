@@ -16,6 +16,7 @@ import {
   SelectValue
 } from '@renderer/components/ui/select'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
+import { IPC } from '@renderer/lib/ipc/channels'
 import { getPetsDir, usePetSkinStore } from '@renderer/stores/pet-skin-store'
 import {
   PET_POSE_KEYS,
@@ -26,7 +27,12 @@ import {
 import { useProviderStore } from '@renderer/stores/provider-store'
 import { ensureProviderAuthReady } from '@renderer/lib/auth/provider-auth'
 import { streamNativeOpenAIImages } from '@renderer/lib/api/openai-images-provider'
-import type { ContentBlock, ProviderConfig, UnifiedMessage } from '@renderer/lib/api/types'
+import type {
+  ContentBlock,
+  ImageBlock,
+  ProviderConfig,
+  UnifiedMessage
+} from '@renderer/lib/api/types'
 
 interface ReferenceImage {
   data: string
@@ -47,6 +53,44 @@ interface GenerationState {
   results: Partial<Record<PetPoseKey, PoseResult>>
   errors: Partial<Record<PetPoseKey, string>>
   startedAt: number
+}
+
+interface PetChromaKeyResponse {
+  filePath?: string
+  mediaType?: string
+  data?: string
+  error?: string
+}
+
+async function prepareGeneratedPose(
+  source: ImageBlock['source'],
+  useChromaKey: boolean,
+  startedAt: number
+): Promise<PoseResult> {
+  if (!useChromaKey) {
+    return {
+      filePath: source.filePath,
+      dataUrl: source.data
+        ? `data:${source.mediaType ?? 'image/png'};base64,${source.data}`
+        : source.url,
+      ms: Date.now() - startedAt
+    }
+  }
+
+  // 第三方兼容 Provider 不保证原生 Alpha；绿幕图必须先完成色键验收才能进入宠物素材集。
+  const result = (await ipcClient.invoke(IPC.IMAGE_PET_CHROMA_KEY, {
+    filePath: source.filePath,
+    data: source.filePath ? undefined : source.data
+  })) as PetChromaKeyResponse | null
+  if (!result?.filePath || !result.data || result.error) {
+    throw new Error(result?.error ?? 'Green-screen removal did not produce a PNG image.')
+  }
+
+  return {
+    filePath: result.filePath,
+    dataUrl: `data:${result.mediaType ?? 'image/png'};base64,${result.data}`,
+    ms: Date.now() - startedAt
+  }
 }
 
 type ImageQuality = 'auto' | 'high' | 'medium' | 'low'
@@ -181,6 +225,8 @@ export function PetStudioTab(): React.JSX.Element {
       toast.error(t('studio.selectModelFirst'))
       return
     }
+    const useChromaKey = config.providerBuiltinId !== 'openai'
+    const backgroundMode = useChromaKey ? 'green-screen' : 'transparent'
 
     const controller = new AbortController()
     abortRef.current = controller
@@ -219,9 +265,12 @@ export function PetStudioTab(): React.JSX.Element {
                   data: refImage.data
                 }
               },
-              { type: 'text', text: buildPetPosePromptFromReference(pose, subject) }
+              {
+                type: 'text',
+                text: buildPetPosePromptFromReference(pose, subject, backgroundMode)
+              }
             ]
-          : buildPetPosePrompt(pose, subject)
+          : buildPetPosePrompt(pose, subject, backgroundMode)
         const messages: UnifiedMessage[] = [
           { id: nanoid(), role: 'user', content, createdAt: Date.now() }
         ]
@@ -232,14 +281,11 @@ export function PetStudioTab(): React.JSX.Element {
           signal: controller.signal
         })) {
           if (event.type === 'image_generated' && event.imageBlock?.source) {
-            const source = event.imageBlock.source
-            got = {
-              filePath: source.filePath,
-              dataUrl: source.data
-                ? `data:${source.mediaType ?? 'image/png'};base64,${source.data}`
-                : source.url,
-              ms: Date.now() - poseStartedAtRef.current
-            }
+            got = await prepareGeneratedPose(
+              event.imageBlock.source,
+              useChromaKey,
+              poseStartedAtRef.current
+            )
           } else if (event.type === 'image_error') {
             throw new Error(event.imageError?.message ?? t('studio.unknownError'))
           }

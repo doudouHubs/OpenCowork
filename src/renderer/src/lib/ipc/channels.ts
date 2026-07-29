@@ -321,6 +321,7 @@ export const IPC = {
 
   // Images
   IMAGE_PERSIST_GENERATED: 'image:persist-generated',
+  IMAGE_PET_CHROMA_KEY: 'image:pet-chroma-key',
   IMAGE_CREATE_GIF_FROM_GRID: 'image:create-gif-from-grid',
 
   // Video

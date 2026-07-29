@@ -7,6 +7,7 @@ import { getNativeWorker } from '../lib/native-worker'
 import { buildShellEnvironment } from './shell-environment'
 import { decodeMessagePackPayload, toMessagePackChannel } from '../../shared/messagepack/binary-ipc'
 import { registerMessagePackHandler } from './messagepack-handler'
+import { moveWindowsPathToRecycleBin } from '../lib/windows-recycle-bin'
 
 const ANSI_ESCAPE_RE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, 'g')
 const COMPACT_OUTPUT_CHAR_THRESHOLD = 6000
@@ -94,6 +95,16 @@ interface NativeShellAbortResult {
   success: boolean
   aborted: boolean
   error?: string | null
+}
+
+async function trashItem(targetPath: string): Promise<void> {
+  // Electron 36 的 shell.trashItem 在部分 Windows 环境会直接返回
+  // “Failed to perform delete operation”；Windows 改用系统 FileIO 回收站 API，其他平台保持原实现。
+  if (process.platform === 'win32') {
+    await moveWindowsPathToRecycleBin(targetPath)
+    return
+  }
+  await shell.trashItem(targetPath)
 }
 
 let shellOutputForwardingRegistered = false
@@ -521,7 +532,7 @@ export function registerShellHandlers(): void {
         return { error: `Path does not exist: ${resolvedPath}` }
       }
 
-      await shell.trashItem(resolvedPath)
+      await trashItem(resolvedPath)
       return { success: true }
     } catch (err) {
       return { error: String(err) }

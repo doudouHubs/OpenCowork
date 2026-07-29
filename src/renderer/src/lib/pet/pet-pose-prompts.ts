@@ -15,8 +15,17 @@ export const PET_POSE_KEYS = [
 
 export type PetPoseKey = (typeof PET_POSE_KEYS)[number]
 
+export type PetBackgroundMode = 'transparent' | 'green-screen'
+
 const STYLE_SUFFIX =
-  ' Simple flat 2D sticker style with soft cel shading and a clean thin dark outline, matching a kawaii sticker set. The exact same character design, colors and accessories in every image. True alpha-channel transparent background, no white die-cut border, no background pattern, no text, no ground shadow.'
+  ' Simple flat 2D sticker style with soft cel shading and a clean thin dark outline, matching a kawaii sticker set. The exact same character design, colors and accessories in every image.'
+
+const BACKGROUND_SUFFIX: Record<PetBackgroundMode, string> = {
+  transparent:
+    ' True alpha-channel transparent background, no white die-cut border, no background pattern, no text, no ground shadow.',
+  'green-screen':
+    ' Perfectly uniform solid chroma-key green (#00FF00) background covering the entire canvas. Use no gradient, texture, checkerboard, scenery, floor, cast shadow or green spill. Do not use green anywhere on the character, accessories or outline. No text.'
+}
 
 const POSE_PROMPTS: Record<PetPoseKey, string> = {
   idle: 'full body, side profile view standing calmly, facing right, relaxed content expression.',
@@ -36,16 +45,24 @@ const POSE_PROMPTS: Record<PetPoseKey, string> = {
   held: 'full body, front view, hanging in mid-air as if gently picked up by the scruff, hind legs dangling straight down, wide surprised round eyes.'
 }
 
-export function buildPetPosePrompt(pose: PetPoseKey, subject: string): string {
+export function buildPetPosePrompt(
+  pose: PetPoseKey,
+  subject: string,
+  backgroundMode: PetBackgroundMode = 'transparent'
+): string {
   const trimmed = subject.trim() || 'capybara'
-  return `A cute chibi cartoon ${trimmed} mascot character, ${POSE_PROMPTS[pose]}${STYLE_SUFFIX}`
+  return `A cute chibi cartoon ${trimmed} mascot character, ${POSE_PROMPTS[pose]}${STYLE_SUFFIX}${BACKGROUND_SUFFIX[backgroundMode]}`
 }
 
 /**
  * Edit-style prompt used when the user supplies a reference image: the image
  * pins the character design, the prompt only changes the pose.
  */
-export function buildPetPosePromptFromReference(pose: PetPoseKey, subject: string): string {
+export function buildPetPosePromptFromReference(
+  pose: PetPoseKey,
+  subject: string,
+  backgroundMode: PetBackgroundMode = 'transparent'
+): string {
   const subjectNote = subject.trim() ? ` The character is: ${subject.trim()}.` : ''
-  return `Keep the exact same character design, art style, colors and accessories as the reference image.${subjectNote} Change only the pose: the character is now shown ${POSE_PROMPTS[pose]} True alpha-channel transparent background, no white die-cut border, no background pattern, no text, no ground shadow.`
+  return `Keep the exact same character design, art style, colors and accessories as the reference image.${subjectNote} Change only the pose: the character is now shown ${POSE_PROMPTS[pose]}${BACKGROUND_SUFFIX[backgroundMode]}`
 }

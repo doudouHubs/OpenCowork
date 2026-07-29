@@ -665,17 +665,20 @@ function ensureDeferredIpcHandlers(): Promise<void> {
   deferredIpcHandlersPromise ??= runLoggedStartupStepAsync(
     'register_deferred_ipc_handlers',
     async () => {
-      const [terminalModule, sshModule, imageGifModule, migrationModule] = await Promise.all([
-        import('./ipc/terminal-handlers'),
-        import('./ipc/ssh-handlers'),
-        import('./ipc/image-gif-handlers'),
-        import('./ipc/migration-handlers')
-      ])
+      const [terminalModule, sshModule, imageGifModule, petChromaKeyModule, migrationModule] =
+        await Promise.all([
+          import('./ipc/terminal-handlers'),
+          import('./ipc/ssh-handlers'),
+          import('./ipc/image-gif-handlers'),
+          import('./ipc/pet-chroma-key-handlers'),
+          import('./ipc/migration-handlers')
+        ])
 
       terminalModule.registerTerminalHandlers()
       killAllTerminalSessions = terminalModule.killAllTerminalSessions
       closeAllSshSessions = sshModule.closeAllSshSessions
       imageGifModule.registerImageGifHandlers()
+      petChromaKeyModule.registerPetChromaKeyHandlers()
       migrationModule.registerMigrationHandlers()
       const { registerSeedanceVideoHandlers } = await import('./ipc/seedance-video-handlers')
       registerSeedanceVideoHandlers()

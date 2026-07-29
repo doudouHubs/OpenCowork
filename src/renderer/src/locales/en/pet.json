@@ -161,6 +161,9 @@
     "use": "Use",
     "inUse": "In use",
     "poseCount": "{{count}} poses",
+    "delete": "Delete pet skin",
+    "deleted": "Moved {{name}} to the recycle bin",
+    "deleteFailed": "Failed to delete pet skin",
     "openFolder": "Open folder",
     "refresh": "Refresh",
     "dropHint": "Each subfolder of ~/.open-cowork/pets is one pet. Drop in a folder containing pose images named idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (any subset works — missing poses fall back to the default capybara). An optional pet.json can set the display name."

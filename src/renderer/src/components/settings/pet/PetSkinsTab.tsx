@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, FolderOpen, Loader2, Monitor, PawPrint, RefreshCw, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@renderer/components/ui/button'
 import { Switch } from '@renderer/components/ui/switch'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
+import { IPC } from '@renderer/lib/ipc/channels'
 import { CapybaraSprite } from '@renderer/components/pet/CapybaraSprite'
 import { loadPetImageDataUrl } from '@renderer/components/pet/use-pet-skin-images'
 import { usePetSkinStore, type PetSkin } from '@renderer/stores/pet-skin-store'
@@ -40,6 +42,7 @@ export function PetSkinsTab(): React.JSX.Element {
   const scanning = usePetSkinStore((s) => s.scanning)
   const petsDir = usePetSkinStore((s) => s.petsDir)
   const { open, busy, toggle } = usePetWindowOpen()
+  const [deletingSkinId, setDeletingSkinId] = useState<string | null>(null)
 
   useEffect(() => {
     void usePetSkinStore.getState().scan()
@@ -54,15 +57,31 @@ export function PetSkinsTab(): React.JSX.Element {
   }
 
   const deleteSkin = async (skin: PetSkin): Promise<void> => {
-    await ipcClient.invoke('shell:trashPath', skin.path)
-    if (usePetSkinStore.getState().activeSkinId === skin.id) {
-      usePetSkinStore.getState().setActiveSkin(null)
+    if (deletingSkinId || scanning) return
+    setDeletingSkinId(skin.id)
+    try {
+      const result = (await ipcClient.invoke(IPC.SHELL_TRASH_PATH, skin.path)) as {
+        success?: boolean
+        error?: string
+      } | null
+      if (!result?.success) throw new Error(result?.error ?? t('studio.deleteFailed'))
+
+      if (usePetSkinStore.getState().activeSkinId === skin.id) {
+        usePetSkinStore.getState().setActiveSkin(null)
+      }
+      await usePetSkinStore.getState().scan()
+      void ipcClient.invoke('pet:sync', {
+        kind: 'skin',
+        payload: { activeSkinId: usePetSkinStore.getState().activeSkinId }
+      })
+      toast.success(t('studio.deleted', { name: skin.name }))
+    } catch (error) {
+      toast.error(t('studio.deleteFailed'), {
+        description: error instanceof Error ? error.message : String(error)
+      })
+    } finally {
+      setDeletingSkinId(null)
     }
-    await usePetSkinStore.getState().scan()
-    void ipcClient.invoke('pet:sync', {
-      kind: 'skin',
-      payload: { activeSkinId: usePetSkinStore.getState().activeSkinId }
-    })
   }
 
   return (
@@ -179,9 +198,15 @@ export function PetSkinsTab(): React.JSX.Element {
             size="sm"
             variant="ghost"
             className="h-7 px-2 text-muted-foreground hover:text-red-400"
+            title={t('studio.delete')}
+            disabled={scanning || deletingSkinId !== null}
             onClick={() => void deleteSkin(skin)}
           >
-            <Trash2 className="size-3.5" />
+            {deletingSkinId === skin.id ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Trash2 className="size-3.5" />
+            )}
           </Button>
         </div>
       ))}

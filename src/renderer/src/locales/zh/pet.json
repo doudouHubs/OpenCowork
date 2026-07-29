@@ -161,6 +161,9 @@
     "use": "使用",
     "inUse": "使用中",
     "poseCount": "{{count}} 个动作",
+    "delete": "删除宠物形象",
+    "deleted": "已将「{{name}}」移到回收站",
+    "deleteFailed": "删除宠物形象失败",
     "openFolder": "打开目录",
     "refresh": "刷新",
     "dropHint": "~/.open-cowork/pets 下的每个子目录就是一个宠物。把包含动作图片（idle.png、walk.png、sleep.png、beg.png、eat.png、munch.png、bathe.png、soak.png、swim.png、zen.png、play.png、held.png，可以只放一部分，缺失动作回退默认卡皮巴拉）的文件夹放进去，点「刷新」即可加载。可选的 pet.json 可设置显示名称。"
