@@ -28,6 +28,18 @@ import {
   sanitizePermissionPolicy,
   type PermissionPolicy
 } from '../../../shared/permission-policy'
+import {
+  clampCodeFontSize,
+  clampUiFontSize,
+  DEFAULT_CODE_FONT_FAMILY,
+  DEFAULT_CODE_FONT_SIZE,
+  DEFAULT_THEME_CONTRAST,
+  DEFAULT_UI_FONT_FAMILY,
+  DEFAULT_UI_FONT_SIZE,
+  sanitizeThemeContrast,
+  SYSTEM_UI_FONT_STACK,
+  type ThemeContrast
+} from '@renderer/lib/appearance-settings'
 
 export interface ModelBinding {
   providerId: string
@@ -88,6 +100,9 @@ export const DEFAULT_SHELL_EXECUTION_ENDPOINT: ShellExecutionEndpoint = 'auto'
 const LEGACY_DEFAULT_THEME_MODE = 'system' as const
 const LEGACY_DEFAULT_APP_THEME_PRESET: AppThemePreset = 'studio'
 const LEGACY_DEFAULT_SSH_TERMINAL_THEME_PRESET: SshTerminalThemePreset = 'graphite'
+// v31 的 Codex 预设在 Windows 上会跳过 Segoe UI；仅迁移这个精确旧值，避免覆盖用户自定义字体。
+const V31_CODEX_UI_FONT_STACK =
+  "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
 const V17_DEFAULT_THEME_MODE = 'dark' as const
 const V17_DEFAULT_APP_THEME_PRESET: AppThemePreset = 'mulberry'
 const V17_DEFAULT_SSH_TERMINAL_THEME_PRESET: SshTerminalThemePreset = 'mulberry'
@@ -409,8 +424,11 @@ interface SettingsStore {
 
   // Appearance Settings
   backgroundColor: string
-  fontFamily: string
-  fontSize: number
+  uiFontFamily: string
+  uiFontSize: number
+  codeFontFamily: string
+  codeFontSize: number
+  themeContrast: ThemeContrast
   animationsEnabled: boolean
   liveOutputAnimationStyle: LiveOutputAnimationStyle
   toolbarCollapsedByDefault: boolean
@@ -536,8 +554,11 @@ export const useSettingsStore = create<SettingsStore>()(
 
       // Appearance Settings
       backgroundColor: '',
-      fontFamily: '',
-      fontSize: 16,
+      uiFontFamily: DEFAULT_UI_FONT_FAMILY,
+      uiFontSize: DEFAULT_UI_FONT_SIZE,
+      codeFontFamily: DEFAULT_CODE_FONT_FAMILY,
+      codeFontSize: DEFAULT_CODE_FONT_SIZE,
+      themeContrast: { ...DEFAULT_THEME_CONTRAST },
       animationsEnabled: true,
       liveOutputAnimationStyle: 'agile',
       toolbarCollapsedByDefault: false,
@@ -581,7 +602,7 @@ export const useSettingsStore = create<SettingsStore>()(
 
       updateSettings: (patch) =>
         set((state) => {
-          const nextPatch = {
+          const nextPatch: Partial<SettingsStoreData> = {
             ...patch,
             ...(patch.maxParallelToolCalls === undefined
               ? {}
@@ -590,7 +611,16 @@ export const useSettingsStore = create<SettingsStore>()(
               ? {}
               : {
                   maxConcurrentSubAgents: clampMaxConcurrentSubAgents(patch.maxConcurrentSubAgents)
-                })
+                }),
+            ...(patch.uiFontSize === undefined
+              ? {}
+              : { uiFontSize: clampUiFontSize(patch.uiFontSize) }),
+            ...(patch.codeFontSize === undefined
+              ? {}
+              : { codeFontSize: clampCodeFontSize(patch.codeFontSize) }),
+            ...(patch.themeContrast === undefined
+              ? {}
+              : { themeContrast: sanitizeThemeContrast(patch.themeContrast) })
           }
 
           const hasChanges = (Object.keys(nextPatch) as Array<keyof SettingsStoreData>).some(
@@ -613,7 +643,7 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: 'opencowork-settings',
-      version: 30,
+      version: 32,
       storage: createJSONStorage(() => ipcStorage),
       migrate: (persisted: unknown, version: number) => {
         const state = persisted as Record<string, unknown>
@@ -748,12 +778,28 @@ export const useSettingsStore = create<SettingsStore>()(
         ) {
           state.sshTerminalThemePreset = DEFAULT_SSH_TERMINAL_THEME_PRESET
         }
-        if (state.fontFamily === undefined) {
-          state.fontFamily = ''
+        // v31 将旧全局字体配置迁移为 UI 配置；代码字体独立使用新的默认值。
+        // 迁移完成后删除旧键，避免持久化层出现两个事实来源并继续被误用。
+        const legacyFontFamily = typeof state.fontFamily === 'string' ? state.fontFamily : ''
+        const legacyFontSize = typeof state.fontSize === 'number' ? state.fontSize : undefined
+        state.uiFontFamily =
+          typeof state.uiFontFamily === 'string' ? state.uiFontFamily : legacyFontFamily
+        if (version < 32 && state.uiFontFamily === V31_CODEX_UI_FONT_STACK) {
+          state.uiFontFamily = SYSTEM_UI_FONT_STACK
         }
-        if (state.fontSize === undefined || typeof state.fontSize !== 'number') {
-          state.fontSize = 16
-        }
+        state.uiFontSize = clampUiFontSize(
+          typeof state.uiFontSize === 'number'
+            ? state.uiFontSize
+            : (legacyFontSize ?? DEFAULT_UI_FONT_SIZE)
+        )
+        state.codeFontFamily =
+          typeof state.codeFontFamily === 'string' ? state.codeFontFamily : DEFAULT_CODE_FONT_FAMILY
+        state.codeFontSize = clampCodeFontSize(
+          typeof state.codeFontSize === 'number' ? state.codeFontSize : DEFAULT_CODE_FONT_SIZE
+        )
+        state.themeContrast = sanitizeThemeContrast(state.themeContrast)
+        delete state.fontFamily
+        delete state.fontSize
         if (state.animationsEnabled === undefined) {
           state.animationsEnabled = true
         }
@@ -964,8 +1010,11 @@ export const useSettingsStore = create<SettingsStore>()(
         memoryDailyRollupEnabled: state.memoryDailyRollupEnabled,
         // Appearance Settings
         backgroundColor: state.backgroundColor,
-        fontFamily: state.fontFamily,
-        fontSize: state.fontSize,
+        uiFontFamily: state.uiFontFamily,
+        uiFontSize: clampUiFontSize(state.uiFontSize),
+        codeFontFamily: state.codeFontFamily,
+        codeFontSize: clampCodeFontSize(state.codeFontSize),
+        themeContrast: sanitizeThemeContrast(state.themeContrast),
         animationsEnabled: state.animationsEnabled,
         liveOutputAnimationStyle: state.liveOutputAnimationStyle,
         toolbarCollapsedByDefault: state.toolbarCollapsedByDefault,

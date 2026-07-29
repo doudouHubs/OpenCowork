@@ -1128,6 +1128,7 @@ function PlainCodeBlock({
         className="overflow-x-auto bg-[hsl(var(--muted))] px-[14px] py-[14px] text-xs leading-6"
         style={{
           fontFamily: MONO_FONT,
+          fontSize: 'var(--app-code-font-size)',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-all'
         }}

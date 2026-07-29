@@ -139,6 +139,12 @@ export function LazySyntaxHighlighter({
 }: LazySyntaxHighlighterProps): React.JSX.Element {
   const { resolvedTheme } = useTheme()
   const normalizedLanguage = normalizeLanguage(language)
+  const resolvedCustomStyle = {
+    ...(customStyle ?? {}),
+    // 块级代码必须服从全局代码排版；调用方仍可控制间距、换行和背景。
+    fontFamily: 'var(--app-code-font-family)',
+    fontSize: 'var(--app-code-font-size)'
+  }
   // Prism markdown wraps fenced code blocks as multi-line tokens, which collides with line numbers.
   const forcePlainText = normalizedLanguage === 'markdown' && showLineNumbers === true
   const canHighlight =
@@ -163,7 +169,7 @@ export function LazySyntaxHighlighter({
           color: 'var(--foreground)',
           whiteSpace,
           wordBreak,
-          ...(customStyle ?? {})
+          ...resolvedCustomStyle
         }}
       >
         <code
@@ -221,7 +227,7 @@ export function LazySyntaxHighlighter({
       language={normalizedLanguage}
       style={resolvedTheme === 'light' ? oneLight : oneDark}
       className={className}
-      customStyle={customStyle}
+      customStyle={resolvedCustomStyle}
       codeTagProps={codeTagProps}
       showLineNumbers={showLineNumbers}
       startingLineNumber={startingLineNumber}

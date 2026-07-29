@@ -7,6 +7,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: var(--app-ui-font-family);
+  --font-mono: var(--app-code-font-family);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -257,7 +259,7 @@
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: #f1f2f4;
-  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-foreground: #3f3f46;
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: #e7e8ec;
@@ -379,10 +381,12 @@
   --composer-suggestion: color-mix(in srgb, var(--muted-foreground) 54%, transparent);
   --radius: 0.625rem;
   --app-background: var(--background);
-  --app-font-family:
-    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
-    'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  --app-font-size: 16px;
+  --app-ui-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --app-code-font-family:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, 'Cascadia Code', Consolas, 'Liberation Mono',
+    'Courier New', monospace;
+  --app-ui-font-size: 16px;
+  --app-code-font-size: 14px;
 }
 
 .dark {
@@ -411,7 +415,7 @@
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: #151515;
-  --sidebar-foreground: oklch(0.985 0.004 260);
+  --sidebar-foreground: #d4d4d8;
   --sidebar-primary: oklch(0.72 0.12 255);
   --sidebar-primary-foreground: oklch(0.18 0.01 260);
   --sidebar-accent: #252525;
@@ -543,16 +547,22 @@
     @apply border-border outline-ring/50;
   }
   html {
-    font-size: var(--app-font-size);
+    font-size: var(--app-ui-font-size);
     height: 100%;
   }
   body {
     @apply text-foreground;
     background: var(--app-background);
-    font-family: var(--app-font-family);
+    font-family: var(--app-ui-font-family);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     height: 100%;
+  }
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family: var(--app-code-font-family);
   }
   #root {
     height: 100%;
@@ -1907,4 +1917,9 @@
 }
 .titlebar-no-drag {
   -webkit-app-region: no-drag;
+}
+
+/* 块级代码统一使用代码字号；内联 code 保留所在控件的紧凑排版。 */
+pre {
+  font-size: var(--app-code-font-size);
 }

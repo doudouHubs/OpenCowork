@@ -12,6 +12,7 @@ import {
 } from '@renderer/lib/monaco/source-navigation'
 import { initializeMonaco } from '@renderer/lib/monaco/setup'
 import { createModelUri, type EditorWorkspace } from '@renderer/lib/monaco/workspace'
+import { resolveCodeFontFamily } from '@renderer/lib/appearance-settings'
 
 export interface CodeEditorProps {
   filePath: string
@@ -56,6 +57,8 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(fu
   const editorRemoteLanguageServiceEnabled = useSettingsStore(
     (s) => s.editorRemoteLanguageServiceEnabled
   )
+  const codeFontFamily = useSettingsStore((s) => s.codeFontFamily)
+  const codeFontSize = useSettingsStore((s) => s.codeFontSize)
   const editorRef = React.useRef<import('monaco-editor').editor.IStandaloneCodeEditor | null>(null)
   const onSaveRef = React.useRef(onSave)
 
@@ -77,10 +80,12 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(fu
   const mergedOptions = React.useMemo(
     () => ({
       ...defaultCodeEditorOptions,
+      fontFamily: resolveCodeFontFamily(codeFontFamily),
+      fontSize: codeFontSize,
       ...options,
       minimap: options?.minimap ?? defaultCodeEditorOptions.minimap
     }),
-    [options]
+    [codeFontFamily, codeFontSize, options]
   )
 
   React.useImperativeHandle(

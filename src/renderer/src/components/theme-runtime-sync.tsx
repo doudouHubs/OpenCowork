@@ -6,8 +6,11 @@ import { useSettingsStore } from '@renderer/stores/settings-store'
 export function ThemeRuntimeSync(): null {
   const theme = useSettingsStore((state) => state.theme)
   const backgroundColor = useSettingsStore((state) => state.backgroundColor)
-  const fontFamily = useSettingsStore((state) => state.fontFamily)
-  const fontSize = useSettingsStore((state) => state.fontSize)
+  const uiFontFamily = useSettingsStore((state) => state.uiFontFamily)
+  const uiFontSize = useSettingsStore((state) => state.uiFontSize)
+  const codeFontFamily = useSettingsStore((state) => state.codeFontFamily)
+  const codeFontSize = useSettingsStore((state) => state.codeFontSize)
+  const themeContrast = useSettingsStore((state) => state.themeContrast)
   const animationsEnabled = useSettingsStore((state) => state.animationsEnabled)
   const themePreset = useSettingsStore((state) => state.themePreset)
   const { theme: activeTheme, resolvedTheme, setTheme } = useTheme()
@@ -20,8 +23,9 @@ export function ThemeRuntimeSync(): null {
 
   useEffect(() => {
     const root = document.documentElement
+    const resolvedMode = resolveAppThemeMode(resolvedTheme)
 
-    applyThemePresetCssVars(root, themePreset, resolveAppThemeMode(resolvedTheme))
+    applyThemePresetCssVars(root, themePreset, resolvedMode, themeContrast[resolvedMode])
     root.dataset.themePreset = themePreset
 
     if (backgroundColor && backgroundColor.trim()) {
@@ -30,20 +34,33 @@ export function ThemeRuntimeSync(): null {
       root.style.removeProperty('--app-background')
     }
 
-    if (fontFamily && fontFamily.trim()) {
-      root.style.setProperty('--app-font-family', fontFamily.trim())
+    if (uiFontFamily.trim()) {
+      root.style.setProperty('--app-ui-font-family', uiFontFamily.trim())
     } else {
-      root.style.removeProperty('--app-font-family')
+      root.style.removeProperty('--app-ui-font-family')
     }
 
-    if (typeof fontSize === 'number' && Number.isFinite(fontSize)) {
-      root.style.setProperty('--app-font-size', `${fontSize}px`)
+    if (codeFontFamily.trim()) {
+      root.style.setProperty('--app-code-font-family', codeFontFamily.trim())
     } else {
-      root.style.removeProperty('--app-font-size')
+      root.style.removeProperty('--app-code-font-family')
     }
+
+    root.style.setProperty('--app-ui-font-size', `${uiFontSize}px`)
+    root.style.setProperty('--app-code-font-size', `${codeFontSize}px`)
 
     root.dataset.animations = animationsEnabled ? 'enabled' : 'disabled'
-  }, [animationsEnabled, backgroundColor, fontFamily, fontSize, resolvedTheme, themePreset])
+  }, [
+    animationsEnabled,
+    backgroundColor,
+    codeFontFamily,
+    codeFontSize,
+    resolvedTheme,
+    themeContrast,
+    themePreset,
+    uiFontFamily,
+    uiFontSize
+  ])
 
   return null
 }

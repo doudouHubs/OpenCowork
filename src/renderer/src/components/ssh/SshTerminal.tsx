@@ -23,6 +23,7 @@ import {
   ContextMenuSeparator
 } from '@renderer/components/ui/context-menu'
 import { toast } from 'sonner'
+import { resolveCodeFontFamily } from '@renderer/lib/appearance-settings'
 
 interface SshTerminalProps {
   sessionId: string
@@ -34,6 +35,9 @@ export function SshTerminal({ sessionId }: SshTerminalProps): React.JSX.Element 
   const { resolvedTheme } = useTheme()
   const theme = useSettingsStore((state) => state.theme)
   const terminalThemePreset = useSettingsStore((state) => state.sshTerminalThemePreset)
+  const codeFontFamily = useSettingsStore((state) => state.codeFontFamily)
+  const codeFontSize = useSettingsStore((state) => state.codeFontSize)
+  const resolvedCodeFontFamily = resolveCodeFontFamily(codeFontFamily)
   const terminalTheme = getTerminalTheme(
     terminalThemePreset,
     resolveAppThemeMode(theme === 'system' ? resolvedTheme : theme)
@@ -44,6 +48,8 @@ export function SshTerminal({ sessionId }: SshTerminalProps): React.JSX.Element 
   const searchAddonRef = useRef<SearchAddon | null>(null)
   const lastSeqRef = useRef(0)
   const initialThemeRef = useRef(terminalTheme)
+  const initialCodeFontFamilyRef = useRef(resolvedCodeFontFamily)
+  const initialCodeFontSizeRef = useRef(codeFontSize)
   const [hasSelection, setHasSelection] = useState(false)
   const session = useSshStore((s) => s.sessions[sessionId])
 
@@ -55,9 +61,8 @@ export function SshTerminal({ sessionId }: SshTerminalProps): React.JSX.Element 
     const term = new XTerm({
       cursorBlink: true,
       cursorStyle: 'block',
-      fontSize: 14,
-      fontFamily:
-        "'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, 'Courier New', monospace",
+      fontSize: initialCodeFontSizeRef.current,
+      fontFamily: initialCodeFontFamilyRef.current,
       allowProposedApi: true,
       scrollback: 2000,
       convertEol: true,
@@ -252,6 +257,23 @@ export function SshTerminal({ sessionId }: SshTerminalProps): React.JSX.Element 
     if (!termRef.current) return
     termRef.current.options.theme = terminalTheme
   }, [terminalTheme])
+
+  useEffect(() => {
+    const term = termRef.current
+    if (!term) return
+
+    term.options.fontFamily = resolvedCodeFontFamily
+    term.options.fontSize = codeFontSize
+
+    // 字体度量变化后重新计算终端行列，现有 onResize 会把结果同步给远端 PTY。
+    requestAnimationFrame(() => {
+      try {
+        fitAddonRef.current?.fit()
+      } catch {
+        // 不可见面板暂时无法测量时，ResizeObserver 会在恢复显示后再次处理。
+      }
+    })
+  }, [codeFontSize, resolvedCodeFontFamily])
 
   // Focus terminal on click
   const handleContainerClick = useCallback(() => {

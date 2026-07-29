@@ -89,6 +89,7 @@ import { AiCodingPanel } from './AiCodingPanel'
 import { GlobalThemePanel } from './GlobalThemePanel'
 import { AnalyticsOverview } from './AnalyticsOverview'
 import { ProfilePanel } from './ProfilePanel'
+import { AppearanceSettingsPanel } from './AppearanceSettingsPanel'
 import { ModelIcon, ProviderIcon } from './provider-icons'
 import { AutoMemoryPanel } from '@renderer/components/memory/AutoMemoryPanel'
 import { IPC } from '@renderer/lib/ipc/channels'
@@ -124,6 +125,13 @@ import {
   DEFAULT_APP_THEME_PRESET,
   DEFAULT_SSH_TERMINAL_THEME_PRESET
 } from '@renderer/lib/theme-presets'
+import {
+  DEFAULT_CODE_FONT_FAMILY,
+  DEFAULT_CODE_FONT_SIZE,
+  DEFAULT_THEME_CONTRAST,
+  DEFAULT_UI_FONT_FAMILY,
+  DEFAULT_UI_FONT_SIZE
+} from '@renderer/lib/appearance-settings'
 import {
   clampCompressionThreshold,
   MAX_CONTEXT_COMPRESSION_THRESHOLD,
@@ -592,34 +600,6 @@ function GeneralPanel(): React.JSX.Element {
       ? settings.projectDefaultDirectory.trim()
       : settings.lastProjectDirectory.trim()
 
-  const fontOptions = [
-    { label: t('general.appearance.fontSystem'), value: '__default__' },
-    {
-      label: 'Inter',
-      value:
-        "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif"
-    },
-    {
-      label: 'Segoe UI',
-      value:
-        "'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
-    },
-    {
-      label: 'Noto Sans',
-      value: "'Noto Sans', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif"
-    },
-    {
-      label: 'Source Sans 3',
-      value: "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif"
-    },
-    {
-      label: 'Monospace',
-      value: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace"
-    }
-  ]
-
-  const clampFontSize = (value: number): number => Math.min(20, Math.max(12, value))
-
   const checkForUpdates = useCallback(async () => {
     setCheckingUpdate(true)
     setUpdateError(null)
@@ -1052,100 +1032,7 @@ function GeneralPanel(): React.JSX.Element {
       </section>
 
       {/* Appearance */}
-      <section className="space-y-4">
-        <div>
-          <label className="text-sm font-medium">{t('general.appearance.title')}</label>
-          <p className="text-xs text-muted-foreground">{t('general.appearance.subtitle')}</p>
-        </div>
-
-        <div className="space-y-2">
-          <div>
-            <label className="text-xs font-medium">{t('general.appearance.background')}</label>
-            <p className="text-xs text-muted-foreground">
-              {t('general.appearance.backgroundDesc')}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              type="color"
-              value={settings.backgroundColor || '#111111'}
-              onChange={(e) => settings.updateSettings({ backgroundColor: e.target.value })}
-              className="h-8 w-12 cursor-pointer p-1"
-            />
-            <Input
-              type="text"
-              value={settings.backgroundColor}
-              onChange={(e) => settings.updateSettings({ backgroundColor: e.target.value.trim() })}
-              placeholder={t('general.appearance.backgroundPlaceholder')}
-              className="max-w-40 text-xs"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => settings.updateSettings({ backgroundColor: '' })}
-            >
-              {t('general.appearance.reset')}
-            </Button>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div>
-            <label className="text-xs font-medium">{t('general.appearance.font')}</label>
-            <p className="text-xs text-muted-foreground">{t('general.appearance.fontDesc')}</p>
-          </div>
-          <Select
-            value={settings.fontFamily || '__default__'}
-            onValueChange={(value) =>
-              settings.updateSettings({ fontFamily: value === '__default__' ? '' : value })
-            }
-          >
-            <SelectTrigger className="w-80 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {fontOptions.map((option) => (
-                <SelectItem key={option.label} value={option.value} className="text-xs">
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between max-w-lg">
-            <div>
-              <label className="text-xs font-medium">{t('general.appearance.fontSize')}</label>
-              <p className="text-xs text-muted-foreground">
-                {t('general.appearance.fontSizeDesc')}
-              </p>
-            </div>
-            <span className="text-xs text-muted-foreground">{settings.fontSize}px</span>
-          </div>
-          <Slider
-            value={[settings.fontSize]}
-            onValueChange={([value]) => settings.updateSettings({ fontSize: clampFontSize(value) })}
-            min={12}
-            max={20}
-            step={1}
-            className="max-w-lg"
-          />
-          <Input
-            type="number"
-            min={12}
-            max={20}
-            value={settings.fontSize}
-            onChange={(e) => {
-              const next = clampFontSize(parseInt(e.target.value, 10) || 16)
-              settings.updateSettings({ fontSize: next })
-            }}
-            className="max-w-32 text-xs"
-          />
-        </div>
-      </section>
+      <AppearanceSettingsPanel />
 
       <Separator />
 
@@ -1654,8 +1541,11 @@ function GeneralPanel(): React.JSX.Element {
               customShellExecutable: '',
               shellEnvironmentVariablesText: '',
               backgroundColor: '',
-              fontFamily: '',
-              fontSize: 16,
+              uiFontFamily: DEFAULT_UI_FONT_FAMILY,
+              uiFontSize: DEFAULT_UI_FONT_SIZE,
+              codeFontFamily: DEFAULT_CODE_FONT_FAMILY,
+              codeFontSize: DEFAULT_CODE_FONT_SIZE,
+              themeContrast: { ...DEFAULT_THEME_CONTRAST },
               animationsEnabled: true,
               liveOutputAnimationStyle: 'agile',
               toolbarCollapsedByDefault: false,
@@ -3865,7 +3755,7 @@ export function SettingsPage(): React.JSX.Element {
         </Button>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-foreground/92">{t('page.title')}</div>
-          <div className="hidden truncate text-[11px] text-muted-foreground sm:block">
+          <div className="hidden truncate text-[0.6875rem] text-muted-foreground sm:block">
             {t('page.subtitle')}
           </div>
         </div>
@@ -3881,7 +3771,7 @@ export function SettingsPage(): React.JSX.Element {
           <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 pb-2 pt-4">
             {menuGroupDefs.map((group) => (
               <div key={group.labelKey} className="space-y-0.5">
-                <p className="mb-1 px-3 text-[11px] font-medium text-muted-foreground/70">
+                <p className="mb-1 px-3 text-[0.6875rem] font-medium text-muted-foreground/70">
                   {t(group.labelKey)}
                 </p>
                 {group.items.map((item) => {
@@ -3890,7 +3780,7 @@ export function SettingsPage(): React.JSX.Element {
                     <button
                       key={item.id}
                       onClick={() => setSettingsTab(item.id)}
-                      className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition-colors duration-150 ${
+                      className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[0.8125rem] transition-colors duration-150 ${
                         active
                           ? `font-medium text-sidebar-accent-foreground${
                               animationsEnabled ? '' : ' bg-sidebar-accent'
@@ -3924,7 +3814,7 @@ export function SettingsPage(): React.JSX.Element {
             ))}
           </nav>
 
-          <div className="border-t border-sidebar-border/60 px-4 py-3 text-[11px] text-muted-foreground/55">
+          <div className="border-t border-sidebar-border/60 px-4 py-3 text-[0.6875rem] text-muted-foreground/55">
             {t('page.poweredBy')}
           </div>
         </div>

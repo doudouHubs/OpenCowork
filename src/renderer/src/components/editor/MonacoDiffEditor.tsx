@@ -6,6 +6,8 @@ import { useTheme } from 'next-themes'
 import { defaultCodeEditorOptions } from '@renderer/lib/monaco/editor-options'
 import { guessLanguage } from '@renderer/lib/monaco/languages'
 import { initializeMonaco } from '@renderer/lib/monaco/setup'
+import { resolveCodeFontFamily } from '@renderer/lib/appearance-settings'
+import { useSettingsStore } from '@renderer/stores/settings-store'
 
 export interface MonacoDiffEditorProps {
   filePath: string
@@ -57,6 +59,8 @@ export function MonacoDiffEditor({
   onSave
 }: MonacoDiffEditorProps): React.JSX.Element {
   const { resolvedTheme } = useTheme()
+  const codeFontFamily = useSettingsStore((state) => state.codeFontFamily)
+  const codeFontSize = useSettingsStore((state) => state.codeFontSize)
   const changeListenerRef = React.useRef<import('monaco-editor').IDisposable | null>(null)
 
   const tooLarge =
@@ -66,6 +70,8 @@ export function MonacoDiffEditor({
   const mergedOptions = React.useMemo<editor.IDiffEditorConstructionOptions>(
     () => ({
       ...defaultCodeEditorOptions,
+      fontFamily: resolveCodeFontFamily(codeFontFamily),
+      fontSize: codeFontSize,
       readOnly: !modifiedEditable,
       originalEditable: false,
       renderSideBySide,
@@ -73,7 +79,7 @@ export function MonacoDiffEditor({
       renderOverviewRuler: false,
       automaticLayout: true
     }),
-    [modifiedEditable, renderSideBySide]
+    [codeFontFamily, codeFontSize, modifiedEditable, renderSideBySide]
   )
 
   const handleMount = React.useCallback(

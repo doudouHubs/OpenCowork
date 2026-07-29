@@ -118,12 +118,13 @@ const PROJECT_SORT_STORAGE_KEY = 'openCowork.workspaceSidebar.projectSortMode'
 const PROJECT_COLLAPSED_IDS_STORAGE_KEY = 'openCowork.workspaceSidebar.collapsedProjectIds'
 const PROJECT_EXPANDED_IDS_STORAGE_KEY = 'openCowork.workspaceSidebar.expandedProjectIds'
 const SIDEBAR_TREE_ROW_CLASS = 'workspace-sidebar-row min-h-8 rounded-md border border-transparent'
-const SIDEBAR_TREE_ACTIVE_CLASS = 'workspace-sidebar-row--active text-foreground'
+const SIDEBAR_TREE_ACTIVE_CLASS = 'workspace-sidebar-row--active text-sidebar-foreground'
 const SIDEBAR_TREE_HOVER_CLASS =
-  'workspace-sidebar-row--hover text-foreground/90 hover:text-foreground'
+  'workspace-sidebar-row--hover text-sidebar-foreground/90 hover:text-sidebar-foreground'
 const SIDEBAR_TREE_ACTION_BUTTON_CLASS = 'workspace-sidebar-row-action size-6 rounded-md'
-const SIDEBAR_TREE_LABEL_CLASS = 'text-[13px] leading-5'
-const SIDEBAR_TREE_META_CLASS = 'text-[10px]'
+// 侧边栏字号使用 rem 才能跟随全局 UI 基准字号；16px 基准下保持原有视觉尺寸。
+const SIDEBAR_TREE_LABEL_CLASS = 'text-[0.8125rem] leading-5'
+const SIDEBAR_TREE_META_CLASS = 'text-[0.625rem]'
 const PROJECT_SORT_MODES = ['updatedAt', 'name', 'createdAt'] as const
 type ProjectSortMode = (typeof PROJECT_SORT_MODES)[number]
 
@@ -1078,7 +1079,14 @@ export function WorkspaceSidebar(): React.JSX.Element {
       const next = new Set([...current].filter((projectId) => projectIds.has(projectId)))
       return next.size === current.size ? current : next
     })
-  }, [projectGroups])
+
+    // 项目会话采用按需加载；恢复持久化的展开状态时也要补载，否则计数存在但子项仍为空。
+    for (const group of projectGroups) {
+      if (!collapsedProjectIds.has(group.project.id)) {
+        void loadProjectSessions(group.project.id)
+      }
+    }
+  }, [collapsedProjectIds, loadProjectSessions, projectGroups])
 
   const toggleProjectCollapsed = useCallback(
     (projectId: string) => {
@@ -1150,7 +1158,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
       type="button"
       onClick={item.onClick}
       className={cn(
-        'flex h-8 w-full items-center gap-2 px-2 text-[13px] font-medium transition-colors',
+        'flex h-8 w-full items-center gap-2 px-2 text-[0.8125rem] font-normal transition-colors',
         SIDEBAR_TREE_ROW_CLASS,
         item.active ? SIDEBAR_TREE_ACTIVE_CLASS : SIDEBAR_TREE_HOVER_CLASS
       )}
@@ -1203,17 +1211,17 @@ export function WorkspaceSidebar(): React.JSX.Element {
                 <span aria-hidden="true" className="size-3.5 shrink-0" />
               )}
             </span>
-            <span className={cn('min-w-0 flex-1 truncate font-medium', SIDEBAR_TREE_LABEL_CLASS)}>
+            <span className={cn('min-w-0 flex-1 truncate font-normal', SIDEBAR_TREE_LABEL_CLASS)}>
               {session.title}
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1">
               {hasWaitingReply && (
-                <span className="whitespace-nowrap rounded-full bg-amber-500/12 px-1.5 py-0.5 text-[9px] font-medium text-amber-600 dark:text-amber-400">
+                <span className="whitespace-nowrap rounded-full bg-amber-500/12 px-1.5 py-0.5 text-[0.5625rem] font-medium text-amber-600 dark:text-amber-400">
                   {t('sidebar.waitingReply', { defaultValue: 'Waiting reply' })}
                 </span>
               )}
               {pendingCount > 0 && (
-                <span className="rounded-full bg-primary/12 px-1.5 py-0.5 text-[9px] font-medium text-primary">
+                <span className="rounded-full bg-primary/12 px-1.5 py-0.5 text-[0.5625rem] font-medium text-primary">
                   {pendingCount > 99 ? '99+' : pendingCount}
                 </span>
               )}
@@ -1424,7 +1432,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
           >
             <PanelLeftClose className="size-4" />
           </Button>
-          <div className="min-w-0 flex-1 truncate text-sm font-semibold text-sidebar-foreground/90">
+          <div className="min-w-0 flex-1 truncate text-sm font-normal text-sidebar-foreground">
             OpenCowork
           </div>
         </div>
@@ -1449,7 +1457,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                   onMouseEnter={openFeatureMenu}
                   onMouseLeave={scheduleFeatureMenuClose}
                   className={cn(
-                    'flex h-8 w-full items-center gap-2 px-2 text-[13px] font-medium transition-colors',
+                    'flex h-8 w-full items-center gap-2 px-2 text-[0.8125rem] font-normal transition-colors',
                     SIDEBAR_TREE_ROW_CLASS,
                     featureMenuActive || featureMenuOpen
                       ? SIDEBAR_TREE_ACTIVE_CLASS
@@ -1561,10 +1569,10 @@ export function WorkspaceSidebar(): React.JSX.Element {
                 ) : (
                   <ChevronDown className="size-3 text-muted-foreground/80" />
                 )}
-                <span className="text-[9px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">
+                <span className="text-[0.5625rem] font-normal uppercase tracking-[0.06em] text-muted-foreground/80">
                   {t('sidebar.projects')}
                 </span>
-                <span className="rounded-full border border-border/60 bg-muted/45 px-1 py-0.5 text-[9px] text-muted-foreground">
+                <span className="rounded-full border border-border/60 bg-muted/45 px-1 py-0.5 text-[0.5625rem] text-muted-foreground">
                   {projectGroups.length}
                 </span>
               </button>
@@ -1582,7 +1590,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
-                    <DropdownMenuLabel className="px-2 py-1 text-[11px] text-muted-foreground">
+                    <DropdownMenuLabel className="px-2 py-1 text-[0.6875rem] text-muted-foreground">
                       {t('sidebar.projectSortBy')}
                     </DropdownMenuLabel>
                     <DropdownMenuRadioGroup
@@ -1643,7 +1651,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
             >
               <div className="min-h-0 overflow-hidden">
                 {projectGroups.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-border/60 px-3.5 py-5 text-center text-[12px] text-muted-foreground">
+                  <div className="rounded-lg border border-dashed border-border/60 px-3.5 py-5 text-center text-[0.75rem] text-muted-foreground">
                     {t('sidebar.noProjects')}
                   </div>
                 ) : (
@@ -1700,7 +1708,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                   'group/project flex w-full items-center gap-1.5 px-1.5 py-1 transition-colors',
                                   SIDEBAR_TREE_ROW_CLASS,
                                   SIDEBAR_TREE_HOVER_CLASS,
-                                  isProjectActive && 'text-foreground'
+                                  isProjectActive && 'text-sidebar-foreground'
                                 )}
                                 onClick={() => toggleProjectCollapsed(project.id)}
                                 onKeyDown={handleProjectRowKeyDown}
@@ -1716,7 +1724,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                 <div className="flex min-w-0 flex-1 items-center gap-1.5">
                                   <span
                                     className={cn(
-                                      'truncate font-semibold text-foreground',
+                                      'truncate font-normal text-sidebar-foreground',
                                       SIDEBAR_TREE_LABEL_CLASS
                                     )}
                                   >
@@ -1724,7 +1732,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                   </span>
                                   {project.sshConnectionId ? (
                                     <span
-                                      className="inline-flex shrink-0 items-center gap-0.5 rounded border border-sky-500/30 bg-sky-500/10 px-1 py-px text-[9px] font-semibold leading-none text-sky-600 dark:text-sky-300"
+                                      className="inline-flex shrink-0 items-center gap-0.5 rounded border border-sky-500/30 bg-sky-500/10 px-1 py-px text-[0.5625rem] font-semibold leading-none text-sky-600 dark:text-sky-300"
                                       title={t('sidebar.sshProject')}
                                     >
                                       <Server className="size-2.5" />
@@ -1934,7 +1942,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                     <button
                                       type="button"
                                       className={cn(
-                                        'flex w-full items-center gap-1.5 px-1.5 py-1 text-left text-[10px] transition-colors',
+                                        'flex w-full items-center gap-1.5 px-1.5 py-1 text-left text-[0.625rem] transition-colors',
                                         SIDEBAR_TREE_ROW_CLASS,
                                         SIDEBAR_TREE_HOVER_CLASS
                                       )}
@@ -1980,10 +1988,10 @@ export function WorkspaceSidebar(): React.JSX.Element {
                   ) : (
                     <ChevronDown className="size-3 text-muted-foreground/80" />
                   )}
-                  <span className="text-[9px] font-semibold uppercase tracking-[0.06em] text-muted-foreground/80">
+                  <span className="text-[0.5625rem] font-normal uppercase tracking-[0.06em] text-muted-foreground/80">
                     {t('sidebar.chats')}
                   </span>
-                  <span className="rounded-full border border-border/60 bg-muted/45 px-1 py-0.5 text-[9px] text-muted-foreground">
+                  <span className="rounded-full border border-border/60 bg-muted/45 px-1 py-0.5 text-[0.5625rem] text-muted-foreground">
                     {chatSessions.length}
                   </span>
                 </button>
@@ -2047,7 +2055,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                       )
                     )
                   ) : (
-                    <div className="px-1.5 py-1 text-[10px] text-muted-foreground">
+                    <div className="px-1.5 py-1 text-[0.625rem] text-muted-foreground">
                       {t('sidebar.noChats')}
                     </div>
                   )}
@@ -2060,7 +2068,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
           <Button
             variant="ghost"
             className={cn(
-              'h-8 w-full justify-between gap-2 px-2 text-[12px]',
+              'h-8 w-full justify-between gap-2 px-2 text-[0.75rem]',
               SIDEBAR_TREE_ROW_CLASS,
               SIDEBAR_TREE_HOVER_CLASS
             )}
@@ -2070,7 +2078,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
               <Settings className="size-4 shrink-0" />
               <span className="truncate">{t('sidebar.systemSettings')}</span>
             </span>
-            <span className="shrink-0 text-[10px] text-muted-foreground/80">
+            <span className="shrink-0 text-[0.625rem] text-muted-foreground/80">
               v{packageJson.version}
             </span>
           </Button>

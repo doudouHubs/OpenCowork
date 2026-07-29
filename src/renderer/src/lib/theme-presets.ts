@@ -1,4 +1,5 @@
 import type { ITheme } from '@xterm/xterm'
+import { clampThemeContrast, DEFAULT_THEME_CONTRAST_VALUE } from '@renderer/lib/appearance-settings'
 
 export type AppThemeMode = 'light' | 'dark'
 export type AppThemePreset = 'mulberry' | 'studio' | 'graphite' | 'ocean' | 'forest' | 'dawn'
@@ -1667,12 +1668,64 @@ export function getSshChromePalette(preset: AppThemePreset, mode: AppThemeMode):
   return getThemePresetDefinition(preset).ssh[mode]
 }
 
+const CONTRAST_COLOR_SURFACES = {
+  '--foreground': '--background',
+  '--card-foreground': '--card',
+  '--popover-foreground': '--popover',
+  '--secondary-foreground': '--secondary',
+  '--muted-foreground': '--muted',
+  '--accent-foreground': '--accent',
+  '--border': '--background',
+  '--input': '--background',
+  '--ring': '--background',
+  '--sidebar-foreground': '--sidebar',
+  '--sidebar-accent-foreground': '--sidebar-accent',
+  '--sidebar-border': '--sidebar',
+  '--sidebar-ring': '--sidebar'
+} as const
+
+/**
+ * 对比度只派生中性色，避免强调色、状态色与代码色板因全局滑块发生色相漂移。
+ * 0/100 最多混入 40% 目标色，既提供可见调节幅度，也避免极端值让文本完全消失。
+ */
+export function deriveContrastCssVars(
+  cssVars: ThemeCssVars,
+  mode: AppThemeMode,
+  contrast: number
+): ThemeCssVars {
+  const normalized = clampThemeContrast(contrast)
+  if (normalized === DEFAULT_THEME_CONTRAST_VALUE) return cssVars
+
+  const mixAmount = Math.abs(normalized - DEFAULT_THEME_CONTRAST_VALUE) * 0.8
+  const baseAmount = 100 - mixAmount
+  const highContrastTarget = mode === 'light' ? '#000000' : '#ffffff'
+  const adjusted: ThemeCssVars = { ...cssVars }
+
+  for (const [colorKey, surfaceKey] of Object.entries(CONTRAST_COLOR_SURFACES)) {
+    const typedColorKey = colorKey as keyof ThemeCssVars
+    const typedSurfaceKey = surfaceKey as keyof ThemeCssVars
+    const color = cssVars[typedColorKey]
+    const target =
+      normalized < DEFAULT_THEME_CONTRAST_VALUE ? cssVars[typedSurfaceKey] : highContrastTarget
+
+    if (!color || !target) continue
+    adjusted[typedColorKey] = `color-mix(in srgb, ${color} ${baseAmount}%, ${target} ${mixAmount}%)`
+  }
+
+  return adjusted
+}
+
 export function applyThemePresetCssVars(
   root: HTMLElement,
   preset: AppThemePreset,
-  mode: AppThemeMode
+  mode: AppThemeMode,
+  contrast = DEFAULT_THEME_CONTRAST_VALUE
 ): void {
-  const cssVars = getThemePresetDefinition(preset).cssVars[mode]
+  const cssVars = deriveContrastCssVars(
+    getThemePresetDefinition(preset).cssVars[mode],
+    mode,
+    contrast
+  )
   for (const key of ALL_THEME_CSS_VAR_KEYS) {
     root.style.removeProperty(key)
   }

@@ -41,7 +41,7 @@ import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import { IPC } from '@renderer/lib/ipc/channels'
 import { toast } from 'sonner'
 
-const MONO_FONT = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+const MONO_FONT = 'var(--app-code-font-family)'
 
 // ── Helpers ──────────────────────────────────────────────────────
 

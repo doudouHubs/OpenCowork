@@ -20,6 +20,7 @@ import {
 import { useSettingsStore } from '@renderer/stores/settings-store'
 import { Clipboard, Copy } from 'lucide-react'
 import { toast } from 'sonner'
+import { resolveCodeFontFamily } from '@renderer/lib/appearance-settings'
 
 interface TerminalOutputChunk {
   seq?: number
@@ -47,11 +48,16 @@ export function LocalTerminal({
   const { t } = useTranslation('ssh')
   const { resolvedTheme } = useTheme()
   const themePreset = useSettingsStore((state) => state.themePreset)
+  const codeFontFamily = useSettingsStore((state) => state.codeFontFamily)
+  const codeFontSize = useSettingsStore((state) => state.codeFontSize)
+  const resolvedCodeFontFamily = resolveCodeFontFamily(codeFontFamily)
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<XTerm | null>(null)
   const fitAddonRef = useRef<FitAddon | null>(null)
   const lastSeqRef = useRef(0)
   const initialThemeRef = useRef(getTerminalTheme(themePreset, resolveAppThemeMode(resolvedTheme)))
+  const initialCodeFontFamilyRef = useRef(resolvedCodeFontFamily)
+  const initialCodeFontSizeRef = useRef(codeFontSize)
   const [hasSelection, setHasSelection] = useState(false)
   const terminalTheme = getTerminalTheme(themePreset, resolveAppThemeMode(resolvedTheme))
 
@@ -62,9 +68,8 @@ export function LocalTerminal({
     const term = new XTerm({
       cursorBlink: true,
       cursorStyle: 'block',
-      fontSize: 14,
-      fontFamily:
-        "'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, 'Courier New', monospace",
+      fontSize: initialCodeFontSizeRef.current,
+      fontFamily: initialCodeFontFamilyRef.current,
       allowProposedApi: true,
       scrollback: 5000,
       convertEol: false,
@@ -239,6 +244,23 @@ export function LocalTerminal({
     if (!term) return
     term.options.theme = terminalTheme
   }, [terminalTheme])
+
+  useEffect(() => {
+    const term = termRef.current
+    if (!term) return
+
+    term.options.fontFamily = resolvedCodeFontFamily
+    term.options.fontSize = codeFontSize
+
+    // 字体度量变化会影响列数；重新 fit 后由现有 onResize 链路同步 PTY 尺寸。
+    requestAnimationFrame(() => {
+      try {
+        fitAddonRef.current?.fit()
+      } catch {
+        // 面板卸载或不可见时 xterm 可能暂时无法测量，后续 ResizeObserver 会再次处理。
+      }
+    })
+  }, [codeFontSize, resolvedCodeFontFamily])
 
   const handleCopy = useCallback(() => {
     const selection = termRef.current?.getSelection()
