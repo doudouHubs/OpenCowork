@@ -1024,7 +1024,7 @@ export function SessionListPanel(): React.JSX.Element {
       <ContextMenuTrigger asChild>
         <button
           className={cn(
-            'group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors',
+            'type-sidebar group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-normal transition-colors',
             session.id === activeSessionId &&
               useUIStore.getState().chatView === 'session' &&
               !useUIStore.getState().settingsPageOpen
@@ -1106,15 +1106,15 @@ export function SessionListPanel(): React.JSX.Element {
                 }
               }}
               onClick={(e) => e.stopPropagation()}
-              className="h-6 w-full min-w-0 rounded border bg-background px-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              className="type-sidebar h-6 w-full min-w-0 rounded border bg-background px-1.5 focus:outline-none focus:ring-1 focus:ring-ring"
             />
           ) : (
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm leading-4">{session.title}</span>
+              <span className="type-sidebar truncate leading-4 font-normal">{session.title}</span>
               {searchQuery &&
                 !session.title.toLowerCase().includes(searchQuery) &&
                 contentMatches.snippetBySessionId.get(session.id) && (
-                  <span className="truncate text-[9px] text-muted-foreground/40">
+                  <span className="type-micro truncate text-muted-foreground/40">
                     {contentMatches.snippetBySessionId.get(session.id)}
                   </span>
                 )}
@@ -1138,21 +1138,21 @@ export function SessionListPanel(): React.JSX.Element {
                 <CheckCircle2 className="size-3.5 text-emerald-500" />
               )}
               {waitingReplySessionIds.has(session.id) && (
-                <span className="whitespace-nowrap rounded-full border border-amber-500/20 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-medium text-amber-600 dark:text-amber-400">
+                <span className="type-micro whitespace-nowrap rounded-full border border-amber-500/20 bg-amber-500/10 px-1.5 py-0.5 font-normal text-amber-600 dark:text-amber-400">
                   {t('sidebar.waitingReply', { defaultValue: 'Waiting reply' })}
                 </span>
               )}
               {getPendingSessionMessageCountForSession(session.id) > 0 && (
-                <span className="rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[9px] font-medium text-primary">
+                <span className="type-micro rounded-full border border-primary/20 bg-primary/10 px-1.5 py-0.5 font-normal text-primary">
                   {getPendingSessionMessageCountForSession(session.id)}
                 </span>
               )}
               {session.mode !== mode && (
-                <span className="rounded bg-muted px-1 py-px text-[8px] uppercase text-muted-foreground/40">
+                <span className="type-micro rounded bg-muted px-1 py-px text-muted-foreground/40">
                   {session.mode}
                 </span>
               )}
-              <span className="text-[10px] text-muted-foreground/40">
+              <span className="type-meta text-muted-foreground/40">
                 {formatSessionRecency(session.updatedAt)}
               </span>
             </span>
@@ -1339,7 +1339,7 @@ export function SessionListPanel(): React.JSX.Element {
           <ContextMenuTrigger asChild>
             <button
               className={cn(
-                'relative mb-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors',
+                'type-sidebar relative mb-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-normal transition-colors',
                 isActiveProject ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
               )}
               onClick={() => setActiveProject(group.project.id)}
@@ -1366,7 +1366,7 @@ export function SessionListPanel(): React.JSX.Element {
               <span className="min-w-0 flex-1 truncate">{group.project.name}</span>
               {group.project.sshConnectionId ? (
                 <span
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded border border-sky-500/30 bg-sky-500/10 px-1 py-px text-[9px] font-semibold leading-none text-sky-600 dark:text-sky-300"
+                  className="type-micro inline-flex shrink-0 items-center gap-0.5 rounded border border-sky-500/30 bg-sky-500/10 px-1 py-px font-normal leading-none text-sky-600 dark:text-sky-300"
                   title={t('sidebar.sshProject')}
                 >
                   <Server className="size-2.5" />
@@ -1376,7 +1376,7 @@ export function SessionListPanel(): React.JSX.Element {
               {group.project.pinned && (
                 <Pin className="size-3 text-muted-foreground/35 -rotate-45" />
               )}
-              <span className="text-xs text-muted-foreground/60">{group.items.length}</span>
+              <span className="type-meta text-muted-foreground/60">{group.items.length}</span>
             </button>
           </ContextMenuTrigger>
           <ContextMenuContent className="w-48">
@@ -1445,7 +1445,7 @@ export function SessionListPanel(): React.JSX.Element {
               {historicalItems.length > 0 && (
                 <div className="mt-1 border-t border-border/30 pt-1">
                   <button
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                    className="type-control flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-normal text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
                     onClick={() => toggleProjectHistoryExpanded(group.project.id)}
                   >
                     <ChevronRight
@@ -1486,11 +1486,11 @@ export function SessionListPanel(): React.JSX.Element {
       >
         <div className="flex items-center justify-between px-3 pb-1 pt-3">
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-foreground/80">
+            <span className="type-control font-normal text-foreground/80">
               {t('sidebar.conversations')}
             </span>
             {sessions.length > 0 && (
-              <span className="text-[10px] text-muted-foreground">({sessions.length})</span>
+              <span className="type-meta text-muted-foreground">({sessions.length})</span>
             )}
           </div>
           <div data-tour="session-actions" className="flex items-center gap-1">
@@ -1555,11 +1555,11 @@ export function SessionListPanel(): React.JSX.Element {
                     searchRef.current?.blur()
                   }
                 }}
-                className={`h-7 rounded-lg border-transparent bg-muted/50 pl-7 text-xs transition-colors focus:border-border ${search ? 'pr-6' : ''}`}
+                className={`type-control h-7 rounded-lg border-transparent bg-muted/50 pl-7 transition-colors focus:border-border ${search ? 'pr-6' : ''}`}
               />
               {search && (
                 <>
-                  <span className="pointer-events-none absolute right-6 top-1/2 -translate-y-1/2 text-[9px] text-muted-foreground/40">
+                  <span className="type-micro pointer-events-none absolute right-6 top-1/2 -translate-y-1/2 text-muted-foreground/40">
                     {filteredSessions.length}/{sortedSessions.length}
                   </span>
                   <button
@@ -1583,26 +1583,26 @@ export function SessionListPanel(): React.JSX.Element {
           onScroll={handleSessionListScroll}
         >
           {filteredProjectGroups.length === 0 ? (
-            <div className="px-2 py-4 text-center text-xs text-muted-foreground">
+            <div className="type-caption px-2 py-4 text-center text-muted-foreground">
               {sessions.length === 0 ? t('sidebar.noConversations') : t('sidebar.noMatches')}
             </div>
           ) : (
             <>
               {pinnedProjectGroups.length > 0 && (
-                <div className="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">
+                <div className="type-micro px-2 pb-1 pt-1 font-normal text-muted-foreground/60">
                   {t('sidebar.pinnedProjects', { defaultValue: 'Pinned projects' })}
                 </div>
               )}
               {pinnedProjectGroups.map(renderProjectGroup)}
 
               {regularProjectGroups.length > 0 && (
-                <div className="px-2 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/60">
+                <div className="type-micro px-2 pb-1 pt-2 font-normal text-muted-foreground/60">
                   {t('sidebar.projects', { defaultValue: 'Projects' })}
                 </div>
               )}
               {regularProjectGroups.map(renderProjectGroup)}
               {hasMoreSessions && (
-                <div className="px-2 py-3 text-center text-[10px] text-muted-foreground/60">
+                <div className="type-meta px-2 py-3 text-center text-muted-foreground/60">
                   {t('common.loading', { ns: 'common', defaultValue: 'Loading...' })}
                 </div>
               )}
@@ -1617,7 +1617,7 @@ export function SessionListPanel(): React.JSX.Element {
         />
 
         <div className="border-t px-3 py-2">
-          <p className="text-center text-[10px] text-muted-foreground/25">
+          <p className="type-meta text-center text-muted-foreground/25">
             {sessions.length} {t('sidebar.sessions')} ·{' '}
             {sessions.reduce((sum, session) => sum + session.messageCount, 0)} {t('sidebar.msgs')}
             {(() => {
@@ -1684,7 +1684,7 @@ export function SessionListPanel(): React.JSX.Element {
                   </p>
                 ) : null}
                 {deleteTargetRunningInfo?.hasRunning && (
-                  <p className="font-medium text-destructive">
+                  <p className="type-control font-normal text-destructive">
                     {t('sidebar.deleteRunningNotice', {
                       defaultValue:
                         'This session has running tasks that will be stopped before deletion.'
@@ -1764,7 +1764,7 @@ export function SessionListPanel(): React.JSX.Element {
             </Button>
             {chatProviderGroups.map(({ provider, models }) => (
               <div key={`project-model-${provider.id}`} className="space-y-1">
-                <div className="px-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                <div className="type-micro px-1 text-muted-foreground">
                   {provider.name}
                 </div>
                 {models.map((model) => (
@@ -1785,7 +1785,7 @@ export function SessionListPanel(): React.JSX.Element {
                       />
                       <div className="flex min-w-0 flex-col items-start text-left">
                         <span className="max-w-[220px] truncate">{model.name}</span>
-                        <span className="max-w-[220px] truncate text-[10px] text-muted-foreground/60">
+                        <span className="type-meta max-w-[220px] truncate text-muted-foreground/60">
                           {model.id}
                         </span>
                       </div>

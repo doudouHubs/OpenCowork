@@ -82,6 +82,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(fu
       ...defaultCodeEditorOptions,
       fontFamily: resolveCodeFontFamily(codeFontFamily),
       fontSize: codeFontSize,
+      lineHeight: Math.round(codeFontSize * 1.5),
       ...options,
       minimap: options?.minimap ?? defaultCodeEditorOptions.minimap
     }),
@@ -192,7 +193,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, CodeEditorProps>(fu
       height={height}
       language={language ?? guessLanguage(filePath)}
       loading={
-        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+        <div className="flex h-full items-center justify-center text-xs font-normal text-muted-foreground">
           <Loader2 className="size-4 animate-spin text-amber-500" />
         </div>
       }

@@ -256,7 +256,7 @@ function StepsPanelContent({
             <div className="flex items-center justify-center rounded-md bg-violet-500/10 p-1">
               <ClipboardList className="size-3.5 text-violet-500" />
             </div>
-            <span className="truncate text-xs font-medium text-violet-600 dark:text-violet-400">
+            <span className="truncate text-xs font-normal text-violet-600 dark:text-violet-400">
               {plan.title}
             </span>
             <Badge variant="secondary" className="h-4 px-1 text-[9px]">
@@ -364,7 +364,7 @@ function InlineStepsPanelCard({
         className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/20 disabled:cursor-default disabled:hover:bg-transparent"
       >
         <ClipboardList className="size-3.5 shrink-0 text-muted-foreground/80" />
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground/90">
+        <span className="min-w-0 flex-1 truncate text-[13px] font-normal text-foreground/90">
           {summaryLabel}
         </span>
         {canExpand && (
@@ -395,7 +395,7 @@ function InlineStepsPanelCard({
           <button
             type="button"
             onClick={handleOpenChangeReview}
-            className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-foreground/85 transition-colors hover:text-foreground"
+            className="inline-flex shrink-0 items-center gap-1 text-[11px] font-normal text-foreground/85 transition-colors hover:text-foreground"
           >
             <span>{reviewLabel}</span>
             <ArrowUpRight className="size-3" />
@@ -466,7 +466,7 @@ function InlineStepsPanelCard({
                 <button
                   type="button"
                   onClick={handleOpenChangeReview}
-                  className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-foreground/85 transition-colors hover:text-foreground"
+                  className="inline-flex shrink-0 items-center gap-1 text-[11px] font-normal text-foreground/85 transition-colors hover:text-foreground"
                 >
                   <span>{reviewLabel}</span>
                   <ArrowUpRight className="size-3" />
@@ -665,7 +665,7 @@ function TodoList({
   )
 }
 
-// ── Team Task List (Todo-like display for team tasks) ────────────
+// 鈹€鈹€ Team Task List (Todo-like display for team tasks) 鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€
 
 function TeamTaskStatusIcon({ status }: { status: TeamTask['status'] }): React.JSX.Element {
   switch (status) {
@@ -696,7 +696,7 @@ function TeamTaskList({
         <div className="flex items-center justify-center rounded-md bg-cyan-500/10 p-1">
           <Users className="size-3.5 text-cyan-500" />
         </div>
-        <span className="truncate text-xs font-medium text-cyan-600 dark:text-cyan-400">
+        <span className="truncate text-xs font-normal text-cyan-600 dark:text-cyan-400">
           {teamName}
         </span>
         <Badge variant="secondary" className="h-4 px-1 text-[9px]">

@@ -70,6 +70,7 @@ export function LocalTerminal({
       cursorStyle: 'block',
       fontSize: initialCodeFontSizeRef.current,
       fontFamily: initialCodeFontFamilyRef.current,
+      lineHeight: 1.5,
       allowProposedApi: true,
       scrollback: 5000,
       convertEol: false,

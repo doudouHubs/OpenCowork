@@ -170,7 +170,7 @@ export function ArtifactsPanel(): React.JSX.Element {
     <div className="flex flex-col h-full">
       <div className="space-y-2 flex-shrink-0">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          <h4 className="text-xs font-normal text-muted-foreground uppercase tracking-[0.12em]">
             {t('artifacts.modifiedFiles')}
           </h4>
           <div className="flex items-center gap-1">
@@ -218,11 +218,11 @@ export function ArtifactsPanel(): React.JSX.Element {
                   <FilePen className="size-3.5 shrink-0 text-amber-500" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium text-xs">{fileName}</div>
+                  <div className="truncate text-xs font-normal">{fileName}</div>
                   <div className="flex items-center gap-1 text-[10px] text-muted-foreground/50">
                     <span className="truncate">{filePath}</span>
                     {count > 1 && (
-                      <span className="shrink-0 text-muted-foreground/30">{count}×</span>
+                      <span className="shrink-0 text-muted-foreground/30">{count}脳</span>
                     )}
                   </div>
                 </div>
@@ -273,7 +273,7 @@ export function ArtifactsPanel(): React.JSX.Element {
           <Separator className="my-2" />
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between mb-2">
-              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <h4 className="text-xs font-normal text-muted-foreground uppercase tracking-[0.12em]">
                 {t('artifacts.preview')}
               </h4>
               <button
@@ -294,7 +294,7 @@ export function ArtifactsPanel(): React.JSX.Element {
                     {t('artifacts.loading')}
                   </div>
                 ) : fileContent ? (
-                  <pre className="h-full overflow-auto p-3 text-[10px] leading-relaxed font-mono">
+                  <pre className="h-full overflow-auto p-3 font-mono text-[10px] leading-[1.5]">
                     <code>{fileContent}</code>
                   </pre>
                 ) : (
@@ -314,7 +314,7 @@ export function ArtifactsPanel(): React.JSX.Element {
           <Separator className="my-2" />
           <div className="space-y-2 flex-shrink-0">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <h4 className="text-xs font-normal text-muted-foreground uppercase tracking-[0.12em]">
                 {t('artifacts.deletedFiles')}
               </h4>
               <Badge variant="destructive" className="text-[10px] gap-0.5">
@@ -335,7 +335,7 @@ export function ArtifactsPanel(): React.JSX.Element {
                   >
                     <Trash2 className="size-3.5 shrink-0 text-destructive/70" />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium text-xs line-through text-muted-foreground">
+                      <div className="truncate text-xs font-normal line-through text-muted-foreground">
                         {fileName}
                       </div>
                       <div className="truncate text-[10px] text-muted-foreground/50">{fp}</div>

@@ -275,11 +275,11 @@ export function TitleBar({
                 variant="ghost"
                 size="sm"
                 data-tour="mode-switch"
-                className="workspace-titlebar-action titlebar-no-drag group h-7 gap-1.5 rounded-md px-2 text-[11px] text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
+                className="workspace-titlebar-action titlebar-no-drag group type-control h-7 gap-1.5 rounded-md px-2 text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
                 disabled={activeSessionIsStreaming}
               >
                 <span className="text-primary">{activeTitlebarMode.icon}</span>
-                <span className="font-medium">{activeTitlebarMode.label}</span>
+                <span className="font-normal">{activeTitlebarMode.label}</span>
                 <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180" />
               </Button>
             </DropdownMenuTrigger>
@@ -306,13 +306,13 @@ export function TitleBar({
                       {option.icon}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="flex items-center gap-1.5 text-[13px] font-medium leading-none text-foreground">
+                      <span className="type-control flex items-center gap-1.5 leading-none text-foreground">
                         {option.label}
                         {active ? (
                           <Check className="size-3.5 text-primary" strokeWidth={2.5} />
                         ) : null}
                       </span>
-                      <span className="text-[11px] leading-snug text-muted-foreground">
+                      <span className="type-meta leading-snug text-muted-foreground">
                         {option.description}
                       </span>
                     </span>
@@ -328,7 +328,7 @@ export function TitleBar({
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="truncate text-sm font-semibold text-foreground/92">{title}</div>
+                  <div className="type-title-4 truncate text-foreground/92">{title}</div>
                 </div>
               </TooltipTrigger>
               {tooltip ? <TooltipContent>{tooltip}</TooltipContent> : null}

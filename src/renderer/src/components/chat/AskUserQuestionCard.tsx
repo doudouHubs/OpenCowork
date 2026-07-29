@@ -260,11 +260,15 @@ function buildPreviewDocument(preview: string): string {
       :root { color-scheme: light dark; }
       html, body { margin: 0; padding: 0; }
       body {
-        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         font-size: 14px;
         line-height: 1.45;
+        letter-spacing: 0;
         padding: 12px;
         background: transparent;
+      }
+      code, pre {
+        font-family: var(--app-code-font-family);
+        font-size: var(--app-code-font-size);
       }
       * { box-sizing: border-box; }
     </style>
@@ -281,8 +285,8 @@ function PreviewPane({ preview }: { preview: string }): React.JSX.Element {
     <div className="rounded-xl border border-border/70 bg-muted/20 p-3">
       <div className="mb-2 flex items-center gap-2">
         <PanelRight className="size-3.5 text-primary/80" />
-        <div className="text-xs font-medium text-foreground">{t('askUser.previewTitle')}</div>
-        <Badge variant="outline" className="ml-auto text-[10px]">
+        <div className="type-caption text-foreground">{t('askUser.previewTitle')}</div>
+        <Badge variant="outline" className="type-micro ml-auto">
           {isHtml ? 'HTML' : 'Markdown'}
         </Badge>
       </div>
@@ -294,8 +298,8 @@ function PreviewPane({ preview }: { preview: string }): React.JSX.Element {
           className="h-56 w-full rounded-lg border border-border/60 bg-background"
         />
       ) : (
-        <div className="max-h-56 overflow-auto rounded-lg border border-border/60 bg-background px-3 py-2 font-mono text-[12px] leading-relaxed text-foreground">
-          <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-1 prose-pre:my-2 prose-pre:bg-muted prose-pre:px-3 prose-pre:py-2 prose-code:before:content-none prose-code:after:content-none prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded-sm prose-code:font-mono prose-pre:font-mono">
+        <div className="type-code type-caption max-h-56 overflow-auto rounded-lg border border-border/60 bg-background px-3 py-2 leading-relaxed text-foreground">
+          <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-1 prose-pre:my-2 prose-pre:bg-muted prose-pre:px-3 prose-pre:py-2 prose-code:before:content-none prose-code:after:content-none prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded-sm prose-code:font-[var(--app-code-font-family)] prose-pre:font-[var(--app-code-font-family)]">
             <Markdown
               remarkPlugins={MARKDOWN_REMARK_PLUGINS}
               rehypePlugins={MARKDOWN_REHYPE_PLUGINS}
@@ -358,11 +362,11 @@ function QuestionBlock({
       <div className="space-y-3">
         <div className="space-y-1.5">
           {item.header && (
-            <Badge variant="secondary" className="px-2 py-0.5 text-[10px] font-medium">
+            <Badge variant="secondary" className="type-micro px-2 py-0.5">
               {item.header}
             </Badge>
           )}
-          <p className="text-[13px] font-semibold leading-tight text-foreground">{item.question}</p>
+          <p className="type-control leading-tight text-foreground">{item.question}</p>
         </div>
 
         {item.options && item.options.length > 0 && (
@@ -383,7 +387,7 @@ function QuestionBlock({
                   onMouseLeave={() => onHoverOption(index, null)}
                   onBlur={() => onHoverOption(index, null)}
                   className={cn(
-                    'flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13px] leading-tight transition-all',
+                    'type-control flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left leading-tight transition-all',
                     isSelected
                       ? 'border-primary bg-primary/10 text-foreground shadow-sm'
                       : 'border-border/80 bg-background/80 hover:border-primary/50 hover:bg-muted/40 hover:shadow-sm',
@@ -405,7 +409,7 @@ function QuestionBlock({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <div
                         className={cn(
-                          'font-medium transition-colors',
+                          'transition-colors',
                           isSelected ? 'text-foreground' : 'text-muted-foreground'
                         )}
                       >
@@ -414,21 +418,21 @@ function QuestionBlock({
                       {isRecommended && (
                         <Badge
                           variant="outline"
-                          className="border-primary/30 text-[10px] text-primary"
+                          className="type-micro border-primary/30 text-primary"
                         >
                           <Sparkles className="size-3" />
                           {t('askUser.recommended')}
                         </Badge>
                       )}
                       {opt.preview && !item.multiSelect && (
-                        <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                        <Badge variant="outline" className="type-micro text-muted-foreground">
                           <PanelRight className="size-3" />
                           {t('askUser.previewBadge')}
                         </Badge>
                       )}
                     </div>
                     {opt.description && (
-                      <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground/80">
+                      <p className="type-meta mt-0.5 leading-snug text-muted-foreground/80">
                         {opt.description}
                       </p>
                     )}
@@ -440,7 +444,7 @@ function QuestionBlock({
               disabled={disabled}
               onClick={() => onToggle(index, '__other__')}
               className={cn(
-                'flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13px] leading-tight transition-all',
+                'type-control flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left leading-tight transition-all',
                 isOtherSelected
                   ? 'border-primary bg-primary/10 text-foreground shadow-sm'
                   : 'border-border/80 bg-background/80 hover:border-primary/50 hover:bg-muted/40 hover:shadow-sm',
@@ -478,7 +482,7 @@ function QuestionBlock({
             placeholder={t('askUser.answerPlaceholder')}
             rows={3}
             className={cn(
-              'min-h-[84px] rounded-xl border bg-background/70 text-sm shadow-none',
+              'type-body min-h-[84px] rounded-xl border bg-background/70 shadow-none',
               'placeholder:text-muted-foreground/50',
               'focus-visible:ring-2 focus-visible:ring-primary/25',
               disabled && 'cursor-not-allowed bg-muted/20 opacity-50'
@@ -488,7 +492,7 @@ function QuestionBlock({
 
         {showNotes && (
           <div className="space-y-1.5 rounded-xl border border-dashed border-border/70 bg-muted/10 p-3">
-            <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
+            <div className="type-meta flex items-center gap-2 text-muted-foreground">
               <ListChecks className="size-3.5" />
               {t('askUser.notesTitle')}
             </div>
@@ -499,7 +503,7 @@ function QuestionBlock({
               placeholder={t('askUser.notesPlaceholder')}
               rows={3}
               className={cn(
-                'min-h-[76px] rounded-lg border bg-background/80 text-sm shadow-none',
+                'type-body min-h-[76px] rounded-lg border bg-background/80 shadow-none',
                 'placeholder:text-muted-foreground/50',
                 'focus-visible:ring-2 focus-visible:ring-primary/25',
                 disabled && 'cursor-not-allowed bg-muted/20 opacity-50'
@@ -799,7 +803,7 @@ export function AskUserQuestionCard({
             : 'border border-destructive/40 bg-destructive/5'
         )}
       >
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="type-body flex items-center gap-2 text-foreground">
           <span
             className={cn(
               'flex size-7 items-center justify-center rounded-full border',
@@ -814,14 +818,14 @@ export function AskUserQuestionCard({
           </span>
           <div className="min-w-0 flex-1">
             <div>{title}</div>
-            <div className="text-[11px] text-muted-foreground">{subtitle}</div>
+            <div className="type-meta text-muted-foreground">{subtitle}</div>
           </div>
         </div>
 
         {(outputErrorMessage ?? answeredText) && (
           <div
             className={cn(
-              'mt-3 rounded-lg border px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap',
+              'type-caption mt-3 rounded-lg border px-3 py-2 leading-relaxed whitespace-pre-wrap',
               isCanceled
                 ? 'border-border/60 bg-background/60 text-muted-foreground'
                 : 'border-destructive/30 bg-background/60 text-muted-foreground'
@@ -837,7 +841,7 @@ export function AskUserQuestionCard({
   if (isAnswered) {
     return (
       <div className="my-2.5 rounded-lg border border-border/70 bg-background/70 p-4 shadow-sm">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="type-body flex items-center gap-2 text-foreground">
           <span className="flex size-7 items-center justify-center rounded-full border border-border/60 bg-muted/40">
             <CheckCircle2 className="size-3.5 text-primary" />
           </span>
@@ -845,24 +849,24 @@ export function AskUserQuestionCard({
             <div className="flex flex-wrap items-center gap-2">
               <span>{t('askUser.answeredTitle')}</span>
               {answeredStructured?.autoAnswered && (
-                <Badge variant="outline" className="text-[10px] text-primary">
+                <Badge variant="outline" className="type-micro text-primary">
                   <Sparkles className="size-3" />
                   {t('askUser.autoAnswered')}
                 </Badge>
               )}
               {answeredStructured?.source && (
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge variant="secondary" className="type-micro">
                   {t('askUser.sourceLabel')}: {answeredStructured.source}
                 </Badge>
               )}
             </div>
-            <div className="text-[11px] text-muted-foreground">{t('askUser.answeredSubtitle')}</div>
+            <div className="type-meta text-muted-foreground">{t('askUser.answeredSubtitle')}</div>
           </div>
         </div>
 
         {answeredStructured?.summary &&
           !isRedundantSummary(answeredStructured.summary, answeredPairs) && (
-            <div className="mt-3 rounded-xl border border-border/60 bg-muted/15 px-3 py-2 text-[12px] leading-relaxed text-muted-foreground">
+            <div className="type-caption mt-3 rounded-xl border border-border/60 bg-muted/15 px-3 py-2 leading-relaxed text-muted-foreground">
               {answeredStructured.summary}
             </div>
           )}
@@ -873,16 +877,16 @@ export function AskUserQuestionCard({
               key={`${pair.question}-${index}`}
               className="rounded-xl border border-border/60 bg-muted/20 px-3 py-3"
             >
-              <div className="flex items-start gap-2 text-xs leading-5">
-                <span className="mt-0.5 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+              <div className="type-caption flex items-start gap-2 leading-5">
+                <span className="type-micro mt-0.5 rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">
                   Q
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="text-foreground/90">{pair.question}</div>
                 </div>
               </div>
-              <div className="mt-1.5 flex items-start gap-2 text-xs leading-5">
-                <span className="mt-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+              <div className="type-caption mt-1.5 flex items-start gap-2 leading-5">
+                <span className="type-micro mt-0.5 rounded-md bg-primary/10 px-1.5 py-0.5 text-primary">
                   A
                 </span>
                 <div className="min-w-0 flex-1 space-y-2">
@@ -890,10 +894,8 @@ export function AskUserQuestionCard({
                     {pair.answer}
                   </div>
                   {pair.annotation?.notes && (
-                    <div className="rounded-lg border border-border/50 bg-background/70 px-2.5 py-2 text-[11px] text-muted-foreground">
-                      <div className="mb-1 font-medium text-foreground/80">
-                        {t('askUser.notesTitle')}
-                      </div>
+                    <div className="type-meta rounded-lg border border-border/50 bg-background/70 px-2.5 py-2 text-muted-foreground">
+                      <div className="mb-1 text-foreground/80">{t('askUser.notesTitle')}</div>
                       <div className="whitespace-pre-wrap break-words">{pair.annotation.notes}</div>
                     </div>
                   )}
@@ -914,18 +916,16 @@ export function AskUserQuestionCard({
   if (isCompletedWithoutAnswers) {
     return (
       <div className="my-2.5 rounded-lg border border-border/70 bg-background/70 p-4 shadow-sm">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <div className="type-body flex items-center gap-2 text-foreground">
           <span className="flex size-7 items-center justify-center rounded-full border border-border/60 bg-muted/40">
             <MessageSquare className="size-3.5 text-primary" />
           </span>
           <div className="min-w-0 flex-1">
             <div>{t('askUser.completedTitle')}</div>
-            <div className="text-[11px] text-muted-foreground">
-              {t('askUser.completedSubtitle')}
-            </div>
+            <div className="type-meta text-muted-foreground">{t('askUser.completedSubtitle')}</div>
           </div>
         </div>
-        <div className="mt-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+        <div className="type-caption mt-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {answeredText}
         </div>
       </div>
@@ -942,12 +942,12 @@ export function AskUserQuestionCard({
           <MessageSquare className="size-3.5 text-primary" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-foreground">{t('askUser.title')}</div>
-          <div className="text-[11px] text-muted-foreground">{t('askUser.subtitle')}</div>
+          <div className="type-body text-foreground">{t('askUser.title')}</div>
+          <div className="type-meta text-muted-foreground">{t('askUser.subtitle')}</div>
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground/80">
+        <div className="type-meta flex items-center gap-2 text-muted-foreground/80">
           {questions.length > 1 && (
-            <span className="font-mono text-xs">
+            <span className="type-code type-caption">
               {currentQuestionIndex + 1}/{questions.length}
             </span>
           )}
@@ -976,7 +976,7 @@ export function AskUserQuestionCard({
                 type="button"
                 onClick={() => setCurrentQuestionIndex(index)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-colors',
+                  'type-meta inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors',
                   isActive
                     ? 'border-primary bg-primary/10 text-primary'
                     : isDone
@@ -1019,7 +1019,7 @@ export function AskUserQuestionCard({
               onClick={handlePrevious}
               variant="outline"
               size="xs"
-              className="gap-1 text-[12px]"
+              className="type-caption gap-1"
             >
               <ChevronLeft className="size-3.5" />
               {t('askUser.previous')}
@@ -1033,7 +1033,7 @@ export function AskUserQuestionCard({
               onClick={handleNext}
               disabled={!hasCurrentAnswer}
               size="xs"
-              className="gap-1 text-[12px]"
+              className="type-caption gap-1"
             >
               {t('askUser.next')}
               <ChevronRight className="size-3.5" />
@@ -1045,7 +1045,7 @@ export function AskUserQuestionCard({
               onClick={handleSubmit}
               disabled={!hasAllAnswers}
               size="xs"
-              className="gap-1 text-[12px]"
+              className="type-caption gap-1"
             >
               {t('askUser.submit')}
               <ChevronRight className="size-3.5" />

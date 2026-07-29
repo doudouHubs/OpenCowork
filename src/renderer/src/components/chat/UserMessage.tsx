@@ -102,7 +102,7 @@ function ActionIconButton({
 
 const USER_MESSAGE_WIDTH_CLASS = 'w-full max-w-[min(82%,42rem)]'
 const USER_MESSAGE_BUBBLE_CLASS =
-  'rounded-[18px] border border-border/60 bg-muted/35 px-4 py-3 text-sm text-foreground shadow-sm dark:bg-muted/70'
+  'type-body rounded-[18px] border border-border/60 bg-muted/35 px-4 py-3 text-foreground shadow-sm dark:bg-muted/70'
 const SKILL_DIRECTIVE_RE = /^\s*\[Skill:\s*([^\]\n]+?)\s*\]\s*(?:\r?\n)?([\s\S]*)$/
 
 interface UserSkillDirective {
@@ -129,10 +129,10 @@ function serializeUserSkillDirective(name: string, body: string): string {
 function UserSkillBadge({ name }: { name: string }): React.JSX.Element {
   const { t } = useTranslation('chat')
   return (
-    <div className="mb-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
+    <div className="type-meta mb-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-emerald-700 dark:text-emerald-300">
       <Sparkles className="size-3 shrink-0" />
-      <span className="shrink-0 font-medium">{t('userMessage.skillLabel')}</span>
-      <span className="min-w-0 truncate font-mono" title={name}>
+      <span className="shrink-0">{t('userMessage.skillLabel')}</span>
+      <span className="type-code min-w-0 truncate" title={name}>
         {name}
       </span>
     </div>
@@ -150,10 +150,10 @@ function UserSelectedFileReadsView({
 
   return (
     <div className="mt-3 border-t border-border/60 pt-2">
-      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+      <div className="type-meta mb-1.5 flex items-center gap-1.5 text-muted-foreground">
         <FileText className="size-3.5 shrink-0" />
         <span>{t('userMessage.selectedFileReadsTitle', { defaultValue: 'Read files' })}</span>
-        <span className="rounded-md border border-border/60 bg-background/45 px-1.5 py-0.5 text-[10px] tabular-nums">
+        <span className="type-micro rounded-md border border-border/60 bg-background/45 px-1.5 py-0.5 tabular-nums">
           {files.length}
         </span>
       </div>
@@ -173,17 +173,17 @@ function UserSelectedFileReadsView({
           const status = skipped
             ? t('userMessage.selectedFileReadSkipped', { defaultValue: 'Path reference' })
             : file.error
-            ? t('userMessage.selectedFileReadFailed', { defaultValue: 'Read failed' })
-            : file.truncated
-              ? t('userMessage.selectedFileReadTruncated', {
-                  count: file.lineCount,
-                  maxLines: file.maxLines,
-                  defaultValue: 'Read first {{count}} lines'
-                })
-              : t('userMessage.selectedFileReadLines', {
-                  count: file.lineCount,
-                  defaultValue: 'Read {{count}} lines'
-                })
+              ? t('userMessage.selectedFileReadFailed', { defaultValue: 'Read failed' })
+              : file.truncated
+                ? t('userMessage.selectedFileReadTruncated', {
+                    count: file.lineCount,
+                    maxLines: file.maxLines,
+                    defaultValue: 'Read first {{count}} lines'
+                  })
+                : t('userMessage.selectedFileReadLines', {
+                    count: file.lineCount,
+                    defaultValue: 'Read {{count}} lines'
+                  })
 
           return (
             <div
@@ -199,23 +199,21 @@ function UserSelectedFileReadsView({
                 <FileText className="size-3.5 shrink-0 text-muted-foreground" />
               )}
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[11px] font-medium text-foreground/90">
-                  {file.name}
-                </div>
-                <div className="truncate font-mono text-[10px] text-muted-foreground">
+                <div className="type-meta truncate text-foreground/90">{file.name}</div>
+                <div className="type-code type-micro truncate text-muted-foreground">
                   {file.path}
                 </div>
               </div>
               <span
                 className={cn(
-                  'shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium tabular-nums',
+                  'type-micro shrink-0 rounded-md px-1.5 py-0.5 tabular-nums',
                   skipped
                     ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300'
                     : file.error
-                    ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                    : file.truncated
-                      ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300'
-                      : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      : file.truncated
+                        ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                        : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 )}
               >
                 {status}
@@ -255,10 +253,10 @@ function UserSkillEditControl({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {selectedName && (
-        <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
+        <div className="type-meta inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-emerald-700 dark:text-emerald-300">
           <Sparkles className="size-3 shrink-0" />
-          <span className="shrink-0 font-medium">{t('userMessage.skillLabel')}</span>
-          <span className="min-w-0 truncate font-mono" title={selectedName}>
+          <span className="shrink-0">{t('userMessage.skillLabel')}</span>
+          <span className="type-code min-w-0 truncate" title={selectedName}>
             {selectedName}
           </span>
           <button
@@ -275,7 +273,7 @@ function UserSkillEditControl({
 
       <DropdownMenu open={open} onOpenChange={handleOpenChange}>
         <DropdownMenuTrigger asChild>
-          <Button type="button" size="sm" variant="outline" className="h-6 gap-1 px-2 text-xs">
+          <Button type="button" size="sm" variant="outline" className="type-caption h-6 gap-1 px-2">
             {loading ? (
               <Loader2 className="size-3 animate-spin" />
             ) : (
@@ -288,12 +286,12 @@ function UserSkillEditControl({
           <DropdownMenuLabel>{t('userMessage.selectSkill')}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {loading ? (
-            <div className="flex items-center justify-center py-4 text-xs text-muted-foreground">
+            <div className="type-caption flex items-center justify-center py-4 text-muted-foreground">
               <Loader2 className="mr-1.5 size-3.5 animate-spin" />
               {t('skills.loadingSkills')}
             </div>
           ) : skills.length === 0 ? (
-            <div className="px-2 py-4 text-center text-xs text-muted-foreground">
+            <div className="type-caption px-2 py-4 text-center text-muted-foreground">
               {t('skills.noSkills')}
             </div>
           ) : (
@@ -308,7 +306,7 @@ function UserSkillEditControl({
                   {skill.name === selectedName && <Check className="size-3.5 text-emerald-500" />}
                 </span>
                 {skill.description && (
-                  <span className="line-clamp-2 text-xs text-muted-foreground">
+                  <span className="type-caption line-clamp-2 text-muted-foreground">
                     {skill.description}
                   </span>
                 )}
@@ -618,7 +616,7 @@ export function UserMessage({
       <div className={USER_MESSAGE_WIDTH_CLASS}>
         {!editing && source === 'quoted' && (
           <div className="mb-1 flex justify-end pr-1">
-            <span className="inline-flex items-center gap-1 text-[11px] leading-none text-muted-foreground/70">
+            <span className="type-meta inline-flex items-center gap-1 leading-none text-muted-foreground/70">
               <CornerDownRight className="size-3" />
               {t('userMessage.quotedLabel', { defaultValue: 'Quoted' })}
             </span>
@@ -627,7 +625,7 @@ export function UserMessage({
         {editing ? (
           <div className={`${USER_MESSAGE_BUBBLE_CLASS} space-y-2`}>
             {command && (
-              <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 px-3 py-2 text-xs text-violet-700 dark:text-violet-300">
+              <div className="type-caption rounded-lg border border-violet-500/20 bg-violet-500/5 px-3 py-2 text-violet-700 dark:text-violet-300">
                 <span className="font-medium">/{command.name}</span>
               </div>
             )}
@@ -643,7 +641,7 @@ export function UserMessage({
               value={editText}
               onChange={(e) => setEditText(e.target.value)}
               onKeyDown={handleKeyDown}
-              className="min-h-[60px] w-full resize-none rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+              className="type-body min-h-[60px] w-full resize-none rounded-md border bg-background px-3 py-2 focus:outline-none focus:ring-1 focus:ring-ring"
               rows={Math.min(editText.split('\n').length + 1, 8)}
             />
             {editImages.length > 0 && (
@@ -677,7 +675,7 @@ export function UserMessage({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-6 gap-1 px-2 text-xs"
+                  className="type-caption h-6 gap-1 px-2"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <ImagePlus className="size-3" />
@@ -686,7 +684,7 @@ export function UserMessage({
               )}
               <Button
                 size="sm"
-                className="h-6 gap-1 px-2 text-xs"
+                className="type-caption h-6 gap-1 px-2"
                 onClick={handleSave}
                 disabled={!canSave}
               >
@@ -696,7 +694,7 @@ export function UserMessage({
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-6 gap-1 px-2 text-xs"
+                className="type-caption h-6 gap-1 px-2"
                 onClick={handleCancel}
               >
                 <X className="size-3" />
@@ -706,7 +704,7 @@ export function UserMessage({
           </div>
         ) : collapsed ? (
           <div
-            className={`${USER_MESSAGE_BUBBLE_CLASS} ml-auto w-fit max-w-full text-xs text-muted-foreground`}
+            className={`${USER_MESSAGE_BUBBLE_CLASS} type-caption ml-auto w-fit max-w-full text-muted-foreground`}
           >
             <div className="max-h-10 overflow-hidden whitespace-pre-wrap break-words">
               {displayText.trim()
@@ -724,7 +722,7 @@ export function UserMessage({
             {command && <SystemCommandCard command={command} />}
             {skillDirective && <UserSkillBadge name={skillDirective.name} />}
             {displayText && (
-              <div className="text-sm leading-relaxed">
+              <div className="type-body">
                 <SelectFileInlineText text={displayText} />
               </div>
             )}
@@ -793,7 +791,7 @@ export function UserMessage({
           </div>
         )}
         {!editing && displayText.length > 50 && (
-          <p className="mt-1 pr-1 text-right text-[10px] text-muted-foreground/0 transition-colors tabular-nums group-hover/user:text-muted-foreground/40">
+          <p className="type-micro mt-1 pr-1 text-right text-muted-foreground/0 transition-colors tabular-nums group-hover/user:text-muted-foreground/40">
             {formatTokens(memoizedTokens)} {t('unit.tokens', { ns: 'common' })}
           </p>
         )}

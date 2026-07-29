@@ -93,13 +93,13 @@ export function CodeDiffViewer({
       <div
         key={key}
         className={cn(
-          'grid grid-cols-[18px_56px_minmax(0,1fr)] border-b border-border/60 text-[11px] leading-5 last:border-b-0 dark:border-zinc-900/80',
+          'grid grid-cols-[18px_56px_minmax(0,1fr)] border-b border-border/60 text-[11px] leading-[1.5] last:border-b-0 dark:border-zinc-900/80',
           rowTone(line)
         )}
       >
         <span
           className={cn(
-            'flex select-none items-start justify-center px-1 py-1 font-semibold',
+            'flex select-none items-start justify-center px-1 py-1 font-medium',
             line.type === 'del' && 'text-red-600 dark:text-red-300',
             line.type === 'add' && 'text-emerald-600 dark:text-emerald-300',
             line.type === 'keep' && 'text-muted-foreground/60 dark:text-zinc-700'
@@ -147,7 +147,7 @@ export function CodeDiffViewer({
         </span>
         <span
           className={cn(
-            'min-w-0 whitespace-pre-wrap break-all px-3 py-1 text-[11px] leading-5',
+            'min-w-0 whitespace-pre-wrap break-all px-3 py-1 text-[11px] leading-[1.5]',
             isDelete && 'text-red-700 dark:text-red-100/90',
             isAdd && 'text-emerald-700 dark:text-emerald-100/90',
             !isDelete &&
@@ -214,7 +214,7 @@ export function CodeDiffViewer({
           <div
             className={cn(fillHeight ? 'min-h-0 flex-1 overflow-auto' : 'max-h-80 overflow-auto')}
           >
-            <div className="sticky top-0 z-10 grid grid-cols-2 border-b border-border/60 bg-muted/70 text-[10px] uppercase tracking-[0.14em] text-muted-foreground dark:border-zinc-800/80 dark:bg-[#15171a] dark:text-zinc-500">
+            <div className="sticky top-0 z-10 grid grid-cols-2 border-b border-border/60 bg-muted/70 text-[10px] uppercase tracking-[0.12em] text-muted-foreground dark:border-zinc-800/80 dark:bg-[#15171a] dark:text-zinc-500">
               <div className="border-r border-border/60 px-3 py-2 dark:border-zinc-800/80">
                 {t('diffViewer.before', { defaultValue: 'Before' })}
               </div>

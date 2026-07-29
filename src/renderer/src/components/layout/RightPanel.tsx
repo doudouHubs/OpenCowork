@@ -40,7 +40,7 @@ function TerminalTabContent({ processId }: { processId: string }): React.JSX.Ele
     return (
       <div className="flex h-full flex-col items-center justify-center px-6 text-center">
         <Terminal className="mb-3 size-8 text-muted-foreground/40" />
-        <p className="text-sm text-muted-foreground">{t('detailPanel.terminalNotFound')}</p>
+        <p className="type-caption text-muted-foreground">{t('detailPanel.terminalNotFound')}</p>
       </div>
     )
   }
@@ -65,12 +65,12 @@ function TerminalTabContent({ processId }: { processId: string }): React.JSX.Ele
           >
             {statusText}
           </Badge>
-          <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+          <span className="type-meta min-w-0 truncate text-muted-foreground">
             {process.command}
           </span>
         </div>
         {process.cwd ? (
-          <div className="mt-1 truncate text-[11px] text-muted-foreground/75">{process.cwd}</div>
+          <div className="type-meta mt-1 truncate text-muted-foreground/75">{process.cwd}</div>
         ) : null}
       </div>
 
@@ -90,7 +90,7 @@ function TerminalTabContent({ processId }: { processId: string }): React.JSX.Ele
         <Button
           variant="outline"
           size="sm"
-          className="h-7 text-xs"
+          className="type-control h-7"
           disabled={!isRunning}
           onClick={() => void sendBackgroundProcessInput(processId, '\u0003', false)}
         >
@@ -99,7 +99,7 @@ function TerminalTabContent({ processId }: { processId: string }): React.JSX.Ele
         <Button
           variant="destructive"
           size="sm"
-          className="h-7 text-xs"
+          className="type-control h-7"
           disabled={!isRunning}
           onClick={() => void stopBackgroundProcess(processId)}
         >
@@ -137,21 +137,21 @@ function ProjectTerminalTabContent({
       return (
         <div className="flex h-full flex-col items-center justify-center px-6 text-center">
           <Terminal className="mb-3 size-8 text-muted-foreground/40" />
-          <p className="text-sm text-muted-foreground">{t('detailPanel.terminalNotFound')}</p>
+          <p className="type-caption text-muted-foreground">{t('detailPanel.terminalNotFound')}</p>
         </div>
       )
     }
 
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 text-xs">
+        <div className="type-control flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2">
           <div className="min-w-0">
-            <div className="truncate font-medium">{localTab.title}</div>
-            <div className="truncate text-[11px] text-muted-foreground">
+            <div className="type-control truncate font-normal">{localTab.title}</div>
+            <div className="type-meta truncate text-muted-foreground">
               {localTab.cwd || localTab.shell || '-'}
             </div>
           </div>
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onMoveToBottom}>
+          <Button variant="outline" size="sm" className="type-control h-7" onClick={onMoveToBottom}>
             {t('terminalDock.moveToBottomDock')}
           </Button>
         </div>
@@ -161,7 +161,7 @@ function ProjectTerminalTabContent({
               <LocalTerminal terminalId={localTab.id} />
             </React.Suspense>
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+            <div className="type-caption flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
               <Terminal className="size-8 text-muted-foreground/40" />
               <div>
                 {localTab.status === 'error'
@@ -182,17 +182,19 @@ function ProjectTerminalTabContent({
     return (
       <div className="flex h-full flex-col items-center justify-center px-6 text-center">
         <MonitorSmartphone className="mb-3 size-8 text-muted-foreground/40" />
-        <p className="text-sm text-muted-foreground">{t('detailPanel.terminalNotFound')}</p>
+        <p className="type-caption text-muted-foreground">{t('detailPanel.terminalNotFound')}</p>
       </div>
     )
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 text-xs">
+      <div className="type-control flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2">
         <div className="min-w-0">
-          <div className="truncate font-medium">{sshTab.title || sshTab.connectionName}</div>
-          <div className="truncate text-[11px] text-muted-foreground">{sshTab.connectionName}</div>
+          <div className="type-control truncate font-normal">
+            {sshTab.title || sshTab.connectionName}
+          </div>
+          <div className="type-meta truncate text-muted-foreground">{sshTab.connectionName}</div>
         </div>
         <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onMoveToBottom}>
           {t('terminalDock.moveToBottomDock')}
@@ -204,7 +206,7 @@ function ProjectTerminalTabContent({
             <SshTerminal sessionId={sshTab.sessionId} connectionName={sshTab.connectionName} />
           </React.Suspense>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+          <div className="type-caption flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
             <Loader2 className={cn('size-4', sshTab.sessionId ? '' : 'animate-spin')} />
             <div>
               {sshTab.sessionId ? t('terminalDock.terminalExited') : t('terminalDock.connecting')}
@@ -403,7 +405,7 @@ export function RightPanel({ compact = false, sessionId }: RightPanelProps): Rea
     if (tab.kind === 'browser') return null
 
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+      <div className="type-caption flex h-full items-center justify-center text-muted-foreground">
         <Loader2 className="mr-2 size-4 animate-spin" />
         {t('thinking.thinkingEllipsis', { ns: 'chat', defaultValue: 'Loading...' })}
       </div>

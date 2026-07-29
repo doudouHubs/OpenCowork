@@ -1,4 +1,4 @@
-﻿import * as React from 'react'
+import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useShallow } from 'zustand/react/shallow'
@@ -2445,7 +2445,11 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
         ref={listRef}
         className="absolute inset-0 overflow-y-auto pl-7 md:pl-9"
         data-message-content
-        style={{ overflowAnchor: 'none' }}
+        style={{
+          overflowAnchor: 'none',
+          // 虚拟列表的初始化与尺寸校正必须瞬时完成，不能继承全局 smooth 后逐段追滚。
+          scrollBehavior: 'auto'
+        }}
         onScroll={handleListScroll}
       >
         <div

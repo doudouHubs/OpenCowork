@@ -1,4 +1,5 @@
-export const SYSTEM_UI_FONT_STACK = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+export const SYSTEM_UI_FONT_STACK =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif"
 
 export const SYSTEM_CODE_FONT_STACK =
   "ui-monospace, SFMono-Regular, Menlo, Monaco, 'Cascadia Code', Consolas, 'Liberation Mono', 'Courier New', monospace"

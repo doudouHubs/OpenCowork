@@ -165,8 +165,7 @@ interface AssistantMessageProps {
 type AssistantRenderItem = { kind: 'block'; index: number } | { kind: 'tool-run'; runId: string }
 
 type AssistantRenderItemWithInlineSummary =
-  | AssistantRenderItem
-  | { kind: 'compact-summary'; message: UnifiedMessage }
+  AssistantRenderItem | { kind: 'compact-summary'; message: UnifiedMessage }
 
 interface InlineCompactSummaryEntry {
   message: UnifiedMessage
@@ -180,7 +179,7 @@ interface ModelThinkingIndicatorProps {
   label: string
 }
 
-const MARKDOWN_WRAPPER_CLASS = 'text-sm leading-relaxed text-foreground break-words'
+const MARKDOWN_WRAPPER_CLASS = 'type-body break-words text-foreground'
 const THINK_OPEN_TAG_RE = /<\s*think\s*>/i
 const EMPTY_LIVE_TOOL_CALLS: ToolCallState[] = []
 // Stable defaults for optional array props: a `= []` inline default creates a
@@ -820,7 +819,7 @@ function DebugToggleButton({
             </div>
             <div>
               <div className="flex items-center justify-between border-b bg-muted/20 px-4 py-1.5">
-                <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                <span className="type-code type-micro uppercase text-muted-foreground">
                   Request Body
                 </span>
                 {bodyFormatted ? <CopyButton text={bodyFormatted} /> : null}
@@ -831,18 +830,16 @@ function DebugToggleButton({
                   customStyle={{
                     margin: 0,
                     padding: '12px 16px',
-                    fontSize: '11px',
-                    fontFamily: MONO_FONT,
                     background: 'transparent',
                     wordBreak: 'break-all',
                     whiteSpace: 'pre-wrap'
                   }}
-                  codeTagProps={{ style: { fontFamily: MONO_FONT } }}
+                  codeTagProps={{}}
                 >
                   {bodyFormatted}
                 </LazySyntaxHighlighter>
               ) : (
-                <div className="px-4 py-3 text-[11px] text-muted-foreground">
+                <div className="type-meta px-4 py-3 text-muted-foreground">
                   {bodyLoading
                     ? 'Loading request body...'
                     : (bodyLoadError ?? 'Request body is unavailable')}
@@ -1119,16 +1116,14 @@ function PlainCodeBlock({
   return (
     <div className="group relative rounded-lg border border-border/60 overflow-hidden my-3 shadow-sm">
       <div className="flex items-center justify-between bg-muted/40 px-3 py-1.5 border-b border-border/60">
-        <span className="text-[10px] font-mono text-muted-foreground/70 uppercase tracking-wider">
+        <span className="type-code type-micro uppercase text-muted-foreground/70">
           {language || 'text'}
         </span>
         <CopyButton text={code} />
       </div>
       <pre
-        className="overflow-x-auto bg-[hsl(var(--muted))] px-[14px] py-[14px] text-xs leading-6"
+        className="type-code type-caption overflow-x-auto bg-[hsl(var(--muted))] px-[14px] py-[14px] leading-6"
         style={{
-          fontFamily: MONO_FONT,
-          fontSize: 'var(--app-code-font-size)',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-all'
         }}
@@ -1158,7 +1153,7 @@ function CodeBlock({
   return (
     <div className="group relative rounded-lg border border-border/60 overflow-hidden my-3 shadow-sm">
       <div className="flex items-center justify-between bg-muted/40 px-3 py-1.5 border-b border-border/60">
-        <span className="text-[10px] font-mono text-muted-foreground/70 uppercase tracking-wider">
+        <span className="type-code type-micro uppercase text-muted-foreground/70">
           {language || 'text'}
         </span>
         <CopyButton text={code} />
@@ -1168,10 +1163,8 @@ function CodeBlock({
         customStyle={{
           margin: 0,
           padding: '14px',
-          fontSize: '12px',
           lineHeight: '1.5',
           background: 'transparent',
-          fontFamily: MONO_FONT,
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-all'
         }}
@@ -1181,7 +1174,7 @@ function CodeBlock({
             fontSize: 'inherit'
           }
         }}
-        className="!bg-[hsl(var(--muted))] text-xs"
+        className="type-code type-caption !bg-[hsl(var(--muted))]"
       >
         {code}
       </LazySyntaxHighlighter>
@@ -1260,38 +1253,35 @@ const MarkdownCode: NonNullable<Components['code']> = ({ children, className, no
 const MARKDOWN_COMPONENTS: Components = {
   h1: ({ children, ...props }) => (
     <h1
-      className="mt-4 mb-2 first:mt-0 text-lg font-bold text-foreground border-b border-border/40 pb-1"
+      className="type-title-2 mt-4 mb-2 first:mt-0 border-b border-border/40 pb-1 text-foreground"
       {...props}
     >
       {children}
     </h1>
   ),
   h2: ({ children, ...props }) => (
-    <h2 className="mt-3 mb-1.5 first:mt-0 text-base font-semibold text-foreground" {...props}>
+    <h2 className="type-title-3 mt-3 mb-1.5 first:mt-0 text-foreground" {...props}>
       {children}
     </h2>
   ),
   h3: ({ children, ...props }) => (
-    <h3 className="mt-2 mb-1 first:mt-0 text-sm font-semibold text-foreground" {...props}>
+    <h3 className="type-control mt-2 mb-1 first:mt-0 text-foreground" {...props}>
       {children}
     </h3>
   ),
   h4: ({ children, ...props }) => (
-    <h4 className="mt-2 mb-1 first:mt-0 text-sm font-medium text-foreground/90" {...props}>
+    <h4 className="type-body mt-2 mb-1 first:mt-0 text-foreground/90" {...props}>
       {children}
     </h4>
   ),
   h5: ({ children, ...props }) => (
-    <h5
-      className="mt-1.5 mb-0.5 first:mt-0 text-xs font-medium text-foreground/80 uppercase tracking-wide"
-      {...props}
-    >
+    <h5 className="type-caption mt-1.5 mb-0.5 first:mt-0 uppercase text-foreground/80" {...props}>
       {children}
     </h5>
   ),
   h6: ({ children, ...props }) => (
     <h6
-      className="mt-1.5 mb-0.5 first:mt-0 text-xs font-medium text-muted-foreground uppercase tracking-wide"
+      className="type-caption mt-1.5 mb-0.5 first:mt-0 uppercase text-muted-foreground"
       {...props}
     >
       {children}
@@ -1354,7 +1344,7 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
   table: ({ children, ...props }) => (
     <div className="my-3 overflow-x-auto max-w-full rounded-lg border border-border/60">
-      <table className="min-w-0 w-full border-collapse text-sm" {...props}>
+      <table className="type-body min-w-0 w-full border-collapse" {...props}>
         {children}
       </table>
     </div>
@@ -1376,7 +1366,7 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
   th: ({ children, ...props }) => (
     <th
-      className="whitespace-pre-wrap break-words px-3 py-2 text-left font-semibold text-foreground/90 border-b border-border/60"
+      className="type-control whitespace-pre-wrap break-words border-b border-border/60 px-3 py-2 text-left text-foreground/90"
       {...props}
     >
       {children}

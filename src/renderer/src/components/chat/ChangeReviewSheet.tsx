@@ -73,7 +73,7 @@ function transportTone(change: AggregatedFileChange): string {
 function ActionLabel({ change }: { change: AggregatedFileChange }): React.JSX.Element {
   const { t } = useTranslation('chat')
   return (
-    <span className={cn('inline-flex items-center text-[10px] font-medium', actionTone())}>
+    <span className={cn('inline-flex items-center text-[10px] font-normal', actionTone())}>
       {t(actionLabelKey(change))}
     </span>
   )
@@ -119,7 +119,7 @@ function CodeFrame({
       {lines.map((line, index) => (
         <div
           key={`${index}-${line.length}`}
-          className="grid grid-cols-[56px_minmax(0,1fr)] border-b border-white/[0.04] text-[11px] leading-5 last:border-b-0"
+          className="grid grid-cols-[56px_minmax(0,1fr)] border-b border-white/[0.04] text-[11px] leading-[1.5] last:border-b-0"
         >
           <span className="select-none border-r border-white/[0.05] px-2 py-1 text-right text-zinc-600">
             {index + 1}
@@ -139,7 +139,7 @@ function EmptyState(): React.JSX.Element {
     <div className="flex h-full flex-col items-center justify-center gap-3 px-6 py-12 text-center">
       <FileCode className="size-8 text-zinc-500" />
       <div>
-        <p className="text-sm font-medium text-zinc-100">
+        <p className="text-sm font-normal text-zinc-100">
           {t('fileChange.reviewEmpty', { defaultValue: 'No file changes to review' })}
         </p>
         <p className="mt-1 text-xs text-zinc-500">
@@ -328,13 +328,13 @@ function ChangeRow({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <ActionLabel change={change} />
-              <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-sky-600 dark:text-sky-300">
+              <span className="min-w-0 flex-1 truncate text-[11px] font-normal text-sky-600 dark:text-sky-300">
                 {fileName(change.filePath)}
               </span>
-              <span className="shrink-0 text-[10px] font-medium text-emerald-600 dark:text-emerald-300">
+              <span className="shrink-0 text-[10px] font-normal text-emerald-600 dark:text-emerald-300">
                 +{summary.added}
               </span>
-              <span className="shrink-0 text-[10px] font-medium text-red-600 dark:text-red-300">
+              <span className="shrink-0 text-[10px] font-normal text-red-600 dark:text-red-300">
                 -{summary.deleted}
               </span>
             </div>
@@ -510,10 +510,10 @@ export function ChangeReviewPanelContent({
               <span className="text-[11px] text-muted-foreground dark:text-zinc-400">
                 {t('fileChange.filesChanged', { count: aggregatedChanges.length })}
               </span>
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-300">
+              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-300">
                 +{summary.added}
               </span>
-              <span className="text-xs font-semibold text-red-600 dark:text-red-300">
+              <span className="text-xs font-medium text-red-600 dark:text-red-300">
                 -{summary.deleted}
               </span>
             </div>
@@ -547,7 +547,7 @@ export function ChangeReviewPanelContent({
 
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="px-4 py-2">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          <p className="text-[11px] font-normal uppercase tracking-[0.12em] text-muted-foreground">
             {t('fileChange.reviewFileList', { defaultValue: 'Files' })}
           </p>
         </div>

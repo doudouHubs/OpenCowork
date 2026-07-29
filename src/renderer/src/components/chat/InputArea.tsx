@@ -635,7 +635,7 @@ function MetricHoverTip({
         side="top"
         align="center"
         sideOffset={6}
-        className="w-auto max-w-[260px] px-2.5 py-1.5 text-[11px] leading-snug"
+        className="type-meta w-auto max-w-[260px] px-2.5 py-1.5"
       >
         {label}
       </HoverCardContent>
@@ -1168,7 +1168,7 @@ function ComposerRuntimeStatus({
   return (
     <div
       className={cn(
-        'flex min-h-4 min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[10px] leading-4 text-muted-foreground/65',
+        'type-micro flex min-h-4 min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-muted-foreground/65',
         className
       )}
       aria-live={isStreaming ? 'polite' : 'off'}
@@ -3729,7 +3729,7 @@ export function InputArea({
               size="sm"
               className={cn(
                 composerIconControlClass,
-                'gap-1.5 px-2 text-xs font-medium',
+                'type-control gap-1.5 px-2 font-normal',
                 permissionMode === 'fullAccess' && 'text-amber-600 dark:text-amber-400',
                 permissionMode === 'whitelist' && 'text-emerald-600 dark:text-emerald-400'
               )}
@@ -3759,10 +3759,10 @@ export function InputArea({
         >
           <div className="flex w-full items-center gap-2">
             <ShieldCheck className="size-3.5" />
-            <span className="flex-1 font-medium">{t('permission.default')}</span>
+            <span className="type-control flex-1 font-normal">{t('permission.default')}</span>
             {permissionMode === 'default' && <Check className="size-3.5" />}
           </div>
-          <span className="pl-[1.375rem] text-xs text-muted-foreground">
+          <span className="type-meta pl-[1.375rem] text-muted-foreground">
             {t('permission.defaultDesc')}
           </span>
         </DropdownMenuItem>
@@ -3772,10 +3772,10 @@ export function InputArea({
         >
           <div className="flex w-full items-center gap-2">
             <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span className="flex-1 font-medium">{t('permission.whitelist')}</span>
+            <span className="type-control flex-1 font-normal">{t('permission.whitelist')}</span>
             {permissionMode === 'whitelist' && <Check className="size-3.5" />}
           </div>
-          <span className="pl-[1.375rem] text-xs text-muted-foreground">
+          <span className="type-meta pl-[1.375rem] text-muted-foreground">
             {t('permission.whitelistDesc')}
           </span>
         </DropdownMenuItem>
@@ -3785,16 +3785,16 @@ export function InputArea({
         >
           <div className="flex w-full items-center gap-2">
             <ShieldAlert className="size-3.5 text-amber-600 dark:text-amber-400" />
-            <span className="flex-1 font-medium">{t('permission.fullAccess')}</span>
+            <span className="type-control flex-1 font-normal">{t('permission.fullAccess')}</span>
             {permissionMode === 'fullAccess' && <Check className="size-3.5" />}
           </div>
-          <span className="pl-[1.375rem] text-xs text-muted-foreground">
+          <span className="type-meta pl-[1.375rem] text-muted-foreground">
             {t('permission.fullAccessDesc')}
           </span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => openSettingsPage('permission')}>
-          <span className="text-xs">{t('permission.manageWhitelist')}</span>
+          <span className="type-control">{t('permission.manageWhitelist')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -3885,7 +3885,7 @@ export function InputArea({
                     {isEditing ? (
                       <div className="w-full space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[10px] font-medium text-muted-foreground">
+                          <span className="type-micro font-normal text-muted-foreground">
                             {t('input.queueEditing', { defaultValue: 'Edit queued message' })}
                           </span>
                           <div className="flex items-center gap-1">
@@ -3893,7 +3893,7 @@ export function InputArea({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="h-7 rounded-md px-2 text-[10px] text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                              className="type-micro h-7 rounded-md px-2 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                               onClick={() => saveQueuedMessage(msg.id)}
                             >
                               {t('action.save', { ns: 'common' })}
@@ -3902,7 +3902,7 @@ export function InputArea({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="h-7 rounded-md px-2 text-[10px] text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                              className="type-micro h-7 rounded-md px-2 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                               onClick={cancelEditQueuedMessage}
                             >
                               {t('action.cancel', { ns: 'common' })}
@@ -3910,7 +3910,7 @@ export function InputArea({
                           </div>
                         </div>
                         {msg.command && (
-                          <div className="rounded-md border border-violet-500/20 bg-violet-500/5 px-2.5 py-1.5 text-[10px] font-medium text-violet-700 dark:text-violet-300">
+                          <div className="type-micro rounded-md border border-violet-500/20 bg-violet-500/5 px-2.5 py-1.5 font-normal text-violet-700 dark:text-violet-300">
                             /{msg.command.name}
                           </div>
                         )}
@@ -3918,7 +3918,7 @@ export function InputArea({
                           value={editingQueueText}
                           onChange={(e) => setEditingQueueText(e.target.value)}
                           onPaste={handleQueueEditPaste}
-                          className="composer-aux-textarea min-h-[56px] max-h-36 resize-none text-xs"
+                          className="composer-aux-textarea type-control min-h-[56px] max-h-36 resize-none"
                           rows={2}
                         />
                         {editingQueueImages.length > 0 && (
@@ -3967,7 +3967,7 @@ export function InputArea({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="h-7 rounded-md px-2 text-[10px] text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                              className="type-micro h-7 rounded-md px-2 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                               onClick={() => queueFileInputRef.current?.click()}
                             >
                               <ImagePlus className="size-3" />
@@ -4008,7 +4008,7 @@ export function InputArea({
                               type="button"
                               variant="ghost"
                               size="sm"
-                              className="h-7 rounded-md px-2 text-[10px] text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                              className="type-micro h-7 rounded-md px-2 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                               onClick={resumeQueuedMessages}
                               title={t('input.queueResume', { defaultValue: 'Resume' })}
                               aria-label={t('input.queueResume', { defaultValue: 'Resume' })}
@@ -4023,7 +4023,7 @@ export function InputArea({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-7 rounded-md px-2 text-[10px] text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                            className="type-micro h-7 rounded-md px-2 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                             onClick={() => quoteQueuedMessage(msg.id)}
                             title={quoteLabel}
                             aria-label={quoteLabel}
@@ -4415,7 +4415,7 @@ export function InputArea({
           {/* Text input area */}
           <div
             className={cn(
-              'composer-editor-region relative flex min-h-0 flex-1 flex-col px-3',
+              'composer-editor-region type-body relative flex min-h-0 flex-1 flex-col px-3',
               selectedSkill || attachedImages.length > 0 ? 'pt-1.5' : 'pt-3'
             )}
             onDrop={handleDropWrapped}

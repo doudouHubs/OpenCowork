@@ -88,7 +88,7 @@ function buildHtmlRendererDocument(html: string): string {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: https: http:;" />
     <style>
-      html, body { margin: 0; padding: 0; background: transparent; color: #e5e7eb; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+      html, body { margin: 0; padding: 0; background: transparent; color: #e5e7eb; font-family: var(--app-ui-font-family), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
       * { box-sizing: border-box; }
     </style>
   </head>
@@ -273,7 +273,7 @@ function CardRenderer({ ui }: { ui: Record<string, unknown> }): React.JSX.Elemen
   const items = Array.isArray(ui.items) ? ui.items : []
   return (
     <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-      {title && <div className="text-sm font-semibold text-foreground">{title}</div>}
+      {title && <div className="text-sm font-medium text-foreground">{title}</div>}
       {subtitle && <div className="mt-0.5 text-xs text-muted-foreground">{subtitle}</div>}
       {body && <p className="mt-2 whitespace-pre-wrap text-xs text-foreground/80">{body}</p>}
       {items.length > 0 && (
@@ -329,7 +329,7 @@ function TableRenderer({
             {columns.map((column) => (
               <th
                 key={column}
-                className="border-b border-border/60 px-2 py-1.5 text-left font-medium"
+                className="border-b border-border/60 px-2 py-1.5 text-left font-normal"
               >
                 {column}
               </th>
@@ -431,7 +431,7 @@ function ComponentShell({
             {icon}
           </span>
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-foreground">{title}</div>
+            <div className="truncate text-sm font-normal text-foreground">{title}</div>
             {subtitle ? (
               <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
             ) : null}
@@ -461,7 +461,7 @@ function FieldGrid({ fields }: { fields: Record<string, unknown>[] }): React.JSX
         if (!value) return null
         return (
           <div key={index} className="rounded-md border border-border/50 bg-muted/10 px-2.5 py-2">
-            <div className="text-[11px] font-medium text-muted-foreground">{label}</div>
+            <div className="text-[11px] font-normal text-muted-foreground">{label}</div>
             <div className="mt-0.5 break-words text-xs text-foreground">{value}</div>
           </div>
         )
@@ -488,7 +488,7 @@ function SectionList({
             key={`${title}-${index}`}
             className="rounded-md border border-border/50 bg-muted/10 p-3"
           >
-            <div className="text-xs font-semibold text-foreground">{title}</div>
+            <div className="text-xs font-medium text-foreground">{title}</div>
             <div className="mt-2 space-y-2">
               {items.slice(0, 12).map((item, itemIndex) => {
                 const label =
@@ -523,7 +523,7 @@ function SectionList({
                       ) : null}
                       <div className="min-w-0">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="font-medium text-foreground">{label}</div>
+                          <div className="font-normal text-foreground">{label}</div>
                           {badge ? <Badge variant="outline">{badge}</Badge> : null}
                         </div>
                         <div className="mt-1 break-words text-xs text-foreground">{value}</div>
@@ -574,7 +574,7 @@ function LuckinShopListComponent({ props }: { props: Record<string, unknown> }):
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-foreground">{name}</div>
+                  <div className="truncate text-sm font-normal text-foreground">{name}</div>
                   {address ? (
                     <div className="mt-1 flex gap-1.5 text-xs leading-5 text-muted-foreground">
                       <MapPin className="mt-0.5 size-3 shrink-0" />
@@ -648,7 +648,7 @@ function LuckinProductListComponent({
                 <div className="min-w-0">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-foreground">{name}</div>
+                      <div className="truncate text-sm font-normal text-foreground">{name}</div>
                       {sku ? (
                         <div className="mt-1 break-words text-xs text-muted-foreground">{sku}</div>
                       ) : null}
@@ -659,7 +659,7 @@ function LuckinProductListComponent({
                     {productId ? <Badge variant="outline">productId: {productId}</Badge> : null}
                     {tags ? <Badge variant="outline">{tags}</Badge> : null}
                     {initialPrice && initialPrice !== price ? (
-                      <Badge variant="outline">原价 {initialPrice}</Badge>
+                      <Badge variant="outline">鍘熶环 {initialPrice}</Badge>
                     ) : null}
                   </div>
                   {details.length ? (
@@ -841,7 +841,7 @@ export function ExtensionToolResultCard({
         <span className="flex size-6 items-center justify-center rounded-md border border-border/60 bg-muted/30">
           <Puzzle className="size-3.5" />
         </span>
-        <span className="font-medium text-foreground/80">
+        <span className="font-normal text-foreground/80">
           {t('extensionResult.title', { defaultValue: 'Extension result' })}
         </span>
         <span className="font-mono text-[11px]">{result.extensionId}</span>
@@ -854,7 +854,7 @@ export function ExtensionToolResultCard({
       <SchemaRenderer result={result} />
       {dataText && !result.ui ? (
         <pre
-          className="max-h-60 overflow-auto rounded-md border border-border/60 bg-muted/15 p-2 text-xs"
+          className="max-h-60 overflow-auto rounded-md border border-border/60 bg-muted/15 p-2 text-xs leading-[1.5]"
           style={{ fontFamily: MONO_FONT }}
         >
           {dataText}

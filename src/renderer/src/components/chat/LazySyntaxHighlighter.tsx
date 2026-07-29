@@ -161,7 +161,7 @@ export function LazySyntaxHighlighter({
 
     return (
       <pre
-        className={className ?? 'text-xs'}
+        className={className ?? 'type-code type-caption'}
         style={{
           margin: 0,
           overflowX: 'auto',

@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 import packageJson from '../../../../../package.json'
 import { useTranslation } from 'react-i18next'
@@ -123,8 +123,8 @@ const SIDEBAR_TREE_HOVER_CLASS =
   'workspace-sidebar-row--hover text-sidebar-foreground/90 hover:text-sidebar-foreground'
 const SIDEBAR_TREE_ACTION_BUTTON_CLASS = 'workspace-sidebar-row-action size-6 rounded-md'
 // 侧边栏字号使用 rem 才能跟随全局 UI 基准字号；16px 基准下保持原有视觉尺寸。
-const SIDEBAR_TREE_LABEL_CLASS = 'text-[0.8125rem] leading-5'
-const SIDEBAR_TREE_META_CLASS = 'text-[0.625rem]'
+const SIDEBAR_TREE_LABEL_CLASS = 'type-sidebar leading-5 font-normal'
+const SIDEBAR_TREE_META_CLASS = 'type-meta'
 const PROJECT_SORT_MODES = ['updatedAt', 'name', 'createdAt'] as const
 type ProjectSortMode = (typeof PROJECT_SORT_MODES)[number]
 
@@ -1216,12 +1216,12 @@ export function WorkspaceSidebar(): React.JSX.Element {
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1">
               {hasWaitingReply && (
-                <span className="whitespace-nowrap rounded-full bg-amber-500/12 px-1.5 py-0.5 text-[0.5625rem] font-medium text-amber-600 dark:text-amber-400">
+                <span className="type-micro whitespace-nowrap rounded-full bg-amber-500/12 px-1.5 py-0.5 font-normal text-amber-600 dark:text-amber-400">
                   {t('sidebar.waitingReply', { defaultValue: 'Waiting reply' })}
                 </span>
               )}
               {pendingCount > 0 && (
-                <span className="rounded-full bg-primary/12 px-1.5 py-0.5 text-[0.5625rem] font-medium text-primary">
+                <span className="type-micro rounded-full bg-primary/12 px-1.5 py-0.5 font-normal text-primary">
                   {pendingCount > 99 ? '99+' : pendingCount}
                 </span>
               )}
@@ -1432,7 +1432,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
           >
             <PanelLeftClose className="size-4" />
           </Button>
-          <div className="min-w-0 flex-1 truncate text-sm font-normal text-sidebar-foreground">
+          <div className="type-sidebar min-w-0 flex-1 truncate font-normal text-sidebar-foreground">
             OpenCowork
           </div>
         </div>
@@ -1457,7 +1457,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                   onMouseEnter={openFeatureMenu}
                   onMouseLeave={scheduleFeatureMenuClose}
                   className={cn(
-                    'flex h-8 w-full items-center gap-2 px-2 text-[0.8125rem] font-normal transition-colors',
+                    'type-sidebar flex h-8 w-full items-center gap-2 px-2 font-normal transition-colors',
                     SIDEBAR_TREE_ROW_CLASS,
                     featureMenuActive || featureMenuOpen
                       ? SIDEBAR_TREE_ACTIVE_CLASS
@@ -1569,10 +1569,10 @@ export function WorkspaceSidebar(): React.JSX.Element {
                 ) : (
                   <ChevronDown className="size-3 text-muted-foreground/80" />
                 )}
-                <span className="text-[0.5625rem] font-normal uppercase tracking-[0.06em] text-muted-foreground/80">
+                <span className="type-micro font-normal text-muted-foreground/80">
                   {t('sidebar.projects')}
                 </span>
-                <span className="rounded-full border border-border/60 bg-muted/45 px-1 py-0.5 text-[0.5625rem] text-muted-foreground">
+                <span className="type-micro rounded-full border border-border/60 bg-muted/45 px-1 py-0.5 text-muted-foreground">
                   {projectGroups.length}
                 </span>
               </button>
@@ -1590,7 +1590,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
-                    <DropdownMenuLabel className="px-2 py-1 text-[0.6875rem] text-muted-foreground">
+                    <DropdownMenuLabel className="type-meta px-2 py-1 text-muted-foreground">
                       {t('sidebar.projectSortBy')}
                     </DropdownMenuLabel>
                     <DropdownMenuRadioGroup
@@ -1732,7 +1732,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                   </span>
                                   {project.sshConnectionId ? (
                                     <span
-                                      className="inline-flex shrink-0 items-center gap-0.5 rounded border border-sky-500/30 bg-sky-500/10 px-1 py-px text-[0.5625rem] font-semibold leading-none text-sky-600 dark:text-sky-300"
+                                      className="type-micro inline-flex shrink-0 items-center gap-0.5 rounded border border-sky-500/30 bg-sky-500/10 px-1 py-px font-normal leading-none text-sky-600 dark:text-sky-300"
                                       title={t('sidebar.sshProject')}
                                     >
                                       <Server className="size-2.5" />
@@ -1942,7 +1942,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                     <button
                                       type="button"
                                       className={cn(
-                                        'flex w-full items-center gap-1.5 px-1.5 py-1 text-left text-[0.625rem] transition-colors',
+                                        'type-meta flex w-full items-center gap-1.5 px-1.5 py-1 text-left transition-colors',
                                         SIDEBAR_TREE_ROW_CLASS,
                                         SIDEBAR_TREE_HOVER_CLASS
                                       )}
@@ -1988,10 +1988,10 @@ export function WorkspaceSidebar(): React.JSX.Element {
                   ) : (
                     <ChevronDown className="size-3 text-muted-foreground/80" />
                   )}
-                  <span className="text-[0.5625rem] font-normal uppercase tracking-[0.06em] text-muted-foreground/80">
+                  <span className="type-micro font-normal text-muted-foreground/80">
                     {t('sidebar.chats')}
                   </span>
-                  <span className="rounded-full border border-border/60 bg-muted/45 px-1 py-0.5 text-[0.5625rem] text-muted-foreground">
+                  <span className="type-micro rounded-full border border-border/60 bg-muted/45 px-1 py-0.5 text-muted-foreground">
                     {chatSessions.length}
                   </span>
                 </button>
@@ -2055,7 +2055,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                       )
                     )
                   ) : (
-                    <div className="px-1.5 py-1 text-[0.625rem] text-muted-foreground">
+                    <div className="type-meta px-1.5 py-1 text-muted-foreground">
                       {t('sidebar.noChats')}
                     </div>
                   )}
@@ -2078,7 +2078,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
               <Settings className="size-4 shrink-0" />
               <span className="truncate">{t('sidebar.systemSettings')}</span>
             </span>
-            <span className="shrink-0 text-[0.625rem] text-muted-foreground/80">
+            <span className="type-meta shrink-0 text-muted-foreground/80">
               v{packageJson.version}
             </span>
           </Button>

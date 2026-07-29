@@ -406,7 +406,7 @@ function buildWidgetDocument(payload: WidgetToolPayload): string {
         color-scheme: dark;
       }
       body {
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-family: var(--app-ui-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
         color: #e5e7eb;
         overflow: hidden;
       }
@@ -840,7 +840,7 @@ function ReadOutputBlock({
           margin: 0,
           padding: '0.5rem',
           borderRadius: '0.375rem',
-          fontSize: '11px',
+          fontSize: 'var(--app-code-font-size)',
           maxHeight: '300px',
           overflow: 'auto',
           fontFamily: MONO_FONT
@@ -1855,7 +1855,7 @@ function EditPayloadPane({
           margin: 0,
           padding: '0.5rem',
           borderRadius: 0,
-          fontSize: '11px',
+          fontSize: 'var(--app-code-font-size)',
           maxHeight: '12rem',
           overflow: 'auto',
           fontFamily: MONO_FONT
@@ -3399,7 +3399,7 @@ function ToolCallCardInner({
                         margin: 0,
                         padding: '0.5rem',
                         borderRadius: '0.375rem',
-                        fontSize: '11px',
+                        fontSize: 'var(--app-code-font-size)',
                         maxHeight: '200px',
                         overflow: 'auto',
                         fontFamily: MONO_FONT

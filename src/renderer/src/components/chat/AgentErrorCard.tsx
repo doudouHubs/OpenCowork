@@ -196,11 +196,11 @@ export function AgentErrorCard({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-sm font-medium text-destructive/90">{t(view.titleKey)}</p>
+            <p className="text-sm font-normal text-destructive/90">{t(view.titleKey)}</p>
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground/80 hover:bg-background/60 hover:text-foreground"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground/80 hover:bg-background/60 hover:text-foreground"
               aria-label={t('assistantMessage.agentError.copy')}
             >
               {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
@@ -211,7 +211,7 @@ export function AgentErrorCard({
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(view.descKey)}</p>
           {displayMessage ? (
-            <p className="mt-2 break-words rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-foreground/80">
+            <p className="mt-2 break-words rounded-md bg-background/60 px-2 py-1.5 font-mono text-[11px] leading-[1.5] text-foreground/80">
               {displayMessage}
             </p>
           ) : null}
@@ -220,7 +220,7 @@ export function AgentErrorCard({
               <summary className="cursor-pointer select-none text-xs text-muted-foreground/80 hover:text-foreground">
                 {t('assistantMessage.agentError.details')}
               </summary>
-              <div className="mt-1 space-y-2 rounded-md bg-background/80 px-2 py-1.5 font-mono text-[11px] text-muted-foreground">
+              <div className="mt-1 space-y-2 rounded-md bg-background/80 px-2 py-1.5 font-mono text-[11px] leading-[1.5] text-muted-foreground">
                 {errorType ? (
                   <p className="break-words">
                     <span className="text-foreground/70">

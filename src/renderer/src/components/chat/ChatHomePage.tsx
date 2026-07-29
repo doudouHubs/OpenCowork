@@ -257,23 +257,23 @@ export function ChatHomePage(): React.JSX.Element {
         <div className="flex flex-1 items-start justify-center pt-8 lg:items-center lg:pt-0">
           <div className="w-full max-w-[760px]">
             <div className="mb-6 flex flex-col items-center gap-3 text-center sm:mb-7">
-              <p className="max-w-[760px] text-[30px] font-semibold tracking-tight text-foreground/92 sm:text-[42px]">
+              <p className="type-title-2 max-w-[760px] text-foreground/92 sm:type-title-1">
                 {title}
               </p>
-              <p className="max-w-[560px] text-sm leading-6 text-muted-foreground/72">
-                {description}
-              </p>
+              <p className="type-body max-w-[560px] text-muted-foreground/72">{description}</p>
 
               {mode !== 'chat' && homeProject ? (
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <span className="truncate text-foreground/88">{homeProject.name}</span>
+                  <span className="type-control truncate text-foreground/88">
+                    {homeProject.name}
+                  </span>
                   {homeWorkingFolder ? (
-                    <span className="max-w-[320px] truncate text-[11px] text-muted-foreground">
+                    <span className="type-meta max-w-[320px] truncate text-muted-foreground">
                       {homeWorkingFolder}
                     </span>
                   ) : null}
                   {homeSshConnectionId ? (
-                    <span className="rounded-md border border-border/60 bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                    <span className="type-meta rounded-md border border-border/60 bg-background/70 px-2 py-1 text-muted-foreground">
                       SSH
                     </span>
                   ) : null}
@@ -305,7 +305,7 @@ export function ChatHomePage(): React.JSX.Element {
                 <button
                   key={prompt}
                   type="button"
-                  className="rounded-md border border-border/60 bg-background/40 px-3 py-1.5 text-[11px] text-muted-foreground/72 transition-colors hover:bg-muted/40 hover:text-foreground"
+                  className="type-meta rounded-md border border-border/60 bg-background/40 px-3 py-1.5 text-muted-foreground/72 transition-colors hover:bg-muted/40 hover:text-foreground"
                   onClick={() => applySuggestedPrompt(prompt)}
                 >
                   {prompt}

@@ -58,7 +58,7 @@ export function AcpPanel(): React.JSX.Element {
       <div className="space-y-4 rounded-xl border bg-background/60 p-4">
         <div className="flex items-center gap-2">
           <ShieldCheck className="size-4 text-primary" />
-          <h3 className="text-sm font-semibold">{t('rightPanel.acpTitle', { ns: 'layout' })}</h3>
+          <h3 className="text-sm font-medium">{t('rightPanel.acpTitle', { ns: 'layout' })}</h3>
           <Badge variant="secondary">ACP</Badge>
         </div>
         <p className="text-sm text-muted-foreground">{t('rightPanel.acpDesc', { ns: 'layout' })}</p>
@@ -69,14 +69,14 @@ export function AcpPanel(): React.JSX.Element {
               <GaugeCircle className="size-3.5" />
               {t('rightPanel.acpCurrentPhase', { ns: 'layout', defaultValue: 'Current phase' })}
             </div>
-            <p className="mt-2 text-sm font-medium">{phaseLabel}</p>
+            <p className="mt-2 text-sm font-normal">{phaseLabel}</p>
           </div>
           <div className="rounded-lg border bg-muted/30 p-3">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <ClipboardList className="size-3.5" />
               {t('rightPanel.plan', { ns: 'layout' })}
             </div>
-            <p className="mt-2 line-clamp-2 text-sm font-medium">
+            <p className="mt-2 line-clamp-2 text-sm font-normal">
               {plan?.title ?? t('plan.noPlan', { ns: 'cowork' })}
             </p>
           </div>
@@ -85,10 +85,10 @@ export function AcpPanel(): React.JSX.Element {
               <ListChecks className="size-3.5" />
               {t('rightPanel.steps', { ns: 'layout' })}
             </div>
-            <p className="mt-2 text-sm font-medium">
+            <p className="mt-2 text-sm font-normal">
               {progress.completed}/{progress.total}
               {progress.inProgress > 0
-                ? ` · ${t('rightPanel.acpInProgressCount', {
+                ? ` 路 ${t('rightPanel.acpInProgressCount', {
                     ns: 'layout',
                     count: progress.inProgress,
                     defaultValue: `${progress.inProgress} In progress`
@@ -115,7 +115,7 @@ export function AcpPanel(): React.JSX.Element {
       </div>
 
       <div className="rounded-xl border bg-background/60 p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="text-xs font-normal uppercase tracking-[0.12em] text-muted-foreground">
           {t('rightPanel.acpNextAction', { ns: 'layout', defaultValue: 'Suggested next step' })}
         </p>
         <Separator className="my-3" />

@@ -72,6 +72,7 @@ export function MonacoDiffEditor({
       ...defaultCodeEditorOptions,
       fontFamily: resolveCodeFontFamily(codeFontFamily),
       fontSize: codeFontSize,
+      lineHeight: Math.round(codeFontSize * 1.5),
       readOnly: !modifiedEditable,
       originalEditable: false,
       renderSideBySide,
@@ -116,7 +117,7 @@ export function MonacoDiffEditor({
   }, [])
 
   if (isBinary) {
-    return <DiffPlaceholder message="Binary file — cannot show a diff." />
+    return <DiffPlaceholder message="Binary file cannot show a diff." />
   }
   if (tooLarge) {
     return <DiffPlaceholder message="File is too large to diff in the editor." />
@@ -128,7 +129,7 @@ export function MonacoDiffEditor({
       height={height}
       language={language ?? guessLanguage(filePath)}
       loading={
-        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+        <div className="flex h-full items-center justify-center text-xs font-normal text-muted-foreground">
           <Loader2 className="size-4 animate-spin text-amber-500" />
         </div>
       }

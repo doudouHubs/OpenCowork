@@ -109,7 +109,7 @@ function BackgroundShellsSection({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+        <h4 className="text-xs font-normal text-muted-foreground uppercase tracking-[0.12em]">
           {t('context.backgroundShellsTitle')}
         </h4>
         {finishedProcesses.length > 0 ? (
@@ -130,7 +130,7 @@ function BackgroundShellsSection({
       </div>
 
       {processes.length === 0 ? (
-        <div className="rounded-md border border-dashed border-border/60 px-3 py-2 text-[11px] text-muted-foreground/65">
+        <div className="rounded-md border border-dashed border-border/60 px-3 py-2 text-[11px] leading-5 text-muted-foreground/65">
           {t('context.backgroundShellsEmpty')}
         </div>
       ) : (
@@ -176,17 +176,17 @@ function BackgroundShellsSection({
                     />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-mono text-[11px] text-foreground/88">
+                    <span className="block truncate font-mono text-[11px] leading-[1.5] text-foreground/88">
                       {command}
                     </span>
-                    <span className="block truncate text-[10px] text-muted-foreground/60">
+                    <span className="block truncate text-[10px] leading-4 text-muted-foreground/60">
                       {sessionLabel}
-                      {process.cwd ? ` · ${compactShellPath(process.cwd)}` : ''}
+                      {process.cwd ? ` 路 ${compactShellPath(process.cwd)}` : ''}
                     </span>
                   </span>
                 </button>
                 <span className="hidden max-w-24 truncate text-[9px] text-muted-foreground/55 lg:inline">
-                  {metaParts.join(' · ')}
+                  {metaParts.join(' 路 ')}
                 </span>
                 {isRunning ? (
                   <Button
@@ -404,7 +404,7 @@ export function ContextPanel(): React.JSX.Element {
           <GoalPanelCard sessionId={activeSessionId} />
           <Separator />
           <div className="space-y-2">
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+            <h4 className="text-xs font-normal text-muted-foreground uppercase tracking-[0.12em]">
               {t('context.sessionInfo')}
             </h4>
             <div className="space-y-1.5 text-xs">
@@ -431,10 +431,10 @@ export function ContextPanel(): React.JSX.Element {
                         activeSession.messages[activeSession.messages.length - 1]?.createdAt
                       if (!first || !last || last <= first) return null
                       const secs = Math.floor((last - first) / 1000)
-                      if (secs < 60) return ` · ${secs}s session`
+                      if (secs < 60) return ` 路 ${secs}s session`
                       const mins = Math.floor(secs / 60)
-                      if (mins < 60) return ` · ${mins}m session`
-                      return ` · ${Math.floor(mins / 60)}h${mins % 60}m session`
+                      if (mins < 60) return ` 路 ${mins}m session`
+                      return ` 路 ${Math.floor(mins / 60)}h${mins % 60}m session`
                     })()}
                 </span>
               </div>
@@ -579,21 +579,21 @@ export function ContextPanel(): React.JSX.Element {
                           {formatTokens(totalTokens)} tokens
                           <span className="text-muted-foreground/50">
                             {' '}
-                            ({formatTokens(totals.input)}↓ {formatTokens(totals.output)}↑)
+                            ({formatTokens(totals.input)}鈫?{formatTokens(totals.output)}鈫?
                           </span>
                           {cost !== null && (
-                            <span className="text-emerald-500/70"> · {formatCost(cost)}</span>
+                            <span className="text-emerald-500/70"> 路 {formatCost(cost)}</span>
                           )}
                           {totals.cacheRead > 0 && (
                             <span className="text-green-500/60">
                               {' '}
-                              · {formatTokens(totals.cacheRead)} {tCommon('unit.cached')}
+                              路 {formatTokens(totals.cacheRead)} {tCommon('unit.cached')}
                             </span>
                           )}
                           {totals.reasoning > 0 && (
                             <span className="text-blue-500/60">
                               {' '}
-                              · {formatTokens(totals.reasoning)} {tCommon('unit.reasoning')}
+                              路 {formatTokens(totals.reasoning)} {tCommon('unit.reasoning')}
                             </span>
                           )}
                         </span>

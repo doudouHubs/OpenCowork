@@ -9,6 +9,39 @@
 @theme inline {
   --font-sans: var(--app-ui-font-family);
   --font-mono: var(--app-code-font-family);
+  --text-display-size: 1.75rem;
+  --text-display-line-height: 2.125rem;
+  --text-display-letter-spacing: 0;
+  --text-title-1-size: 1.25rem;
+  --text-title-1-line-height: 1.625rem;
+  --text-title-2-size: 1.125rem;
+  --text-title-2-line-height: 1.5rem;
+  --text-title-3-size: 1rem;
+  --text-title-3-line-height: 1.375rem;
+  --text-title-4-size: 0.875rem;
+  --text-title-4-line-height: 1.25rem;
+  --text-title-letter-spacing: 0;
+  --text-body-size: 0.875rem;
+  --text-body-line-height: 1.25rem;
+  --text-body-letter-spacing: 0;
+  --text-control-size: 0.8125rem;
+  --text-control-line-height: 1.125rem;
+  --text-control-letter-spacing: 0;
+  --text-sidebar-size: 0.8125rem;
+  --text-sidebar-line-height: 1.25rem;
+  --text-sidebar-letter-spacing: 0;
+  --text-caption-size: 0.75rem;
+  --text-caption-line-height: 1rem;
+  --text-caption-letter-spacing: 0;
+  --text-meta-size: 0.6875rem;
+  --text-meta-line-height: 0.875rem;
+  --text-meta-letter-spacing: 0;
+  --text-micro-size: 0.625rem;
+  --text-micro-line-height: 0.75rem;
+  --text-micro-letter-spacing: 0;
+  --text-code-size: var(--app-code-font-size);
+  --text-code-line-height: 1.5;
+  --text-code-letter-spacing: 0;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -381,7 +414,9 @@
   --composer-suggestion: color-mix(in srgb, var(--muted-foreground) 54%, transparent);
   --radius: 0.625rem;
   --app-background: var(--background);
-  --app-ui-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --app-ui-font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    'PingFang SC', sans-serif;
   --app-code-font-family:
     ui-monospace, SFMono-Regular, Menlo, Monaco, 'Cascadia Code', Consolas, 'Liberation Mono',
     'Courier New', monospace;
@@ -1911,15 +1946,137 @@
   }
 }
 
+@layer base {
+  html {
+    font-synthesis: none;
+  }
+
+  body {
+    font-family: var(--app-ui-font-family);
+    font-size: var(--text-body-size);
+    font-weight: 400;
+    line-height: var(--text-body-line-height);
+    letter-spacing: 0;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--app-code-font-family);
+  }
+
+  pre {
+    font-size: var(--text-code-size);
+    line-height: var(--text-code-line-height);
+    letter-spacing: var(--text-code-letter-spacing);
+  }
+}
+
+@utility type-display {
+  font-size: var(--text-display-size);
+  line-height: var(--text-display-line-height);
+  letter-spacing: var(--text-display-letter-spacing);
+  font-weight: 600;
+}
+
+@utility type-title {
+  font-size: var(--text-title-2-size);
+  line-height: var(--text-title-2-line-height);
+  letter-spacing: var(--text-title-letter-spacing);
+  font-weight: 600;
+}
+
+@utility type-title-1 {
+  font-size: var(--text-title-1-size);
+  line-height: var(--text-title-1-line-height);
+  letter-spacing: var(--text-title-letter-spacing);
+  font-weight: 600;
+}
+
+@utility type-title-2 {
+  font-size: var(--text-title-2-size);
+  line-height: var(--text-title-2-line-height);
+  letter-spacing: var(--text-title-letter-spacing);
+  font-weight: 600;
+}
+
+@utility type-title-3 {
+  font-size: var(--text-title-3-size);
+  line-height: var(--text-title-3-line-height);
+  letter-spacing: var(--text-title-letter-spacing);
+  font-weight: 500;
+}
+
+@utility type-title-4 {
+  font-size: var(--text-title-4-size);
+  line-height: var(--text-title-4-line-height);
+  letter-spacing: var(--text-title-letter-spacing);
+  font-weight: 500;
+}
+
+@utility type-body {
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line-height);
+  letter-spacing: var(--text-body-letter-spacing);
+  font-weight: 400;
+}
+
+@utility type-control {
+  font-size: var(--text-control-size);
+  line-height: var(--text-control-line-height);
+  letter-spacing: var(--text-control-letter-spacing);
+  font-weight: 400;
+}
+
+@utility type-sidebar {
+  font-size: var(--text-sidebar-size);
+  line-height: var(--text-sidebar-line-height);
+  letter-spacing: var(--text-sidebar-letter-spacing);
+  font-weight: 400;
+}
+
+@utility type-caption {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line-height);
+  letter-spacing: var(--text-caption-letter-spacing);
+  font-weight: 400;
+}
+
+@utility type-meta {
+  font-size: var(--text-meta-size);
+  line-height: var(--text-meta-line-height);
+  letter-spacing: var(--text-meta-letter-spacing);
+  font-weight: 400;
+}
+
+@utility type-micro {
+  font-size: var(--text-micro-size);
+  line-height: var(--text-micro-line-height);
+  letter-spacing: var(--text-micro-letter-spacing);
+  font-weight: 400;
+}
+
+@utility type-code {
+  font-family: var(--app-code-font-family);
+  font-size: var(--text-code-size);
+  line-height: var(--text-code-line-height);
+  letter-spacing: var(--text-code-letter-spacing);
+  font-weight: 400;
+}
+
 /* Title bar drag region */
 .titlebar-drag {
   -webkit-app-region: drag;
 }
 .titlebar-no-drag {
   -webkit-app-region: no-drag;
-}
-
-/* 块级代码统一使用代码字号；内联 code 保留所在控件的紧凑排版。 */
-pre {
-  font-size: var(--app-code-font-size);
 }

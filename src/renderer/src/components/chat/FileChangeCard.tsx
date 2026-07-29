@@ -212,7 +212,7 @@ function CodeFrame({
         margin: 0,
         padding: '0.5rem',
         borderRadius: 0,
-        fontSize: '11px',
+        fontSize: 'var(--app-code-font-size)',
         overflow: 'visible',
         fontFamily: MONO_FONT
       }}
@@ -459,7 +459,7 @@ function DiffCodeChunk({
         margin: 0,
         padding: '0.5rem 0',
         borderRadius: 0,
-        fontSize: '11px',
+        fontSize: 'var(--app-code-font-size)',
         overflow: 'visible',
         fontFamily: MONO_FONT
       }}
@@ -886,7 +886,7 @@ function SnapshotSummaryNotice({
             margin: 0,
             padding: '0.5rem',
             borderRadius: '0.375rem',
-            fontSize: '11px',
+            fontSize: 'var(--app-code-font-size)',
             maxHeight: '180px',
             overflow: 'auto',
             fontFamily: MONO_FONT
