@@ -1,3 +1,4 @@
+import { nanoid } from 'nanoid'
 import { useSettingsStore } from '@renderer/stores/settings-store'
 import {
   PET_PROACTIVE_DAILY_CAP,
@@ -70,7 +71,10 @@ async function runRemark(event: string, allowTools: boolean): Promise<string | n
       '</system-remind>'
     ].join('\n')
 
+    // 主动搭话同样经过宠物 Agent 运行时，必须携带关联 ID，才能跨 Renderer/Main/Worker 定位卡点。
     const reply = await runPetChat({
+      requestId: nanoid(),
+      requestStartedAt: performance.now(),
       providerId: config.providerId,
       modelId: config.modelId,
       persona,

@@ -146,11 +146,12 @@ export function PetStudioTab(): React.JSX.Element {
     const baseConfig = useProviderStore.getState().getProviderConfigById(providerId, modelId)
     if (!baseConfig) return null
     if (!isGptImage) return baseConfig
-    // gpt-image models support a real alpha channel + quality control
+    // 透明背景参数不是所有 OpenAI 兼容代理都支持；只有官方 OpenAI 可安全强制开启。
+    // 其他 Provider 仍通过姿势 Prompt 请求透明背景，并尊重其自定义 body override。
     const body: Record<string, unknown> = {
-      ...baseConfig.requestOverrides?.body,
-      background: 'transparent'
+      ...baseConfig.requestOverrides?.body
     }
+    if (baseConfig.providerBuiltinId === 'openai') body.background = 'transparent'
     if (quality !== 'auto') body.quality = quality
     return {
       ...baseConfig,
@@ -200,7 +201,8 @@ export function PetStudioTab(): React.JSX.Element {
       }
     })
 
-    for (const pose of poses) {
+    for (let poseIndex = 0; poseIndex < poses.length; poseIndex += 1) {
+      const pose = poses[poseIndex]
       if (controller.signal.aborted) break
       poseStartedAtRef.current = Date.now()
       setGen((prev) => (prev ? { ...prev, current: pose } : prev))
@@ -255,7 +257,16 @@ export function PetStudioTab(): React.JSX.Element {
       } catch (error) {
         if (controller.signal.aborted) break
         const message = error instanceof Error ? error.message : String(error)
-        setGen((prev) => (prev ? { ...prev, errors: { ...prev.errors, [pose]: message } } : prev))
+        // 同一批次共用 Provider 与协议配置；首个请求失败后继续请求只会重复烧额度和时间。
+        // 将尚未执行的动作统一标记为相同错误，用户修正 Provider 后可一次性重试。
+        const remainingPoses = poses.slice(poseIndex)
+        setGen((prev) => {
+          if (!prev) return prev
+          const errors = { ...prev.errors }
+          for (const remainingPose of remainingPoses) errors[remainingPose] = message
+          return { ...prev, errors }
+        })
+        break
       }
     }
 

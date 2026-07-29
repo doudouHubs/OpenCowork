@@ -4,6 +4,7 @@ import { homedir } from 'os'
 import { cp, mkdir, readdir, stat } from 'fs/promises'
 import { registerMessagePackHandler } from './messagepack-handler'
 import { safeSendMessagePackToAllWindows } from '../window-ipc'
+import { recordPetChatDiagnostic } from '../pet-chat-diagnostics'
 import { decodePersistedStoreState, readSettings, setSettingsValue } from './settings-handlers'
 
 const PET_WINDOW_HEIGHT = 380
@@ -309,6 +310,10 @@ export async function installBuiltinPets(): Promise<void> {
 
 export function registerPetHandlers(petDeps: PetWindowDeps): void {
   deps = petDeps
+
+  registerMessagePackHandler<unknown>('pet:chat-diagnostic', (args) => ({
+    accepted: recordPetChatDiagnostic(args)
+  }))
 
   registerMessagePackHandler<void>('pet-window:open', async () => {
     await openPetWindow()

@@ -30,11 +30,25 @@ interface GeneratedImage {
 }
 
 interface NativeOpenAIImagesResult {
+  error?: unknown
   images?: Array<{
     sourceType?: string
     data?: string
     mediaType?: string
   }>
+}
+
+function readNativeImagesError(result: unknown): string | null {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return null
+  const error = (result as NativeOpenAIImagesResult).error
+  if (typeof error === 'string' && error.trim()) return error.trim()
+  if (!error || typeof error !== 'object' || Array.isArray(error)) return null
+
+  for (const key of ['message', 'code', 'type'] as const) {
+    const value = (error as Record<string, unknown>)[key]
+    if (typeof value === 'string' && value.trim()) return value.trim()
+  }
+  return null
 }
 
 function normalizeImageProviderError(error: unknown): { code: ImageErrorCode; message: string } {
@@ -88,6 +102,11 @@ async function requestNativeImages(args: {
     },
     OPENAI_IMAGES_NATIVE_TIMEOUT_MS
   )
+  // WorkerResponse.Error 目前通过 result.error 返回，而不是协议顶层 error。
+  // 若不主动识别，真实的 HTTP/鉴权错误会被误报成“没有图片输出”。
+  const nativeError = readNativeImagesError(result)
+  if (nativeError) throw new Error(nativeError)
+
   const images = normalizeNativeImagesResult(result)
   if (images.length === 0) {
     throw new Error('Native image generation returned no image output.')

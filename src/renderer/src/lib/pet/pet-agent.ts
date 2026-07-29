@@ -1,4 +1,4 @@
-import { nanoid } from 'nanoid'
+﻿import { nanoid } from 'nanoid'
 import { runAgentViaSidecar } from '@renderer/lib/agent/run-agent-via-sidecar'
 import { buildSidecarAgentRunRequest } from '@renderer/lib/ipc/sidecar-protocol'
 import { buildSystemPrompt } from '@renderer/lib/agent/system-prompt'
@@ -6,6 +6,13 @@ import { recordUsageEvent } from '@renderer/lib/usage-analytics'
 import { useProviderStore } from '@renderer/stores/provider-store'
 import { useSettingsStore } from '@renderer/stores/settings-store'
 import { ensureProviderAuthReady } from '@renderer/lib/auth/provider-auth'
+import { ipcClient } from '@renderer/lib/ipc/ipc-client'
+import {
+  sanitizePetChatDiagnosticEvent,
+  summarizePetChatDiagnosticError,
+  type PetChatDiagnosticEvent,
+  type PetChatDiagnosticPhase
+} from '../../../../shared/pet-chat-diagnostics'
 import type {
   ContentBlock,
   TextBlock,
@@ -118,6 +125,8 @@ export interface PetChatImage {
 }
 
 export interface PetChatArgs {
+  requestId: string
+  requestStartedAt: number
   providerId: string
   modelId: string
   /** Pet persona text, injected per turn as a <system-remind> block. */
@@ -133,6 +142,14 @@ export interface PetChatArgs {
   onToolUse?: (name: string) => void
 }
 
+export function reportPetChatDiagnostic(event: PetChatDiagnosticEvent): void {
+  const sanitized = sanitizePetChatDiagnosticEvent(event)
+  if (!sanitized) return
+
+  // 诊断失败不能反向影响宠物对话；Main 进程仍会校验并二次脱敏后再落盘。
+  void ipcClient.invoke('pet:chat-diagnostic', sanitized).catch(() => {})
+}
+
 /**
  * One full main-agent turn for the pet: the regular main-agent system prompt
  * and native agent loop, with the pet persona injected via a <system-remind>
@@ -141,9 +158,38 @@ export interface PetChatArgs {
  * by the native worker inside the project's working folder.
  */
 export async function runPetChat(args: PetChatArgs): Promise<string> {
-  await ensureProviderAuthReady(args.providerId)
+  const elapsedMs = (): number => performance.now() - args.requestStartedAt
+  const report = (
+    phase: PetChatDiagnosticPhase,
+    detail: Partial<PetChatDiagnosticEvent> = {}
+  ): void => {
+    reportPetChatDiagnostic({
+      requestId: args.requestId,
+      phase,
+      elapsedMs: elapsedMs(),
+      providerId: args.providerId,
+      modelId: args.modelId,
+      ...detail
+    })
+  }
+
+  let authReady: boolean
+  try {
+    authReady = await ensureProviderAuthReady(args.providerId)
+    report('auth_checked', { eventType: authReady ? 'ready' : 'not_ready' })
+  } catch (error) {
+    report('failed', summarizePetChatDiagnosticError(error))
+    throw error
+  }
   const config = useProviderStore.getState().getProviderConfigById(args.providerId, args.modelId)
-  if (!config) throw new Error('pet agent model is not configured')
+  if (!config) {
+    report('failed', {
+      errorName: 'ConfigurationError',
+      errorCode: 'MODEL_NOT_CONFIGURED',
+      errorMessage: 'Pet agent model is not configured'
+    })
+    throw new Error('pet agent model is not configured')
+  }
 
   const workingFolder = args.workingFolder?.trim() || undefined
   const tools = workingFolder ? PET_AGENT_TOOLS : []
@@ -174,55 +220,109 @@ export async function runPetChat(args: PetChatArgs): Promise<string> {
     { id: nanoid(), role: 'user', content: userBlocks, createdAt: Date.now() }
   ]
 
+  const sessionId = `pet-chat-${args.requestId}`
   const request = buildSidecarAgentRunRequest({
     messages,
     tools,
     provider: { ...config, systemPrompt, thinkingEnabled: false },
+    sessionId,
     maxIterations: 8,
     forceApproval: false,
     workingFolder,
     sessionMode: 'chat'
   })
-  if (!request) throw new Error('failed to build pet agent request')
+  if (!request) {
+    report('failed', {
+      errorName: 'ConfigurationError',
+      errorCode: 'REQUEST_BUILD_FAILED',
+      errorMessage: 'Failed to build pet agent request'
+    })
+    throw new Error('failed to build pet agent request')
+  }
+  report('request_built', {
+    sessionId,
+    projectBound: Boolean(workingFolder),
+    imageAttached: Boolean(args.image)
+  })
 
   // The final reply is the text of the last iteration (text produced before a
   // tool call belongs to intermediate turns).
   let iterationRaw = ''
   let reply = ''
-  for await (const event of runAgentViaSidecar(request, {
-    signal: args.signal,
-    routeSubAgentEventsToBus: false
-  })) {
-    if (args.signal?.aborted) break
-    switch (event.type) {
-      case 'iteration_start':
-        iterationRaw = ''
-        break
-      case 'text_delta':
-        if (event.text) {
-          iterationRaw += event.text
-          reply = stripThinkTags(iterationRaw)
-          if (reply.trim()) args.onDelta?.(reply)
-        }
-        break
-      case 'tool_use_generated':
-        args.onToolUse?.(event.toolUseBlock.name)
-        break
-      case 'message_end':
-        void recordUsageEvent({
-          sourceKind: 'pet-chat',
-          providerId: args.providerId,
-          modelId: args.modelId,
-          usage: event.usage,
-          timing: event.timing,
-          providerResponseId: event.providerResponseId
-        })
-        break
-      case 'error':
-        throw new Error(event.error.message)
-      case 'loop_end':
-        return reply.trim()
+  let runId: string | undefined
+  let firstEventSeen = false
+  const timeoutController = new AbortController()
+  const timeout = window.setTimeout(() => timeoutController.abort(), 90_000)
+  const onAbort = (): void => timeoutController.abort()
+  args.signal?.addEventListener('abort', onAbort, { once: true })
+  try {
+    report('sidecar_wait_started', { sessionId })
+    for await (const event of runAgentViaSidecar(request, {
+      signal: timeoutController.signal,
+      routeSubAgentEventsToBus: false,
+      onRunIdAssigned: (assignedRunId) => {
+        runId = assignedRunId
+        report('run_assigned', { sessionId, runId: assignedRunId })
+      }
+    })) {
+      if (!firstEventSeen) {
+        firstEventSeen = true
+        report('first_stream_event', { sessionId, runId, eventType: event.type })
+      }
+      if (args.signal?.aborted) break
+      switch (event.type) {
+        case 'iteration_start':
+          iterationRaw = ''
+          break
+        case 'text_delta':
+          if (event.text) {
+            iterationRaw += event.text
+            reply = stripThinkTags(iterationRaw)
+            if (reply.trim()) args.onDelta?.(reply)
+          }
+          break
+        case 'tool_use_generated':
+          args.onToolUse?.(event.toolUseBlock.name)
+          break
+        case 'message_end':
+          void recordUsageEvent({
+            sourceKind: 'pet-chat',
+            providerId: args.providerId,
+            modelId: args.modelId,
+            usage: event.usage,
+            timing: event.timing,
+            providerResponseId: event.providerResponseId
+          })
+          break
+        case 'error':
+          throw new Error(event.error.message)
+        case 'loop_end':
+          report('completed', { sessionId, runId })
+          return reply.trim()
+      }
     }
+    if (timeoutController.signal.aborted && !args.signal?.aborted) {
+      throw new Error('pet agent request timed out after 90 seconds')
+    }
+    report(args.signal?.aborted ? 'failed' : 'completed', {
+      sessionId,
+      runId,
+      ...(args.signal?.aborted
+        ? {
+            errorName: 'AbortError',
+            errorCode: 'ABORTED',
+            errorMessage: 'Pet chat request aborted'
+          }
+        : {})
+    })
+  } catch (error) {
+    const summary = summarizePetChatDiagnosticError(error)
+    const timedOut = timeoutController.signal.aborted && !args.signal?.aborted
+    report(timedOut ? 'timed_out' : 'failed', { sessionId, runId, ...summary })
+    throw error
+  } finally {
+    window.clearTimeout(timeout)
+    args.signal?.removeEventListener('abort', onAbort)
   }
   return reply.trim()
 }

@@ -39,6 +39,11 @@ import {
 import { getNativeAgentRuntimeManager } from './native-agent-runtime'
 import { getRuntimeRegistry, type RuntimeApprovalSnapshot } from './runtime-registry'
 import { getNativeWorker, stopNativeWorker } from '../lib/native-worker'
+import { recordPetChatDiagnostic } from '../pet-chat-diagnostics'
+import {
+  getPetChatRequestId,
+  summarizePetChatDiagnosticError
+} from '../../shared/pet-chat-diagnostics'
 import { getNativeSshConnectionPayload } from './ssh-connection-payload'
 import {
   executeChannelSpecificPluginTool,
@@ -874,6 +879,8 @@ export function registerSidecarHandlers(): void {
     sessionId: string
   }
   const pendingStreamBatches = new Map<string, PendingStreamBatch>()
+  const petSessionStartedAt = new Map<string, number>()
+  const petRunsWithFirstFrame = new Set<string>()
 
   const flushStreamBatch = (runId: string): void => {
     const batch = pendingStreamBatches.get(runId)
@@ -932,8 +939,24 @@ export function registerSidecarHandlers(): void {
     getRuntimeRegistry().recordFrame(frame)
 
     if (frame.runId && frame.sessionId) {
+      const petRequestId = getPetChatRequestId(frame.sessionId)
+      if (petRequestId && !petRunsWithFirstFrame.has(frame.runId)) {
+        petRunsWithFirstFrame.add(frame.runId)
+        const startedAt = petSessionStartedAt.get(frame.sessionId) ?? Date.now()
+        petSessionStartedAt.delete(frame.sessionId)
+        recordPetChatDiagnostic({
+          requestId: petRequestId,
+          phase: 'main_first_stream_frame',
+          elapsedMs: Date.now() - startedAt,
+          sessionId: frame.sessionId,
+          runId: frame.runId,
+          eventType: frame.hasTerminalEvent === true ? 'terminal' : 'stream'
+        })
+      }
       if (frame.hasTerminalEvent === true) {
         activeRunSessions.delete(frame.runId)
+        petRunsWithFirstFrame.delete(frame.runId)
+        petSessionStartedAt.delete(frame.sessionId)
       } else {
         activeRunSessions.set(frame.runId, {
           sessionId: frame.sessionId,
@@ -1372,25 +1395,42 @@ export function registerSidecarHandlers(): void {
 
   registerMessagePackInvokeHandler<unknown>('agent:run', async (event, params) => {
     console.log('[Sidecar] agent:run requested')
-    rememberRendererOrigin(event, params, runWindowIds, sessionWindowIds)
-    const ready = await manager.ensureStarted()
-    if (!ready) throw new Error('SIDECAR_UNAVAILABLE')
-    const enrichedParams = await prepareGoalAwareAgentRunParams(params, manager)
-    const hookAdjustedParams = await runSessionStartHook(enrichedParams)
-    // Defense in depth: guarantee the permission whitelist snapshot is present even for
-    // run initiators that bypass buildSidecarAgentRunRequest. Renderer-provided policy wins.
-    if (
-      hookAdjustedParams &&
-      typeof hookAdjustedParams === 'object' &&
-      !Array.isArray(hookAdjustedParams) &&
-      (hookAdjustedParams as Record<string, unknown>).permissionPolicy === undefined
-    ) {
-      const permissionPolicy = readPermissionPolicySnapshot()
-      if (permissionPolicy) {
-        ;(hookAdjustedParams as Record<string, unknown>).permissionPolicy = permissionPolicy
-      }
+    const rawSessionId =
+      params && typeof params === 'object' && !Array.isArray(params)
+        ? (params as Record<string, unknown>).sessionId
+        : undefined
+    const sessionId = typeof rawSessionId === 'string' ? rawSessionId : undefined
+    const petRequestId = getPetChatRequestId(sessionId)
+    const receivedAt = Date.now()
+    if (petRequestId && sessionId) {
+      petSessionStartedAt.set(sessionId, receivedAt)
+      recordPetChatDiagnostic({
+        requestId: petRequestId,
+        phase: 'main_run_received',
+        elapsedMs: 0,
+        sessionId
+      })
     }
+
     try {
+      rememberRendererOrigin(event, params, runWindowIds, sessionWindowIds)
+      const ready = await manager.ensureStarted()
+      if (!ready) throw new Error('SIDECAR_UNAVAILABLE')
+      const enrichedParams = await prepareGoalAwareAgentRunParams(params, manager)
+      const hookAdjustedParams = await runSessionStartHook(enrichedParams)
+      // Defense in depth: guarantee the permission whitelist snapshot is present even for
+      // run initiators that bypass buildSidecarAgentRunRequest. Renderer-provided policy wins.
+      if (
+        hookAdjustedParams &&
+        typeof hookAdjustedParams === 'object' &&
+        !Array.isArray(hookAdjustedParams) &&
+        (hookAdjustedParams as Record<string, unknown>).permissionPolicy === undefined
+      ) {
+        const permissionPolicy = readPermissionPolicySnapshot()
+        if (permissionPolicy) {
+          ;(hookAdjustedParams as Record<string, unknown>).permissionPolicy = permissionPolicy
+        }
+      }
       const result = (await manager.request('agent/run', hookAdjustedParams, 60_000)) as {
         started: boolean
         runId: string
@@ -1403,11 +1443,30 @@ export function registerSidecarHandlers(): void {
         result.runId
       )
       console.log('[Sidecar] agent:run request accepted')
+      if (petRequestId && sessionId) {
+        recordPetChatDiagnostic({
+          requestId: petRequestId,
+          phase: 'worker_run_accepted',
+          elapsedMs: Date.now() - receivedAt,
+          sessionId,
+          runId: result.runId
+        })
+      }
       return result
     } catch (error) {
       console.warn(
         `[Sidecar] agent:run failed: ${error instanceof Error ? error.message : String(error)}`
       )
+      if (petRequestId && sessionId) {
+        petSessionStartedAt.delete(sessionId)
+        recordPetChatDiagnostic({
+          requestId: petRequestId,
+          phase: 'worker_run_failed',
+          elapsedMs: Date.now() - receivedAt,
+          sessionId,
+          ...summarizePetChatDiagnosticError(error)
+        })
+      }
       throw error
     }
   })

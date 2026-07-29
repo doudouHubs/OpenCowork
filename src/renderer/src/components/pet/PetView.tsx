@@ -42,7 +42,12 @@ import {
 import { usePetExpStore } from '@renderer/stores/pet-exp-store'
 import { usePetAgentStore } from '@renderer/stores/pet-agent-store'
 import { modelSupportsVision, useProviderStore } from '@renderer/stores/provider-store'
-import { buildPetSystemPrompt, runPetChat, type PetChatImage } from '@renderer/lib/pet/pet-agent'
+import {
+  buildPetSystemPrompt,
+  reportPetChatDiagnostic,
+  runPetChat,
+  type PetChatImage
+} from '@renderer/lib/pet/pet-agent'
 import {
   petEvents,
   runPetEventRemark,
@@ -729,11 +734,22 @@ export function PetView(): React.JSX.Element | null {
         return
       }
       const image = chatImage
+      const requestId = nanoid()
+      const requestStartedAt = performance.now()
       setChatBusy(true)
       setChatError(null)
       setChatInput('')
       setChatImage(null)
       showBubble(t('chat.thinking'), 60_000)
+      reportPetChatDiagnostic({
+        requestId,
+        phase: 'send_started',
+        elapsedMs: 0,
+        providerId: agentConfig.providerId,
+        modelId: agentConfig.modelId,
+        projectBound: Boolean(agentConfig.projectFolder),
+        imageAttached: Boolean(image)
+      })
       // Sentence-streaming voice: each finished sentence is synthesized
       // while the rest is still generating, so speech starts with the text
       // instead of one full synthesis round-trip after it.
@@ -752,6 +768,8 @@ export function PetView(): React.JSX.Element | null {
           memorySection
         })
         const rawReply = await runPetChat({
+          requestId,
+          requestStartedAt,
           providerId: agentConfig.providerId,
           modelId: agentConfig.modelId,
           persona,
@@ -796,6 +814,13 @@ export function PetView(): React.JSX.Element | null {
         setChatError(error instanceof Error ? error.message : String(error))
       } finally {
         setChatBusy(false)
+        reportPetChatDiagnostic({
+          requestId,
+          phase: 'ui_settled',
+          elapsedMs: performance.now() - requestStartedAt,
+          providerId: agentConfig.providerId,
+          modelId: agentConfig.modelId
+        })
       }
     },
     [chatBusy, chatImage, chatInput, showBubble, t]

@@ -1,4 +1,4 @@
-import type { AgentEvent } from '@renderer/lib/agent/types'
+﻿import type { AgentEvent } from '@renderer/lib/agent/types'
 import type { AgentStreamEvent } from '../../../../shared/agent-stream-protocol'
 import { agentBridge } from '@renderer/lib/ipc/agent-bridge'
 import { agentStream } from '@renderer/lib/ipc/agent-stream-receiver'
@@ -79,10 +79,13 @@ export function runAgentViaSidecar(
 
         if (signal) {
           if (signal.aborted) {
+            finished = true
             void agentBridge.cancelAgent(runId).catch(() => {})
           } else {
             const onAbort = (): void => {
+              finished = true
               void agentBridge.cancelAgent(runId).catch(() => {})
+              wake()
             }
             signal.addEventListener('abort', onAbort, { once: true })
             abortCleanup = () => signal.removeEventListener('abort', onAbort)

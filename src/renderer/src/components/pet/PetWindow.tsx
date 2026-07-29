@@ -5,9 +5,13 @@ import { usePetStore } from '@renderer/stores/pet-store'
 import { usePetSkinStore } from '@renderer/stores/pet-skin-store'
 import { usePetAgentStore } from '@renderer/stores/pet-agent-store'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
+import { agentStream } from '@renderer/lib/ipc/agent-stream-receiver'
 import { ThemeProvider } from '../theme-provider'
 import { ErrorBoundary } from '../error-boundary'
 import { PetView } from './PetView'
+
+// 宠物窗口不会加载 App.tsx，必须自行挂载流接收器，否则 Main 转发的 Agent 帧无人消费。
+agentStream.attach()
 
 /**
  * Standalone root for the transparent desktop-pet window (?appView=pet).
