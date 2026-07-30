@@ -306,6 +306,14 @@
   --workspace-titlebar-toolgroup-border: #dedee3;
   --workspace-titlebar-toolbutton-hover: #ededf0;
   --workspace-titlebar-toolbutton-active: #e4e5e9;
+  --workspace-app-chrome-bg: #f4f4f5;
+  --workspace-app-chrome-border: #dedee2;
+  --workspace-frame-bg: #f1f1f3;
+  --workspace-main-surface-bg: #ffffff;
+  --workspace-main-surface-border: #cfcfd0;
+  --workspace-main-surface-shadow:
+    0 0 0 0.5px var(--workspace-main-surface-border), 0 3px 7.5px rgb(0 0 0 / 0.04),
+    0 0 20px rgb(0 0 0 / 0.05);
   --workspace-sidebar-divider: #d9dbe2;
   --workspace-sidebar-section-border: #e0e1e6;
   --workspace-sidebar-row-hover-bg: #e8e9ed;
@@ -464,6 +472,14 @@
   --workspace-titlebar-toolgroup-border: color-mix(in srgb, var(--border) 80%, black 20%);
   --workspace-titlebar-toolbutton-hover: color-mix(in srgb, var(--accent) 78%, black 22%);
   --workspace-titlebar-toolbutton-active: color-mix(in srgb, var(--accent) 94%, white 6%);
+  --workspace-app-chrome-bg: color-mix(in srgb, var(--sidebar) 82%, var(--background) 18%);
+  --workspace-app-chrome-border: color-mix(in srgb, var(--border) 72%, black 28%);
+  --workspace-frame-bg: color-mix(in srgb, var(--sidebar) 60%, var(--background) 40%);
+  --workspace-main-surface-bg: var(--background);
+  --workspace-main-surface-border: color-mix(in srgb, var(--border) 80%, black 20%);
+  --workspace-main-surface-shadow:
+    0 0 0 0.5px var(--workspace-main-surface-border), 0 3px 7.5px rgb(0 0 0 / 0.04),
+    0 0 20px rgb(0 0 0 / 0.05);
   --workspace-sidebar-divider: color-mix(in srgb, var(--sidebar-border) 76%, black 24%);
   --workspace-sidebar-section-border: color-mix(in srgb, var(--border) 70%, black 30%);
   --workspace-sidebar-row-hover-bg: color-mix(in srgb, var(--sidebar-accent) 92%, black 8%);
@@ -1855,37 +1871,299 @@
     color: color-mix(in srgb, var(--foreground) 58%, var(--muted-foreground) 42%);
   }
 
+  .workspace-app-shell,
+  .workspace-main-frame {
+    background: var(--workspace-frame-bg);
+  }
+
+  .workspace-window-chrome {
+    background: var(--workspace-app-chrome-bg);
+  }
+
+  .workspace-window-chrome-content {
+    gap: 2px;
+    padding-inline: 12px;
+  }
+
+  .workspace-window-brand {
+    color: var(--foreground);
+    font-family: var(--app-ui-font-family);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.25;
+    margin-inline-end: 4px;
+  }
+
+  .workspace-window-menu-trigger {
+    --text-control-letter-spacing: 0;
+    --text-control-line-height: 1.25;
+    --text-control-size: 0.875rem;
+    border-radius: 4px;
+    color: color-mix(in srgb, var(--foreground) 78%, transparent);
+    font-family: var(--app-ui-font-family);
+  }
+
+  .workspace-window-menu-trigger:hover,
+  .workspace-window-menu-trigger[data-state='open'] {
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+    color: var(--foreground);
+  }
+
+  /*
+   * Codex 的主工作区从窗口级工具栏下直接延展，不是另起一张带完整描边的卡片。
+   * 0.5px hairline 与低扩散 elevation 同时承担边界，避免 chrome 底线和容器顶线叠成两道。
+   */
+  .workspace-main-surface {
+    background: var(--workspace-main-surface-bg);
+    border: 0;
+    border-radius: 10px 0 0;
+    box-shadow: var(--workspace-main-surface-shadow);
+    isolation: isolate;
+  }
+
+  .workspace-main-titlebar {
+    background: transparent;
+    border-bottom: 0.5px solid var(--workspace-main-surface-border);
+  }
+
   .workspace-sidebar-surface {
+    --workspace-sidebar-font-size: var(--app-ui-font-size);
+    --workspace-sidebar-line-height: 1.25;
+    --workspace-sidebar-font-weight: 430;
+    --workspace-sidebar-meta-font-size: 0.75em;
+    --workspace-sidebar-meta-line-height: 1.3333333333;
+    --workspace-sidebar-titlebar-min-height: 48px;
+    --workspace-sidebar-row-min-height: 30px;
+    --workspace-sidebar-row-radius: 10px;
+    --workspace-sidebar-section-min-height: 28px;
+    --workspace-sidebar-icon-size: 16px;
+    --workspace-sidebar-icon-sm-size: 14px;
+    --workspace-sidebar-icon-xs-size: 10px;
+    --workspace-sidebar-icon-button-size: 28px;
     border-right-color: var(--workspace-sidebar-divider);
+    font-family: var(--app-ui-font-family);
+    font-size: var(--app-ui-font-size);
   }
 
   .workspace-sidebar-titlebar {
     background: transparent;
     border-bottom: 0;
+    gap: 6px;
+    min-height: var(--workspace-sidebar-titlebar-min-height);
+    padding-block: 2px;
+    /* 模式下拉与搜索入口沿用 Codex 顶栏的 16px 内容基线，不与下方列表的文字基线混用。 */
+    padding-inline: 16px;
   }
 
-  .workspace-sidebar-section {
-    border-bottom: 1px solid var(--workspace-sidebar-section-border);
+  .workspace-sidebar-mode-switcher {
+    font-family: var(--app-ui-font-family);
+    font-size: var(--workspace-sidebar-font-size);
+    letter-spacing: 0;
+    line-height: var(--workspace-sidebar-line-height);
+  }
+
+  .workspace-sidebar-header-action {
+    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+  }
+
+  .workspace-sidebar-primary-action,
+  .workspace-sidebar-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    /* 外层 8px 加行内 8px，使图标位于 16px、图标后的文字位于 40px，和 Codex 行基线一致。 */
+    padding: 2px 8px;
+  }
+
+  /* 仅固定首个创建入口；其余导航、项目和会话统一由此容器滚动，匹配 Codex 的单滚动区。 */
+  .workspace-sidebar-primary-action {
+    flex-shrink: 0;
+  }
+
+  .workspace-sidebar-scroll-area {
+    min-height: 0;
   }
 
   .workspace-sidebar-row {
     background: transparent;
+    border: 0;
+    border-radius: var(--workspace-sidebar-row-radius);
     box-shadow: none;
+    min-height: var(--workspace-sidebar-row-min-height);
   }
 
   .workspace-sidebar-row--hover:hover {
     background: var(--workspace-sidebar-row-hover-bg);
-    border-color: var(--workspace-sidebar-row-hover-border);
   }
 
   .workspace-sidebar-row--active {
     background: var(--workspace-sidebar-row-active-bg);
-    border-color: var(--workspace-sidebar-row-active-border);
-    box-shadow: var(--workspace-sidebar-row-active-shadow);
+  }
+
+  .workspace-sidebar-nav-row {
+    gap: 8px;
+    min-height: var(--workspace-sidebar-row-min-height);
+    padding-block: 2px;
+    padding-inline: 8px;
+  }
+
+  .workspace-sidebar-footer-row {
+    gap: 8px;
+    min-height: var(--workspace-sidebar-row-min-height);
+    padding-inline: 8px;
+  }
+
+  .workspace-sidebar-tree-list {
+    /* 该内容位于统一滚动区内，仍与导航共享外层基线；行内保留点击热区避免内容贴边。 */
+    padding: 4px 8px 8px;
+  }
+
+  .workspace-sidebar-section {
+    border: 0;
+    margin-top: 8px;
+    padding-top: 4px;
+  }
+
+  .workspace-sidebar-section-header {
+    gap: 2px;
+    margin-bottom: 4px;
+    min-height: var(--workspace-sidebar-section-min-height);
+    padding-inline: 8px;
+  }
+
+  .workspace-sidebar-section-toggle {
+    border-radius: 4px;
+    gap: 4px;
+    min-height: var(--workspace-sidebar-section-min-height);
+    padding-inline: 0;
+  }
+
+  .workspace-sidebar-section-toggle:hover {
+    background: var(--workspace-sidebar-row-hover-bg);
+    color: var(--sidebar-foreground);
+  }
+
+  .workspace-sidebar-section-actions {
+    flex-shrink: 0;
+    gap: 0;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(2px);
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease;
+  }
+
+  /* 低频分区操作仅在用户主动指向或键盘进入该区域时出现，避免常驻图标制造噪声。 */
+  .workspace-sidebar-section-header:hover .workspace-sidebar-section-actions,
+  .workspace-sidebar-section-header:focus-within .workspace-sidebar-section-actions,
+  .workspace-sidebar-section-actions:has([data-state='open']) {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+  }
+
+  .workspace-sidebar-section-action-button {
+    border-radius: 4px;
+    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+    height: 24px;
+    min-width: 24px;
+    padding: 0;
+    width: 24px;
+  }
+
+  .workspace-sidebar-section-action-button:hover,
+  .workspace-sidebar-section-action-button:focus-visible,
+  .workspace-sidebar-section-action-button[data-state='open'] {
+    background: var(--workspace-sidebar-row-hover-bg);
+    color: color-mix(in srgb, var(--sidebar-foreground) 82%, transparent);
+  }
+
+  .workspace-sidebar-project-list,
+  .workspace-sidebar-session-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .workspace-sidebar-project-list {
+    gap: 4px;
+  }
+
+  .workspace-sidebar-project-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .workspace-sidebar-project-row,
+  .workspace-sidebar-session-row,
+  .workspace-sidebar-show-more-row {
+    gap: 8px;
+    min-height: var(--workspace-sidebar-row-min-height);
+    padding: 4px 8px;
+  }
+
+  /* 树形列表的前导槽位固定为 Codex 的 16px，项目和会话文字因此与导航文字共享同一起始线。 */
+  .workspace-sidebar-tree-leading {
+    flex-shrink: 0;
+    height: var(--workspace-sidebar-icon-size);
+    width: var(--workspace-sidebar-icon-size);
+  }
+
+  /* Codex 的普通侧栏图标比正文弱一档；只在悬浮/激活态提高对比度，避免图标抢走会话标题注意力。 */
+  .workspace-sidebar-passive-icon,
+  .workspace-sidebar-chevron {
+    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+  }
+
+  .workspace-sidebar-project-trailing {
+    width: 72px;
+  }
+
+  .workspace-sidebar-project-trailing .workspace-sidebar-tree-meta {
+    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+  }
+
+  .workspace-sidebar-icon,
+  .workspace-sidebar-icon-sm,
+  .workspace-sidebar-icon-xs,
+  .workspace-sidebar-chevron {
+    flex-shrink: 0;
+  }
+
+  .workspace-sidebar-icon {
+    height: var(--workspace-sidebar-icon-size);
+    width: var(--workspace-sidebar-icon-size);
+  }
+
+  .workspace-sidebar-icon-sm,
+  .workspace-sidebar-chevron {
+    height: var(--workspace-sidebar-icon-sm-size);
+    width: var(--workspace-sidebar-icon-sm-size);
+  }
+
+  .workspace-sidebar-icon-xs {
+    height: var(--workspace-sidebar-icon-xs-size);
+    width: var(--workspace-sidebar-icon-xs-size);
+  }
+
+  .workspace-sidebar-nav-row .workspace-sidebar-icon,
+  .workspace-sidebar-footer-row .workspace-sidebar-icon {
+    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+  }
+
+  .workspace-sidebar-icon-button {
+    border-radius: 4px;
+    height: var(--workspace-sidebar-icon-button-size);
+    min-width: var(--workspace-sidebar-icon-button-size);
+    padding: 0;
+    width: var(--workspace-sidebar-icon-button-size);
   }
 
   .workspace-sidebar-row-action {
-    color: color-mix(in srgb, var(--sidebar-foreground) 66%, transparent);
+    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
   }
 
   .workspace-sidebar-row-action:hover {
@@ -1893,9 +2171,54 @@
     color: var(--sidebar-foreground);
   }
 
+  .workspace-sidebar-icon-button:hover {
+    background: var(--workspace-sidebar-row-hover-bg);
+    color: var(--sidebar-foreground);
+  }
+
+  .workspace-sidebar-footer {
+    margin-top: auto;
+    /* 底栏同样由外层和行内各承担 8px，设置图标与主列表项目保持竖向对齐。 */
+    padding: 6px 8px 8px;
+  }
+
+  /*
+   * 主文字必须与外观设置的 UI 字号 1:1，不能在侧边栏另设固定字号。
+   * 行高和列表间距可独立收紧以保持导航密度；元信息仅保留 75% 的语义层级，
+   * 但会随 UI 字号同比缩放，字体族和主题色仍由用户设置接管。
+   */
+  .workspace-sidebar-nav-row.workspace-sidebar-nav-label,
+  .workspace-sidebar-footer-row.workspace-sidebar-nav-label,
+  .workspace-sidebar-row .workspace-sidebar-tree-label {
+    font-size: var(--workspace-sidebar-font-size);
+    font-weight: var(--workspace-sidebar-font-weight);
+    letter-spacing: 0;
+    line-height: var(--workspace-sidebar-line-height);
+  }
+
+  .workspace-sidebar-section-label {
+    font-size: var(--workspace-sidebar-font-size);
+    font-weight: var(--workspace-sidebar-font-weight);
+    letter-spacing: 0;
+    line-height: var(--workspace-sidebar-line-height);
+  }
+
+  .workspace-sidebar-tree-meta {
+    font-size: var(--workspace-sidebar-meta-font-size);
+    font-weight: var(--workspace-sidebar-font-weight);
+    letter-spacing: 0;
+    line-height: var(--workspace-sidebar-meta-line-height);
+  }
+
+  .workspace-sidebar-surface .type-micro {
+    font-size: var(--workspace-sidebar-meta-font-size);
+    font-weight: var(--workspace-sidebar-font-weight);
+    line-height: var(--workspace-sidebar-meta-line-height);
+  }
+
   .workspace-titlebar-surface {
     background: transparent;
-    border-bottom: 0;
+    border-bottom: 0.5px solid var(--workspace-main-surface-border);
   }
 
   .workspace-page-top-surface {

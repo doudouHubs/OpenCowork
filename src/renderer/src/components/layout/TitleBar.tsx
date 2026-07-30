@@ -1,9 +1,4 @@
 import {
-  Briefcase,
-  Check,
-  ChevronDown,
-  CircleHelp,
-  Code2,
   Download,
   FolderOpen,
   HelpCircle,
@@ -13,22 +8,14 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
-  Send,
-  SquareTerminal,
-  ShieldCheck
+  SquareTerminal
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@renderer/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger
-} from '@renderer/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui/tooltip'
 import { useChatStore } from '@renderer/stores/chat-store'
-import { useUIStore, type AppMode } from '@renderer/stores/ui-store'
+import { useUIStore } from '@renderer/stores/ui-store'
 import { cn } from '@renderer/lib/utils'
 import { PendingInboxPopover } from './PendingInboxPopover'
 import { WindowControls } from './WindowControls'
@@ -47,47 +34,8 @@ interface TitleBarProps {
   subtitle?: string | null
   tooltip?: string | null
   showSidebarToggle?: boolean
+  showWindowControls?: boolean
   insetForMacTrafficLights?: boolean
-}
-
-function getTitlebarModeOptions(tCommon: (key: string) => string): Array<{
-  value: AppMode
-  label: string
-  description: string
-  icon: React.JSX.Element
-}> {
-  return [
-    {
-      value: 'chat',
-      label: tCommon('mode.chat'),
-      description: tCommon('mode.descriptions.chat'),
-      icon: <Send className="size-3.5 text-inherit" />
-    },
-    {
-      value: 'clarify',
-      label: tCommon('mode.clarify'),
-      description: tCommon('mode.descriptions.clarify'),
-      icon: <CircleHelp className="size-3.5 text-inherit" />
-    },
-    {
-      value: 'cowork',
-      label: tCommon('mode.cowork'),
-      description: tCommon('mode.descriptions.cowork'),
-      icon: <Briefcase className="size-3.5 text-inherit" />
-    },
-    {
-      value: 'code',
-      label: tCommon('mode.code'),
-      description: tCommon('mode.descriptions.code'),
-      icon: <Code2 className="size-3.5 text-inherit" />
-    },
-    {
-      value: 'acp',
-      label: tCommon('mode.acp'),
-      description: tCommon('mode.descriptions.acp'),
-      icon: <ShieldCheck className="size-3.5 text-inherit" />
-    }
-  ]
 }
 
 export function TitleBar({
@@ -96,6 +44,7 @@ export function TitleBar({
   title,
   tooltip = null,
   showSidebarToggle = true,
+  showWindowControls = true,
   insetForMacTrafficLights = false
 }: TitleBarProps): React.JSX.Element {
   const { t } = useTranslation('layout')
@@ -116,7 +65,6 @@ export function TitleBar({
   const setBottomTerminalDockOpen = useUIStore((s) => s.setBottomTerminalDockOpen)
   const chatView = useUIStore((s) => s.chatView)
   const mode = useUIStore((s) => s.mode)
-  const setMode = useUIStore((s) => s.setMode)
   const settingsPageOpen = useUIStore((s) => s.settingsPageOpen)
   const skillsPageOpen = useUIStore((s) => s.skillsPageOpen)
   const soulsPageOpen = useUIStore((s) => s.soulsPageOpen)
@@ -125,11 +73,6 @@ export function TitleBar({
   const translatePageOpen = useUIStore((s) => s.translatePageOpen)
   const tasksPageOpen = useUIStore((s) => s.tasksPageOpen)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
-  const activeSessionIsStreaming = useChatStore((s) =>
-    activeSessionId ? Boolean(s.streamingMessages[activeSessionId]) : false
-  )
-  const activeProjectId = useChatStore((s) => s.activeProjectId)
-  const updateSessionMode = useChatStore((s) => s.updateSessionMode)
   const sessionContext = useChatStore(
     useShallow((state) => {
       const activeSession = state.activeSessionId
@@ -184,23 +127,6 @@ export function TitleBar({
     !drawPageOpen &&
     !translatePageOpen &&
     !tasksPageOpen
-  const allModeOptions = getTitlebarModeOptions(tCommon)
-  const modeProjectScoped =
-    chatView === 'session' ? Boolean(sessionContext.sessionProjectId) : Boolean(activeProjectId)
-  const availableModeOptions = modeProjectScoped
-    ? allModeOptions.filter((option) => option.value !== 'chat')
-    : allModeOptions.filter((option) => option.value === 'chat')
-  const showTitlebarModeSwitch =
-    chatSurfaceActive &&
-    (chatView === 'home' || chatView === 'project' || chatView === 'session') &&
-    availableModeOptions.length > 1
-  const defaultProjectModeOption =
-    allModeOptions.find((option) => option.value === 'cowork') ?? allModeOptions[0]!
-  const activeTitlebarMode =
-    availableModeOptions.find((option) => option.value === mode) ??
-    (modeProjectScoped ? defaultProjectModeOption : undefined) ??
-    availableModeOptions[0] ??
-    allModeOptions[0]!
   const showInspectorToggle = chatSurfaceActive && chatView === 'session'
   const showRuntimeStatusToggle = chatSurfaceActive && chatView === 'session'
   const showFileManagerToggle =
@@ -229,22 +155,15 @@ export function TitleBar({
     setBottomTerminalDockOpen(sessionContext.terminalProjectId, nextOpen)
   }
 
-  const handleTitlebarModeSwitch = (nextMode: AppMode): void => {
-    setMode(nextMode)
-    if (chatView === 'session' && activeSessionId) {
-      updateSessionMode(activeSessionId, nextMode)
-    }
-  }
-
   return (
     <header
       className={cn(
-        'workspace-titlebar-surface titlebar-drag relative flex h-10 w-full shrink-0 items-center gap-3 overflow-hidden px-3',
+        'workspace-titlebar-surface workspace-main-titlebar titlebar-drag relative flex h-12 w-full shrink-0 items-center gap-3 overflow-hidden px-3',
         isMac && insetForMacTrafficLights ? 'pl-[104px]' : '',
-        !isMac ? 'pr-[132px]' : ''
+        !isMac && showWindowControls ? 'pr-[132px]' : ''
       )}
       style={{
-        paddingRight: isMac ? undefined : 'calc(132px + 0.75rem)'
+        paddingRight: isMac || !showWindowControls ? undefined : 'calc(132px + 0.75rem)'
       }}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -266,61 +185,6 @@ export function TitleBar({
             </TooltipTrigger>
             <TooltipContent>{t('commandPalette.toggleSidebar')}</TooltipContent>
           </Tooltip>
-        ) : null}
-
-        {showTitlebarModeSwitch ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                data-tour="mode-switch"
-                className="workspace-titlebar-action titlebar-no-drag group type-control h-7 gap-1.5 rounded-md px-2 text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
-                disabled={activeSessionIsStreaming}
-              >
-                <span className="text-primary">{activeTitlebarMode.icon}</span>
-                <span className="font-normal">{activeTitlebarMode.label}</span>
-                <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64 p-1.5">
-              {availableModeOptions.map((option) => {
-                const active = mode === option.value
-                return (
-                  <DropdownMenuItem
-                    key={option.value}
-                    className={cn(
-                      'group items-start gap-2.5 rounded-lg px-2 py-2',
-                      active && 'bg-accent/50 focus:bg-accent'
-                    )}
-                    onSelect={() => handleTitlebarModeSwitch(option.value)}
-                  >
-                    <span
-                      className={cn(
-                        'mt-px flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors',
-                        active
-                          ? 'border-primary/30 bg-primary/10 text-primary'
-                          : 'border-border/60 bg-muted/40 text-muted-foreground group-focus:text-foreground'
-                      )}
-                    >
-                      {option.icon}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="type-control flex items-center gap-1.5 leading-none text-foreground">
-                        {option.label}
-                        {active ? (
-                          <Check className="size-3.5 text-primary" strokeWidth={2.5} />
-                        ) : null}
-                      </span>
-                      <span className="type-meta leading-snug text-muted-foreground">
-                        {option.description}
-                      </span>
-                    </span>
-                  </DropdownMenuItem>
-                )
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
         ) : null}
 
         <div className="min-w-0 flex-1">
@@ -496,7 +360,7 @@ export function TitleBar({
         </Tooltip>
       </div>
 
-      {!isMac && (
+      {!isMac && showWindowControls && (
         <div className="absolute right-0 top-0 z-10">
           <WindowControls />
         </div>

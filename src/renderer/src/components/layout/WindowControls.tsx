@@ -2,8 +2,13 @@ import { useState, useEffect } from 'react'
 import { Minus, Square, X, Copy } from 'lucide-react'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 
-export function WindowControls(): React.JSX.Element {
+interface WindowControlsProps {
+  compact?: boolean
+}
+
+export function WindowControls({ compact = false }: WindowControlsProps): React.JSX.Element {
   const [isMaximized, setIsMaximized] = useState(false)
+  const controlHeightClass = compact ? 'h-9' : 'h-10'
 
   useEffect(() => {
     // Get initial state
@@ -21,7 +26,7 @@ export function WindowControls(): React.JSX.Element {
       {/* Minimize */}
       <button
         onClick={() => ipcClient.invoke('window:minimize')}
-        className="flex h-10 w-11 items-center justify-center text-foreground/60 transition-colors hover:bg-foreground/10 hover:text-foreground"
+        className={`flex ${controlHeightClass} w-11 items-center justify-center text-foreground/60 transition-colors hover:bg-foreground/10 hover:text-foreground`}
         aria-label="Minimize"
       >
         <Minus className="size-4" />
@@ -30,7 +35,7 @@ export function WindowControls(): React.JSX.Element {
       {/* Maximize / Restore */}
       <button
         onClick={() => ipcClient.invoke('window:maximize')}
-        className="flex h-10 w-11 items-center justify-center text-foreground/60 transition-colors hover:bg-foreground/10 hover:text-foreground"
+        className={`flex ${controlHeightClass} w-11 items-center justify-center text-foreground/60 transition-colors hover:bg-foreground/10 hover:text-foreground`}
         aria-label={isMaximized ? 'Restore' : 'Maximize'}
       >
         {isMaximized ? <Copy className="size-3.5 -scale-x-100" /> : <Square className="size-3" />}
@@ -39,7 +44,7 @@ export function WindowControls(): React.JSX.Element {
       {/* Close */}
       <button
         onClick={() => ipcClient.invoke('window:close')}
-        className="flex h-10 w-11 items-center justify-center text-foreground/60 transition-colors hover:bg-red-500 hover:text-white"
+        className={`flex ${controlHeightClass} w-11 items-center justify-center text-foreground/60 transition-colors hover:bg-red-500 hover:text-white`}
         aria-label="Close"
       >
         <X className="size-4" />

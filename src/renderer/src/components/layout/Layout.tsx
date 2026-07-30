@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@renderer/comp
 import { TooltipProvider } from '@renderer/components/ui/tooltip'
 import { TitleBar } from './TitleBar'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
+import { WorkspaceWindowChrome } from './WorkspaceWindowChrome'
 import { ChatHomePage } from '@renderer/components/chat/ChatHomePage'
 import { ProjectHomePage } from '@renderer/components/chat/ProjectHomePage'
 import { KeyboardShortcutsDialog } from '@renderer/components/settings/KeyboardShortcutsDialog'
@@ -708,25 +709,22 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
   ])
 
   const showEmbeddedSidebar = leftSidebarOpen && !settingsPageOpen
-  const mainContent = settingsPageOpen ? (
-    <div className="h-screen overflow-hidden bg-background">
-      <PageTransition key="settings-page-shell" className="h-full min-h-0 w-full overflow-hidden">
-        <Suspense fallback={<LazyPageFallback />}>
-          <SettingsPage />
-        </Suspense>
-      </PageTransition>
-    </div>
-  ) : (
-    <div className="flex h-screen overflow-hidden bg-background">
+  const workspaceContent = (
+    <div className="workspace-main-frame flex min-h-0 flex-1 overflow-visible">
       <AnimatePresence>
         {showEmbeddedSidebar && (
-          <PanelTransition side="left" disabled={false} className="z-10 h-full shrink-0">
+          <PanelTransition
+            side="left"
+            disabled={false}
+            className="relative z-0 h-full min-h-0 shrink-0"
+          >
             <WorkspaceSidebar />
           </PanelTransition>
         )}
       </AnimatePresence>
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+      {/* Codex 的 main surface 位于左侧栏之后绘制，才能让发丝线和低扩散 elevation 落到侧栏边缘。 */}
+      <div className="workspace-main-surface relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
         <TitleBar
           updateInfo={updateInfo}
           onOpenUpdateDialog={onOpenUpdateDialog}
@@ -734,7 +732,8 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
           subtitle={contentHeader.subtitle}
           tooltip={contentHeader.tooltip}
           showSidebarToggle={!showEmbeddedSidebar}
-          insetForMacTrafficLights={!showEmbeddedSidebar}
+          showWindowControls={false}
+          insetForMacTrafficLights={false}
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -922,6 +921,21 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
           </AnimatePresence>
         </div>
       </div>
+    </div>
+  )
+
+  const mainContent = (
+    <div className="workspace-app-shell flex h-screen flex-col overflow-hidden">
+      <WorkspaceWindowChrome onCreateChat={handleCreateChatSession} />
+      {settingsPageOpen ? (
+        <PageTransition key="settings-page-shell" className="flex min-h-0 flex-1 overflow-hidden">
+          <Suspense fallback={<LazyPageFallback />}>
+            <SettingsPage />
+          </Suspense>
+        </PageTransition>
+      ) : (
+        workspaceContent
+      )}
     </div>
   )
 

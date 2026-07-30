@@ -114,6 +114,17 @@
     "smartRename": "Smart Rename",
     "smartRenaming": "Smart renaming"
   },
+  "appMenu": {
+    "file": "File",
+    "newChat": "New Chat",
+    "settings": "Settings",
+    "view": "View",
+    "toggleSidebar": "Toggle Sidebar",
+    "toggleInspector": "Toggle Inspector",
+    "help": "Help",
+    "guide": "Open Guide",
+    "shortcuts": "Keyboard Shortcuts"
+  },
   "sidebar_toast": {
     "sessionDeleted": "Session deleted",
     "exported": "Exported conversations",
