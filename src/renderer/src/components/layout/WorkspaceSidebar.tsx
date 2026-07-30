@@ -3,20 +3,24 @@ import { useStoreWithEqualityFn } from 'zustand/traditional'
 import packageJson from '../../../../../package.json'
 import { useTranslation } from 'react-i18next'
 import {
+  CodexArchiveIcon,
   CodexCanvasIcon,
   CodexChevronDownIcon,
   CodexChevronRightIcon,
   CodexExtensionsIcon,
+  CodexFolderClosedIcon,
   CodexFolderIcon,
   CodexLoaderIcon,
   CodexMoreIcon,
   CodexNewTaskIcon,
   CodexPinIcon,
+  CodexPinHoverIcon,
   CodexPlusIcon,
   CodexScheduleIcon,
   CodexSearchIcon,
   CodexServerIcon,
   CodexSettingsIcon,
+  CodexUnpinHoverIcon,
   CodexUploadIcon
 } from './CodexSidebarIcons'
 import {
@@ -120,17 +124,12 @@ import { toast } from 'sonner'
 import { confirm } from '@renderer/components/ui/confirm-dialog'
 
 const DEFAULT_VISIBLE_SESSIONS_PER_PROJECT = 4
-const MINUTE_MS = 60 * 1000
-const HOUR_MS = 60 * MINUTE_MS
-const DAY_MS = 24 * HOUR_MS
-const WEEK_MS = 7 * DAY_MS
 const PROJECT_SORT_STORAGE_KEY = 'openCowork.workspaceSidebar.projectSortMode'
 const PROJECT_COLLAPSED_IDS_STORAGE_KEY = 'openCowork.workspaceSidebar.collapsedProjectIds'
 const PROJECT_EXPANDED_IDS_STORAGE_KEY = 'openCowork.workspaceSidebar.expandedProjectIds'
 const SIDEBAR_TREE_ROW_CLASS = 'workspace-sidebar-row'
-const SIDEBAR_TREE_ACTIVE_CLASS = 'workspace-sidebar-row--active text-sidebar-foreground'
-const SIDEBAR_TREE_HOVER_CLASS =
-  'workspace-sidebar-row--hover text-sidebar-foreground hover:text-sidebar-foreground'
+const SIDEBAR_TREE_ACTIVE_CLASS = 'workspace-sidebar-row--active'
+const SIDEBAR_TREE_HOVER_CLASS = 'workspace-sidebar-row--hover'
 const SIDEBAR_TREE_ACTION_BUTTON_CLASS =
   'workspace-sidebar-row-action workspace-sidebar-icon-button'
 // 只在工作区侧边栏内复刻 Codex 密度，继续继承全局字体与主题，避免波及其它 sidebar 组件。
@@ -404,24 +403,6 @@ function sortProjects(
 function sortSessions(left: SessionListItem, right: SessionListItem): number {
   if (!!left.pinned !== !!right.pinned) return left.pinned ? -1 : 1
   return right.updatedAt - left.updatedAt
-}
-
-function formatRelativeTime(updatedAt: number, locale: string): string {
-  const elapsed = Date.now() - updatedAt
-  const rtf = new Intl.RelativeTimeFormat(locale, {
-    numeric: 'always',
-    style: 'narrow'
-  })
-  if (elapsed < HOUR_MS) {
-    return rtf.format(-Math.max(1, Math.round(elapsed / MINUTE_MS)), 'minute')
-  }
-  if (elapsed < DAY_MS) {
-    return rtf.format(-Math.max(1, Math.round(elapsed / HOUR_MS)), 'hour')
-  }
-  if (elapsed < WEEK_MS) {
-    return rtf.format(-Math.max(1, Math.round(elapsed / DAY_MS)), 'day')
-  }
-  return rtf.format(-Math.max(1, Math.round(elapsed / WEEK_MS)), 'week')
 }
 
 function getSessionMessageText(message: Session['messages'][number]): string {
@@ -1172,11 +1153,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
     </button>
   )
 
-  const renderSessionItem = (
-    session: SessionListItem,
-    locale: string,
-    active: boolean
-  ): React.JSX.Element => {
+  const renderSessionItem = (session: SessionListItem, active: boolean): React.JSX.Element => {
     void pendingQueueSignature
     const sessionRunStatus = runningSessions[session.id]
     const isRunning =
@@ -1193,14 +1170,22 @@ export function WorkspaceSidebar(): React.JSX.Element {
     return (
       <ContextMenu key={session.id}>
         <ContextMenuTrigger asChild>
-          <button
-            type="button"
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label={session.title}
             className={cn(
-              'workspace-sidebar-session-row group/session flex w-full items-center text-left transition-colors',
+              'workspace-sidebar-session-row group/session relative flex w-full cursor-pointer items-center text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
               SIDEBAR_TREE_ROW_CLASS,
               active ? SIDEBAR_TREE_ACTIVE_CLASS : SIDEBAR_TREE_HOVER_CLASS
             )}
             onClick={() => openSession(session.id)}
+            onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              event.preventDefault()
+              openSession(session.id)
+            }}
           >
             <span className="workspace-sidebar-tree-leading inline-flex items-center justify-center">
               {isRunning ? (
@@ -1216,22 +1201,74 @@ export function WorkspaceSidebar(): React.JSX.Element {
             <span className={cn('min-w-0 flex-1 truncate font-normal', SIDEBAR_TREE_LABEL_CLASS)}>
               {session.title}
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-1">
-              {hasWaitingReply && (
-                <span className="type-micro whitespace-nowrap rounded-full bg-amber-500/12 px-1.5 py-0.5 font-normal text-amber-600 dark:text-amber-400">
-                  {t('sidebar.waitingReply', { defaultValue: 'Waiting reply' })}
-                </span>
-              )}
-              {pendingCount > 0 && (
-                <span className="type-micro rounded-full bg-primary/12 px-1.5 py-0.5 font-normal text-primary">
-                  {pendingCount > 99 ? '99+' : pendingCount}
-                </span>
-              )}
-              <span className={cn('text-muted-foreground/80', SIDEBAR_TREE_META_CLASS)}>
-                {formatRelativeTime(session.updatedAt, locale)}
+            {hasWaitingReply || pendingCount > 0 ? (
+              <span className="workspace-sidebar-session-inline-badges ml-auto flex shrink-0 items-center gap-1">
+                {hasWaitingReply && (
+                  <span className="type-micro whitespace-nowrap rounded-full bg-amber-500/12 px-1.5 py-0.5 font-normal text-amber-600 dark:text-amber-400">
+                    {t('sidebar.waitingReply', { defaultValue: 'Waiting reply' })}
+                  </span>
+                )}
+                {pendingCount > 0 && (
+                  <span className="type-micro rounded-full bg-primary/12 px-1.5 py-0.5 font-normal text-primary">
+                    {pendingCount > 99 ? '99+' : pendingCount}
+                  </span>
+                )}
               </span>
-            </span>
-          </button>
+            ) : null}
+
+            {/* Codex 的悬浮操作是独立按钮，外层必须是 role=button，避免嵌套 button 破坏点击与键盘行为。 */}
+            <div className="workspace-sidebar-session-actions">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="workspace-sidebar-session-action-button workspace-sidebar-row-action"
+                    aria-label={session.pinned ? tCommon('action.unpin') : t('sidebar.pinToTop')}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      togglePinSession(session.id)
+                    }}
+                  >
+                    {session.pinned ? (
+                      <CodexUnpinHoverIcon className="workspace-sidebar-session-action-icon" />
+                    ) : (
+                      <CodexPinHoverIcon className="workspace-sidebar-session-action-icon" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {session.pinned ? tCommon('action.unpin') : t('sidebar.pinToTop')}
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="workspace-sidebar-session-action-button workspace-sidebar-row-action"
+                    aria-label={tCommon('action.delete')}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setDeleteTarget({
+                        type: 'session',
+                        id: session.id,
+                        title: session.title
+                      })
+                    }}
+                  >
+                    <CodexArchiveIcon className="workspace-sidebar-session-action-icon" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{tCommon('action.delete')}</TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
         </ContextMenuTrigger>
         <ContextMenuContent className="w-52">
           <ContextMenuItem onClick={() => openSession(session.id)}>
@@ -1408,7 +1445,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
   return (
     <>
       <aside
-        className="workspace-sidebar-surface relative flex h-full shrink-0 flex-col bg-sidebar text-sidebar-foreground"
+        className="workspace-sidebar-surface relative flex h-full shrink-0 flex-col bg-sidebar"
         style={{ width: currentSidebarWidth }}
       >
         <div className="workspace-sidebar-titlebar titlebar-drag flex shrink-0 items-center">
@@ -1566,16 +1603,11 @@ export function WorkspaceSidebar(): React.JSX.Element {
                   <span
                     className={cn(
                       SIDEBAR_SECTION_LABEL_CLASS,
-                      'min-w-0 truncate text-muted-foreground/80'
+                      'min-w-0 truncate'
                     )}
                   >
                     {t('sidebar.projects')}
                   </span>
-                  {projectsSectionCollapsed ? (
-                    <CodexChevronRightIcon className="workspace-sidebar-chevron text-muted-foreground/80" />
-                  ) : (
-                    <CodexChevronDownIcon className="workspace-sidebar-chevron text-muted-foreground/80" />
-                  )}
                 </button>
                 <div className="workspace-sidebar-section-actions flex items-center">
                   {/* 低频排序和导入收进更多菜单，避免分区标题长期被工具按钮挤占。 */}
@@ -1652,7 +1684,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                     <div
                       className={cn(
                         SIDEBAR_TREE_META_CLASS,
-                        'rounded-lg border border-dashed border-border/60 px-3.5 py-5 text-center text-muted-foreground'
+                        'rounded-lg border border-dashed border-border/60 px-3.5 py-5 text-center'
                       )}
                     >
                       {t('sidebar.noProjects')}
@@ -1662,10 +1694,9 @@ export function WorkspaceSidebar(): React.JSX.Element {
                       {projectGroups.map((group) => {
                         const project = group.project
                         const isCollapsed = collapsedProjectIds.has(project.id)
-                        const isProjectActive =
-                          chatSurfaceActive &&
-                          currentProjectId === project.id &&
-                          chatView !== 'home'
+                        // Codex 的 VWl 项目行源码以 `expanded ? FRl : lZ` 切换文件夹图标。
+                        // 这里的持久化状态存的是 collapsed IDs，需反向映射，避免图标和会话列表状态相反。
+                        const ProjectFolderIcon = isCollapsed ? CodexFolderClosedIcon : CodexFolderIcon
                         const defaultVisibleSessions = group.sessions.filter(
                           (session, index) =>
                             index < DEFAULT_VISIBLE_SESSIONS_PER_PROJECT ||
@@ -1711,20 +1742,18 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                   className={cn(
                                     'workspace-sidebar-project-row group/project flex w-full items-center transition-colors',
                                     SIDEBAR_TREE_ROW_CLASS,
-                                    SIDEBAR_TREE_HOVER_CLASS,
-                                    isProjectActive && 'text-sidebar-foreground'
+                                    SIDEBAR_TREE_HOVER_CLASS
                                   )}
                                   onClick={() => toggleProjectCollapsed(project.id)}
                                   onKeyDown={handleProjectRowKeyDown}
                                   title={project.workingFolder ?? project.name}
                                 >
-                                  {/* 展开状态仍使用 Codex 的同一项目文件夹轮廓，折叠语义由末尾箭头承载。 */}
-                                  <CodexFolderIcon className="workspace-sidebar-icon workspace-sidebar-passive-icon" />
+                                  <ProjectFolderIcon className="workspace-sidebar-icon workspace-sidebar-passive-icon" />
 
                                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
                                     <span
                                       className={cn(
-                                        'truncate font-normal text-sidebar-foreground',
+                                        'truncate font-normal',
                                         SIDEBAR_TREE_LABEL_CLASS
                                       )}
                                     >
@@ -1741,35 +1770,8 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                     ) : null}
                                   </div>
 
-                                  <div className="workspace-sidebar-project-trailing relative flex h-6 shrink-0 items-center justify-end overflow-hidden">
-                                    <div
-                                      className={cn(
-                                        'absolute inset-0 flex items-center justify-end gap-1 text-muted-foreground transition-opacity',
-                                        SIDEBAR_TREE_META_CLASS,
-                                        'opacity-100 group-hover/project:opacity-0 group-focus-within/project:opacity-0'
-                                      )}
-                                    >
-                                      {group.isRunning ? (
-                                        <CodexLoaderIcon className="workspace-sidebar-icon-sm animate-spin text-primary" />
-                                      ) : null}
-                                      {project.pinned ? (
-                                        <CodexPinIcon className="workspace-sidebar-icon-sm text-amber-500" />
-                                      ) : null}
-                                      <span className="text-muted-foreground/80">
-                                        {project.sshConnectionId
-                                          ? t('sidebar.sshLabel')
-                                          : t('sidebar.localLabel')}
-                                      </span>
-                                      <span>{project.sessionCount ?? 0}</span>
-                                      <CodexChevronRightIcon
-                                        className={cn(
-                                          'workspace-sidebar-chevron transition-transform duration-200 ease-out',
-                                          !isCollapsed && 'rotate-90'
-                                        )}
-                                      />
-                                    </div>
-
-                                    {/* 新建会话属于低频动作，悬浮或键盘聚焦时再替换辅助信息，避免活动项目长期显示操作按钮。 */}
+                                  <div className="workspace-sidebar-project-trailing relative flex shrink-0 items-center justify-end">
+                                    {/* 常驻的项目元信息会压缩标题空间；仅在主动悬浮或键盘聚焦时显示新建入口。 */}
                                     <div
                                       className={cn(
                                         'absolute inset-0 flex items-center justify-end gap-0.5 transition-opacity',
@@ -1929,7 +1931,6 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                     {displayedSessions.map((session) =>
                                       renderSessionItem(
                                         session,
-                                        relativeTimeLocale,
                                         chatSurfaceActive &&
                                           chatView === 'session' &&
                                           session.id === activeSessionId
@@ -1986,16 +1987,11 @@ export function WorkspaceSidebar(): React.JSX.Element {
                     <span
                       className={cn(
                         SIDEBAR_SECTION_LABEL_CLASS,
-                        'min-w-0 truncate text-muted-foreground/80'
+                        'min-w-0 truncate'
                       )}
                     >
                       {t('sidebar.chats')}
                     </span>
-                    {chatsSectionCollapsed ? (
-                      <CodexChevronRightIcon className="workspace-sidebar-chevron text-muted-foreground/80" />
-                    ) : (
-                      <CodexChevronDownIcon className="workspace-sidebar-chevron text-muted-foreground/80" />
-                    )}
                   </button>
                   <div className="workspace-sidebar-section-actions flex items-center">
                     <DropdownMenu>
@@ -2050,7 +2046,6 @@ export function WorkspaceSidebar(): React.JSX.Element {
                       chatSessions.map((session) =>
                         renderSessionItem(
                           session,
-                          relativeTimeLocale,
                           chatSurfaceActive &&
                             chatView === 'session' &&
                             session.id === activeSessionId
@@ -2058,7 +2053,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                       )
                     ) : (
                       <div
-                        className={cn(SIDEBAR_TREE_META_CLASS, 'px-1.5 py-1 text-muted-foreground')}
+                        className={cn(SIDEBAR_TREE_META_CLASS, 'px-1.5 py-1')}
                       >
                         {t('sidebar.noChats')}
                       </div>
@@ -2084,7 +2079,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
               <CodexSettingsIcon className="workspace-sidebar-icon" />
               <span className="truncate">{t('sidebar.systemSettings')}</span>
             </span>
-            <span className={cn(SIDEBAR_TREE_META_CLASS, 'shrink-0 text-muted-foreground/80')}>
+            <span className={cn(SIDEBAR_TREE_META_CLASS, 'shrink-0')}>
               v{packageJson.version}
             </span>
           </Button>

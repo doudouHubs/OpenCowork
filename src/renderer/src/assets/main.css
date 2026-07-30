@@ -443,9 +443,7 @@
   --composer-suggestion: color-mix(in srgb, var(--muted-foreground) 54%, transparent);
   --radius: 0.625rem;
   --app-background: var(--background);
-  --app-ui-font-family:
-    'OpenAI Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI',
-    'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif;
+  --app-ui-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --app-code-font-family:
     ui-monospace, SFMono-Regular, Menlo, Monaco, 'Cascadia Code', Consolas, 'Liberation Mono',
     'Courier New', monospace;
@@ -1951,18 +1949,39 @@
   .workspace-sidebar-surface {
     --workspace-sidebar-font-size: var(--app-ui-font-size);
     --workspace-sidebar-line-height: 1.25;
-    --workspace-sidebar-font-weight: 430;
+    --workspace-sidebar-font-weight: 400;
     --workspace-sidebar-meta-font-size: 0.75em;
     --workspace-sidebar-meta-line-height: 1.3333333333;
+    /*
+     * Codex 的 sidebar-item 使用应用前景色而非独立的 sideBar 文字 token。
+     * 这里以主题前景色和侧栏底色回混，保留 Codex 的低对比灰阶，同时让浅色、深色和自定义主题同步生效。
+     */
+    --workspace-sidebar-content-color: color-mix(
+      in srgb,
+      var(--foreground) 79%,
+      var(--sidebar) 21%
+    );
+    --workspace-sidebar-meta-color: color-mix(
+      in srgb,
+      var(--foreground) 58%,
+      var(--sidebar) 42%
+    );
+    --workspace-sidebar-action-color: color-mix(
+      in srgb,
+      var(--foreground) 64%,
+      var(--sidebar) 36%
+    );
     --workspace-sidebar-titlebar-min-height: 48px;
     --workspace-sidebar-row-min-height: 30px;
     --workspace-sidebar-row-radius: 10px;
     --workspace-sidebar-section-min-height: 28px;
+    /* Codex: .icon-xs = 16px，.icon-2xs = 14px。 */
     --workspace-sidebar-icon-size: 16px;
     --workspace-sidebar-icon-sm-size: 14px;
     --workspace-sidebar-icon-xs-size: 10px;
     --workspace-sidebar-icon-button-size: 28px;
     border-right-color: var(--workspace-sidebar-divider);
+    color: var(--workspace-sidebar-content-color);
     font-family: var(--app-ui-font-family);
     font-size: var(--app-ui-font-size);
   }
@@ -1984,8 +2003,12 @@
     line-height: var(--workspace-sidebar-line-height);
   }
 
+  .workspace-sidebar-mode-chevron {
+    color: var(--workspace-sidebar-meta-color);
+  }
+
   .workspace-sidebar-header-action {
-    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+    color: var(--workspace-sidebar-action-color);
   }
 
   .workspace-sidebar-primary-action,
@@ -2062,7 +2085,7 @@
 
   .workspace-sidebar-section-toggle:hover {
     background: var(--workspace-sidebar-row-hover-bg);
-    color: var(--sidebar-foreground);
+    color: var(--workspace-sidebar-content-color);
   }
 
   .workspace-sidebar-section-actions {
@@ -2087,7 +2110,7 @@
 
   .workspace-sidebar-section-action-button {
     border-radius: 4px;
-    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+    color: var(--workspace-sidebar-action-color);
     height: 24px;
     min-width: 24px;
     padding: 0;
@@ -2098,7 +2121,7 @@
   .workspace-sidebar-section-action-button:focus-visible,
   .workspace-sidebar-section-action-button[data-state='open'] {
     background: var(--workspace-sidebar-row-hover-bg);
-    color: color-mix(in srgb, var(--sidebar-foreground) 82%, transparent);
+    color: var(--workspace-sidebar-content-color);
   }
 
   .workspace-sidebar-project-list,
@@ -2126,6 +2149,49 @@
     padding: 4px 8px;
   }
 
+  /* Codex 将置顶和归档操作覆盖在会话行尾，默认不占标题宽度，仅在用户指向该行时接管交互。 */
+  .workspace-sidebar-session-actions {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+    height: 100%;
+    justify-content: flex-end;
+    opacity: 0;
+    padding-right: 2px;
+    pointer-events: none;
+    position: absolute;
+    right: 2px;
+    top: 0;
+    transition: opacity 120ms ease;
+    width: 52px;
+    z-index: 10;
+  }
+
+  .workspace-sidebar-session-row:hover .workspace-sidebar-session-actions,
+  .workspace-sidebar-session-row:focus-within .workspace-sidebar-session-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Codex 的 hideInlineBadgesOnHover 使用 group-hover:hidden，让操作槽出现时不再保留徽标的布局空位。 */
+  .workspace-sidebar-session-row:hover .workspace-sidebar-session-inline-badges,
+  .workspace-sidebar-session-row:focus-within .workspace-sidebar-session-inline-badges {
+    display: none;
+  }
+
+  .workspace-sidebar-session-action-button {
+    border-radius: 4px;
+    height: 20px;
+    min-width: 20px;
+    padding: 0;
+    width: 20px;
+  }
+
+  .workspace-sidebar-session-action-icon {
+    height: 16px;
+    width: 16px;
+  }
+
   /* 树形列表的前导槽位固定为 Codex 的 16px，项目和会话文字因此与导航文字共享同一起始线。 */
   .workspace-sidebar-tree-leading {
     flex-shrink: 0;
@@ -2133,18 +2199,18 @@
     width: var(--workspace-sidebar-icon-size);
   }
 
-  /* Codex 的普通侧栏图标比正文弱一档；只在悬浮/激活态提高对比度，避免图标抢走会话标题注意力。 */
-  .workspace-sidebar-passive-icon,
+  /* 项目文件夹和导航图标与标签共用前景色；展开箭头属于辅助信息，保持低一档。 */
+  .workspace-sidebar-passive-icon {
+    color: var(--workspace-sidebar-content-color);
+  }
+
   .workspace-sidebar-chevron {
-    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+    color: var(--workspace-sidebar-meta-color);
   }
 
   .workspace-sidebar-project-trailing {
-    width: 72px;
-  }
-
-  .workspace-sidebar-project-trailing .workspace-sidebar-tree-meta {
-    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+    height: var(--workspace-sidebar-icon-button-size);
+    width: var(--workspace-sidebar-icon-button-size);
   }
 
   .workspace-sidebar-icon,
@@ -2172,7 +2238,7 @@
 
   .workspace-sidebar-nav-row .workspace-sidebar-icon,
   .workspace-sidebar-footer-row .workspace-sidebar-icon {
-    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+    color: var(--workspace-sidebar-content-color);
   }
 
   .workspace-sidebar-icon-button {
@@ -2184,17 +2250,17 @@
   }
 
   .workspace-sidebar-row-action {
-    color: color-mix(in srgb, var(--sidebar-foreground) 50%, transparent);
+    color: var(--workspace-sidebar-action-color);
   }
 
   .workspace-sidebar-row-action:hover {
     background: color-mix(in srgb, var(--workspace-sidebar-row-hover-bg) 92%, transparent);
-    color: var(--sidebar-foreground);
+    color: var(--workspace-sidebar-content-color);
   }
 
   .workspace-sidebar-icon-button:hover {
     background: var(--workspace-sidebar-row-hover-bg);
-    color: var(--sidebar-foreground);
+    color: var(--workspace-sidebar-content-color);
   }
 
   .workspace-sidebar-footer {
@@ -2211,6 +2277,7 @@
   .workspace-sidebar-nav-row.workspace-sidebar-nav-label,
   .workspace-sidebar-footer-row.workspace-sidebar-nav-label,
   .workspace-sidebar-row .workspace-sidebar-tree-label {
+    color: var(--workspace-sidebar-content-color);
     font-size: var(--workspace-sidebar-font-size);
     font-weight: var(--workspace-sidebar-font-weight);
     letter-spacing: 0;
@@ -2218,6 +2285,7 @@
   }
 
   .workspace-sidebar-section-label {
+    color: var(--workspace-sidebar-meta-color);
     font-size: var(--workspace-sidebar-font-size);
     font-weight: var(--workspace-sidebar-font-weight);
     letter-spacing: 0;
@@ -2225,6 +2293,7 @@
   }
 
   .workspace-sidebar-tree-meta {
+    color: var(--workspace-sidebar-meta-color);
     font-size: var(--workspace-sidebar-meta-font-size);
     font-weight: var(--workspace-sidebar-font-weight);
     letter-spacing: 0;
@@ -2235,6 +2304,31 @@
     font-size: var(--workspace-sidebar-meta-font-size);
     font-weight: var(--workspace-sidebar-font-weight);
     line-height: var(--workspace-sidebar-meta-line-height);
+  }
+
+  /*
+   * 设置页的导航同样属于应用左侧栏。主文字必须直接继承 uiFontSize，
+   * 否则用户放大 UI 后这里仍停留在旧的 13px 比例，造成同一应用两套字号基线。
+   */
+  .workspace-settings-sidebar {
+    --workspace-settings-sidebar-font-size: var(--app-ui-font-size);
+    --workspace-settings-sidebar-meta-font-size: 0.75em;
+    font-family: var(--app-ui-font-family);
+    font-size: var(--workspace-settings-sidebar-font-size);
+  }
+
+  .workspace-settings-back,
+  .workspace-settings-nav-row {
+    font-size: var(--workspace-settings-sidebar-font-size);
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.25;
+  }
+
+  .workspace-settings-nav-group-label,
+  .workspace-settings-sidebar-footer {
+    font-size: var(--workspace-settings-sidebar-meta-font-size);
+    line-height: 1.3333333333;
   }
 
   .workspace-titlebar-surface {
@@ -2423,4 +2517,31 @@
 }
 .titlebar-no-drag {
   -webkit-app-region: no-drag;
+}
+
+/*
+ * 这些元素会同时携带 Tailwind 工具类。工作区组件样式位于 `components` layer，
+ * 工具类可能在级联层顺序上覆盖颜色；无 layer 的收口规则确保 Codex 侧栏 token
+ * 真正落到文本和普通图标上，同时仍完全继承主题和用户字体设置。
+ */
+.workspace-sidebar-surface .workspace-sidebar-nav-label,
+.workspace-sidebar-surface .workspace-sidebar-tree-label,
+.workspace-sidebar-surface .workspace-sidebar-mode-switcher {
+  color: var(--workspace-sidebar-content-color);
+  font-family: var(--app-ui-font-family);
+  font-size: var(--workspace-sidebar-font-size);
+  font-weight: var(--workspace-sidebar-font-weight);
+  letter-spacing: 0;
+  line-height: var(--workspace-sidebar-line-height);
+}
+
+.workspace-sidebar-surface .workspace-sidebar-section-label,
+.workspace-sidebar-surface .workspace-sidebar-tree-meta {
+  color: var(--workspace-sidebar-meta-color);
+}
+
+.workspace-sidebar-surface .workspace-sidebar-passive-icon,
+.workspace-sidebar-surface .workspace-sidebar-nav-row .workspace-sidebar-icon,
+.workspace-sidebar-surface .workspace-sidebar-footer-row .workspace-sidebar-icon {
+  color: var(--workspace-sidebar-content-color);
 }

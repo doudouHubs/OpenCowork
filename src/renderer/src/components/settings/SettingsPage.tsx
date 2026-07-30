@@ -137,7 +137,6 @@ import {
   MAX_CONTEXT_COMPRESSION_THRESHOLD,
   MIN_CONTEXT_COMPRESSION_THRESHOLD
 } from '@renderer/lib/agent/context-compression'
-import { WindowControls } from '@renderer/components/layout/WindowControls'
 import {
   DEFAULT_BUILTIN_SOUL_TEMPLATE_ID,
   type BuiltinSoulTemplateWithContent
@@ -3733,94 +3732,81 @@ export function SettingsPage(): React.JSX.Element {
   const setSettingsTab = useUIStore((s) => s.setSettingsTab)
   const closeSettingsPage = useUIStore((s) => s.closeSettingsPage)
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled)
-  const isMac = useMemo(() => /Mac/.test(navigator.userAgent), [])
 
   const effectiveSettingsTab = settingsTab === 'channel' ? 'general' : settingsTab
   const ActivePanel = panelMap[effectiveSettingsTab]
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-muted/10">
-      <header
-        className={`titlebar-drag relative flex h-10 shrink-0 items-center gap-3 border-b bg-background/90 px-3 backdrop-blur ${isMac ? 'pl-[104px]' : 'pr-[132px]'}`}
-        style={{ paddingRight: isMac ? undefined : 'calc(132px + 0.75rem)' }}
-      >
-        <Button
-          variant="ghost"
-          size="icon"
-          className="titlebar-no-drag size-7 shrink-0 rounded-md text-muted-foreground hover:text-foreground"
-          onClick={closeSettingsPage}
-          title={t('page.back', { defaultValue: 'Back' })}
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-foreground/92">{t('page.title')}</div>
-          <div className="hidden truncate text-[0.6875rem] text-muted-foreground sm:block">
-            {t('page.subtitle')}
-          </div>
+    <div className="workspace-main-frame flex h-full min-h-0 w-full overflow-visible">
+      <aside className="workspace-settings-sidebar relative z-0 flex w-[240px] shrink-0 flex-col bg-sidebar text-sidebar-foreground">
+        {/* Codex 将返回入口放在设置导航首行，避免与窗口级 Chrome 再造一层标题和窗口控制。 */}
+        <div className="shrink-0 px-4 pb-1 pt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="workspace-settings-back titlebar-no-drag h-8 w-full justify-start gap-2 px-2 text-sidebar-foreground"
+            onClick={closeSettingsPage}
+            title={t('page.back', { defaultValue: 'Back' })}
+          >
+            <ArrowLeft className="size-4" />
+            <span>{t('page.back', { defaultValue: 'Back' })}</span>
+          </Button>
         </div>
-        {!isMac ? (
-          <div className="absolute right-0 top-0 z-10">
-            <WindowControls />
-          </div>
-        ) : null}
-      </header>
 
-      <div className="flex min-h-0 flex-1">
-        <div className="flex w-[236px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
-          <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 pb-2 pt-4">
-            {menuGroupDefs.map((group) => (
-              <div key={group.labelKey} className="space-y-0.5">
-                <p className="mb-1 px-3 text-[0.6875rem] font-medium text-muted-foreground/70">
-                  {t(group.labelKey)}
-                </p>
-                {group.items.map((item) => {
-                  const active = effectiveSettingsTab === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => setSettingsTab(item.id)}
-                      className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[0.8125rem] transition-colors duration-150 ${
+        <nav className="flex-1 space-y-5 overflow-y-auto px-2 pb-2 pt-2">
+          {menuGroupDefs.map((group) => (
+            <div key={group.labelKey} className="space-y-0.5">
+              <p className="workspace-settings-nav-group-label mb-1 px-3 font-medium text-muted-foreground/70">
+                {t(group.labelKey)}
+              </p>
+              {group.items.map((item) => {
+                const active = effectiveSettingsTab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setSettingsTab(item.id)}
+                    className={`workspace-settings-nav-row group relative flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors duration-150 ${
+                      active
+                        ? `font-normal text-sidebar-accent-foreground${
+                            animationsEnabled ? '' : ' bg-sidebar-accent'
+                          }`
+                        : 'text-muted-foreground hover:bg-sidebar-accent/55 hover:text-foreground'
+                    }`}
+                  >
+                    {animationsEnabled && active && (
+                      <motion.div
+                        layoutId="settings-nav-active"
+                        className="absolute inset-0 rounded-lg bg-sidebar-accent"
+                        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                      />
+                    )}
+                    <span
+                      className={`relative z-10 flex shrink-0 items-center justify-center transition-colors ${
                         active
-                          ? `font-medium text-sidebar-accent-foreground${
-                              animationsEnabled ? '' : ' bg-sidebar-accent'
-                            }`
-                          : 'text-muted-foreground hover:bg-sidebar-accent/55 hover:text-foreground'
+                          ? 'text-foreground'
+                          : 'text-muted-foreground group-hover:text-foreground'
                       }`}
                     >
-                      {animationsEnabled && active && (
-                        <motion.div
-                          layoutId="settings-nav-active"
-                          className="absolute inset-0 rounded-lg bg-sidebar-accent"
-                          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                        />
-                      )}
-                      <span
-                        className={`relative z-10 flex shrink-0 items-center justify-center transition-colors ${
-                          active
-                            ? 'text-foreground'
-                            : 'text-muted-foreground group-hover:text-foreground'
-                        }`}
-                      >
-                        {item.icon}
-                      </span>
-                      <span className="relative z-10 min-w-0 flex-1 truncate">
-                        {t(item.labelKey)}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-          </nav>
+                      {item.icon}
+                    </span>
+                    <span className="relative z-10 min-w-0 flex-1 truncate">
+                      {t(item.labelKey)}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </nav>
 
-          <div className="border-t border-sidebar-border/60 px-4 py-3 text-[0.6875rem] text-muted-foreground/55">
-            {t('page.poweredBy')}
-          </div>
+        <div className="workspace-settings-sidebar-footer border-t border-sidebar-border/60 px-4 py-3 text-muted-foreground/55">
+          {t('page.poweredBy')}
         </div>
+      </aside>
 
+      {/* 右侧主表面和工作区一致，由其自身的发丝线与 elevation 建立边界。 */}
+      <main className="workspace-main-surface relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-5 py-5">
-          {/* Content */}
           <AnimatePresence mode="wait">
             {effectiveSettingsTab === 'provider' ||
             effectiveSettingsTab === 'modelManagement' ||
@@ -3857,7 +3843,7 @@ export function SettingsPage(): React.JSX.Element {
             )}
           </AnimatePresence>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

@@ -111,11 +111,11 @@ export function WorkspaceModeSwitcher(): React.JSX.Element {
       variant="ghost"
       size="sm"
       data-tour="mode-switch"
-      className="workspace-sidebar-mode-switcher titlebar-no-drag group h-7 gap-1 rounded-md px-0 text-sidebar-foreground hover:bg-transparent hover:text-sidebar-foreground data-[state=open]:bg-transparent data-[state=open]:text-sidebar-foreground"
+      className="workspace-sidebar-mode-switcher titlebar-no-drag group h-7 gap-1 rounded-md px-0 hover:bg-transparent data-[state=open]:bg-transparent"
       disabled={activeSessionIsStreaming}
     >
       <span className="font-semibold">{activeMode.label}</span>
-      <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180" />
+      <ChevronDown className="workspace-sidebar-mode-chevron size-3.5 transition-transform duration-150 group-data-[state=open]:rotate-180" />
     </Button>
   )
 

@@ -103,6 +103,9 @@ const LEGACY_DEFAULT_SSH_TERMINAL_THEME_PRESET: SshTerminalThemePreset = 'graphi
 // v31 的 Codex 预设在 Windows 上会跳过 Segoe UI；仅迁移这个精确旧值，避免覆盖用户自定义字体。
 const V31_CODEX_UI_FONT_STACK =
   "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif"
+// v33 曾把空字体配置写成 OpenAI Sans 默认栈。仅识别该精确历史值，避免覆盖其他自定义配置。
+const V33_DEFAULT_OPENAI_UI_FONT_STACK =
+  "'OpenAI Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif"
 const V17_DEFAULT_THEME_MODE = 'dark' as const
 const V17_DEFAULT_APP_THEME_PRESET: AppThemePreset = 'mulberry'
 const V17_DEFAULT_SSH_TERMINAL_THEME_PRESET: SshTerminalThemePreset = 'mulberry'
@@ -643,7 +646,7 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: 'opencowork-settings',
-      version: 32,
+      version: 34,
       storage: createJSONStorage(() => ipcStorage),
       migrate: (persisted: unknown, version: number) => {
         const state = persisted as Record<string, unknown>
@@ -786,6 +789,14 @@ export const useSettingsStore = create<SettingsStore>()(
           typeof state.uiFontFamily === 'string' ? state.uiFontFamily : legacyFontFamily
         if (version < 32 && state.uiFontFamily === V31_CODEX_UI_FONT_STACK) {
           state.uiFontFamily = SYSTEM_UI_FONT_STACK
+        }
+        // 空值一直表示“跟随默认 UI 字体”，不是用户明确选择的系统字体。
+        // v33 将空值实体化为 OpenAI Sans；v34 改回平台字体默认值，并保留其他自定义配置。
+        if (version < 33 && state.uiFontFamily === '') {
+          state.uiFontFamily = DEFAULT_UI_FONT_FAMILY
+        }
+        if (version < 34 && state.uiFontFamily === V33_DEFAULT_OPENAI_UI_FONT_STACK) {
+          state.uiFontFamily = DEFAULT_UI_FONT_FAMILY
         }
         state.uiFontSize = clampUiFontSize(
           typeof state.uiFontSize === 'number'

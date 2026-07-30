@@ -1,14 +1,13 @@
-export const OPENAI_UI_FONT_STACK =
-  "'OpenAI Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif"
-
 export const SYSTEM_UI_FONT_STACK =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif"
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+
+export const OPENAI_UI_FONT_STACK = `'OpenAI Sans', ${SYSTEM_UI_FONT_STACK}`
 
 export const SYSTEM_CODE_FONT_STACK =
   "ui-monospace, SFMono-Regular, Menlo, Monaco, 'Cascadia Code', Consolas, 'Liberation Mono', 'Courier New', monospace"
 
-// 默认优先使用项目内置的 OpenAI Sans；用户已有的 uiFontFamily 仍会在运行时覆盖该值。
-export const DEFAULT_UI_FONT_FAMILY = OPENAI_UI_FONT_STACK
+// 默认遵循平台 UI 字体；OpenAI Sans 仍作为设置页中的显式可选项保留。
+export const DEFAULT_UI_FONT_FAMILY = SYSTEM_UI_FONT_STACK
 export const DEFAULT_CODE_FONT_FAMILY = ''
 export const DEFAULT_UI_FONT_SIZE = 16
 export const DEFAULT_CODE_FONT_SIZE = 14
@@ -104,7 +103,7 @@ export function sanitizeThemeContrast(value: unknown): ThemeContrast {
 }
 
 export function resolveUiFontFamily(value: string): string {
-  return value.trim() || SYSTEM_UI_FONT_STACK
+  return value.trim() || DEFAULT_UI_FONT_FAMILY
 }
 
 export function resolveCodeFontFamily(value: string): string {
