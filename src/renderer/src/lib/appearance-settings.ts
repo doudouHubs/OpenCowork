@@ -1,10 +1,14 @@
+export const OPENAI_UI_FONT_STACK =
+  "'OpenAI Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif"
+
 export const SYSTEM_UI_FONT_STACK =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif"
 
 export const SYSTEM_CODE_FONT_STACK =
   "ui-monospace, SFMono-Regular, Menlo, Monaco, 'Cascadia Code', Consolas, 'Liberation Mono', 'Courier New', monospace"
 
-export const DEFAULT_UI_FONT_FAMILY = ''
+// 默认优先使用项目内置的 OpenAI Sans；用户已有的 uiFontFamily 仍会在运行时覆盖该值。
+export const DEFAULT_UI_FONT_FAMILY = OPENAI_UI_FONT_STACK
 export const DEFAULT_CODE_FONT_FAMILY = ''
 export const DEFAULT_UI_FONT_SIZE = 16
 export const DEFAULT_CODE_FONT_SIZE = 14
@@ -32,7 +36,8 @@ export type FontPreset = {
 }
 
 export const UI_FONT_PRESETS: readonly FontPreset[] = [
-  { label: 'Codex / System UI', value: SYSTEM_UI_FONT_STACK },
+  { label: 'OpenAI Sans (local)', value: OPENAI_UI_FONT_STACK },
+  { label: 'System UI', value: SYSTEM_UI_FONT_STACK },
   {
     label: 'Segoe UI',
     value:
