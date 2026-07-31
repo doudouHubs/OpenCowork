@@ -132,6 +132,9 @@ const SIDEBAR_TREE_ACTIVE_CLASS = 'workspace-sidebar-row--active'
 const SIDEBAR_TREE_HOVER_CLASS = 'workspace-sidebar-row--hover'
 const SIDEBAR_TREE_ACTION_BUTTON_CLASS =
   'workspace-sidebar-row-action workspace-sidebar-icon-button'
+// Codex 的 Qzl 会用 !h-5/!w-5 覆盖通用 icon 按钮的 36px 尺寸，否则两个操作的中心距会被错误拉宽。
+const SIDEBAR_SESSION_ACTION_BUTTON_CLASS =
+  'workspace-sidebar-session-action-button workspace-sidebar-row-action !h-5 !w-5 !p-0 [&>svg]:!h-4 [&>svg]:!w-4'
 // 只在工作区侧边栏内复刻 Codex 密度，继续继承全局字体与主题，避免波及其它 sidebar 组件。
 const SIDEBAR_NAV_LABEL_CLASS = 'workspace-sidebar-nav-label'
 const SIDEBAR_SECTION_LABEL_CLASS = 'workspace-sidebar-section-label'
@@ -560,6 +563,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
   const [projectsSectionCollapsed, setProjectsSectionCollapsed] = useState(false)
   const [projectSortMode, setProjectSortMode] = useState<ProjectSortMode>(readProjectSortMode)
   const [isFolderDragOver, setIsFolderDragOver] = useState(false)
+  const [isTreeScrollAwayFromTop, setIsTreeScrollAwayFromTop] = useState(false)
   const [chatsSectionCollapsed, setChatsSectionCollapsed] = useState(false)
   const [collapsedProjectIds, setCollapsedProjectIds] =
     useState<Set<string>>(readCollapsedProjectIds)
@@ -695,7 +699,6 @@ export function WorkspaceSidebar(): React.JSX.Element {
   const openChatHome = useCallback(() => {
     const uiStore = useUIStore.getState()
     setActiveProjectHome(null)
-    uiStore.setMode('chat')
     uiStore.navigateToHome()
   }, [setActiveProjectHome])
 
@@ -703,9 +706,6 @@ export function WorkspaceSidebar(): React.JSX.Element {
     (projectId: string) => {
       const uiStore = useUIStore.getState()
       setActiveProjectHome(projectId)
-      if (uiStore.mode === 'chat') {
-        uiStore.setMode('cowork')
-      }
       uiStore.navigateToProject(projectId)
     },
     [setActiveProjectHome]
@@ -715,9 +715,6 @@ export function WorkspaceSidebar(): React.JSX.Element {
     (projectId: string) => {
       const uiStore = useUIStore.getState()
       setActiveProjectHome(projectId)
-      if (uiStore.mode === 'chat') {
-        uiStore.setMode('cowork')
-      }
       uiStore.navigateToHome()
     },
     [setActiveProjectHome]
@@ -1224,7 +1221,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="workspace-sidebar-session-action-button workspace-sidebar-row-action"
+                    className={SIDEBAR_SESSION_ACTION_BUTTON_CLASS}
                     aria-label={session.pinned ? tCommon('action.unpin') : t('sidebar.pinToTop')}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
@@ -1250,7 +1247,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="workspace-sidebar-session-action-button workspace-sidebar-row-action"
+                    className={SIDEBAR_SESSION_ACTION_BUTTON_CLASS}
                     aria-label={tCommon('action.delete')}
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
@@ -1416,6 +1413,14 @@ export function WorkspaceSidebar(): React.JSX.Element {
     [t]
   )
 
+  const handleTreeScroll = useCallback((event: React.UIEvent<HTMLDivElement>): void => {
+    const nextScrolledState = event.currentTarget.scrollTop > 0
+    // 滚动事件会高频触发，只在跨越顶部边界时更新，避免列表滚动带来无意义的侧栏重渲染。
+    setIsTreeScrollAwayFromTop((current) =>
+      current === nextScrolledState ? current : nextScrolledState
+    )
+  }, [])
+
   const clearFeatureMenuCloseTimer = useCallback(() => {
     if (!featureMenuCloseTimerRef.current) return
     clearTimeout(featureMenuCloseTimerRef.current)
@@ -1476,6 +1481,8 @@ export function WorkspaceSidebar(): React.JSX.Element {
               'workspace-sidebar-scroll-area min-h-0 flex-1 overflow-y-auto',
               isFolderDragOver && 'rounded-lg ring-2 ring-primary/50 ring-inset'
             )}
+            data-scrolled={isTreeScrollAwayFromTop ? 'true' : 'false'}
+            onScroll={handleTreeScroll}
             onDragOver={(event) => {
               if (!Array.from(event.dataTransfer.types).includes('Files')) return
               event.preventDefault()
@@ -1494,6 +1501,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
               void handleDropFolders(event.dataTransfer)
             }}
           >
+            <div aria-hidden="true" className="workspace-sidebar-scroll-shadow" />
             <div className="workspace-sidebar-navigation">
               {navItems.slice(1, 2).map(renderNavItem)}
 
@@ -1510,8 +1518,8 @@ export function WorkspaceSidebar(): React.JSX.Element {
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    onMouseEnter={openFeatureMenu}
-                    onMouseLeave={scheduleFeatureMenuClose}
+                    onPointerEnter={openFeatureMenu}
+                    onPointerLeave={scheduleFeatureMenuClose}
                     className={cn(
                       'workspace-sidebar-nav-row flex w-full items-center transition-colors',
                       SIDEBAR_NAV_LABEL_CLASS,
@@ -1530,10 +1538,10 @@ export function WorkspaceSidebar(): React.JSX.Element {
                   side="right"
                   align="start"
                   sideOffset={2}
-                  className="w-40"
+                  className="workspace-sidebar-feature-menu relative w-40 overflow-visible"
                   onCloseAutoFocus={(e) => e.preventDefault()}
-                  onMouseEnter={openFeatureMenu}
-                  onMouseLeave={scheduleFeatureMenuClose}
+                  onPointerEnter={openFeatureMenu}
+                  onPointerLeave={scheduleFeatureMenuClose}
                 >
                   <DropdownMenuItem
                     onSelect={() => useUIStore.getState().openResourcesPage()}
@@ -1705,10 +1713,6 @@ export function WorkspaceSidebar(): React.JSX.Element {
                         const displayedSessions = expandedProjectIds.has(project.id)
                           ? group.sessions
                           : defaultVisibleSessions
-                        const remainingSessions = Math.max(
-                          0,
-                          group.sessions.length - displayedSessions.length
-                        )
                         const canToggleExpansion =
                           group.sessions.length > DEFAULT_VISIBLE_SESSIONS_PER_PROJECT
                         const runningProjectSessionCount = group.sessions.filter((session) =>
@@ -1939,25 +1943,19 @@ export function WorkspaceSidebar(): React.JSX.Element {
                                     {canToggleExpansion ? (
                                       <button
                                         type="button"
-                                        className={cn(
-                                          'workspace-sidebar-show-more-row flex w-full items-center text-left transition-colors',
-                                          SIDEBAR_TREE_META_CLASS,
-                                          SIDEBAR_TREE_ROW_CLASS,
-                                          SIDEBAR_TREE_HOVER_CLASS
-                                        )}
+                                        aria-expanded={expandedProjectIds.has(project.id)}
+                                        className="workspace-sidebar-show-more-row flex w-full items-center text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                                         onClick={() => toggleProjectExpansion(project.id)}
                                       >
-                                        {expandedProjectIds.has(project.id) ? (
-                                          <CodexChevronDownIcon className="workspace-sidebar-chevron" />
-                                        ) : (
-                                          <CodexChevronRightIcon className="workspace-sidebar-chevron" />
-                                        )}
+                                        {/* 保留会话行的前导槽位，只校正文字基线，不渲染图标。 */}
+                                        <span
+                                          aria-hidden="true"
+                                          className="workspace-sidebar-tree-leading"
+                                        />
                                         <span>
                                           {expandedProjectIds.has(project.id)
                                             ? t('sidebar.showLessSessions')
-                                            : t('sidebar.showMoreSessions', {
-                                                count: remainingSessions
-                                              })}
+                                            : t('sidebar.showMoreSessions')}
                                         </span>
                                       </button>
                                     ) : null}

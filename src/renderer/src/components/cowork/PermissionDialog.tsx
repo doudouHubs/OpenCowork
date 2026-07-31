@@ -35,7 +35,8 @@ import {
   MessageCircle,
   AtSign,
   Bell,
-  Table
+  Table,
+  Loader2
 } from 'lucide-react'
 import { useChatStore } from '@renderer/stores/chat-store'
 import type { ToolCallState } from '@renderer/lib/agent/types'
@@ -219,11 +220,13 @@ export function PermissionDialog({
   const [ruleEditorOpen, setRuleEditorOpen] = useState(false)
   const [rulePattern, setRulePattern] = useState('')
   const [ruleMode, setRuleMode] = useState<PermissionRuleMode>('wildcard')
+  const [resolvingAction, setResolvingAction] = useState<'allow' | 'deny' | null>(null)
 
   useEffect(() => {
     setRuleEditorOpen(false)
     setRulePattern('')
     setRuleMode('wildcard')
+    setResolvingAction(null)
   }, [toolCall?.id])
 
   const isShellTool = !!toolCall && isCommandRuleTool(toolCall.name)
@@ -231,6 +234,19 @@ export function PermissionDialog({
   const ruleError = ruleEditorOpen
     ? validatePermissionRulePattern({ pattern: rulePattern, mode: ruleMode })
     : null
+  const isResolving = resolvingAction !== null
+
+  const handleAllow = useCallback((): void => {
+    if (!toolCall || isResolving) return
+    setResolvingAction('allow')
+    onAllow()
+  }, [isResolving, onAllow, toolCall])
+
+  const handleDeny = useCallback((): void => {
+    if (!toolCall || isResolving) return
+    setResolvingAction('deny')
+    onDeny()
+  }, [isResolving, onDeny, toolCall])
 
   const handleAllowAndWhitelist = (): void => {
     if (!toolCall) return
@@ -249,7 +265,7 @@ export function PermissionDialog({
       })
     }
     toast.success(t('permission.whitelistAddedTool', { tool: toolCall.name }))
-    onAllow()
+    handleAllow()
   }
 
   const handleSaveRuleAndAllow = (): void => {
@@ -270,7 +286,7 @@ export function PermissionDialog({
       })
     }
     toast.success(t('permission.whitelistAddedRule', { pattern }))
-    onAllow()
+    handleAllow()
   }
 
   const handleKeyDown = useCallback(
@@ -295,14 +311,14 @@ export function PermissionDialog({
       }
       if (e.key === 'y' || e.key === 'Y') {
         e.preventDefault()
-        onAllow()
+        handleAllow()
       }
       if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
         e.preventDefault()
-        onDeny()
+        handleDeny()
       }
     },
-    [toolCall, onAllow, onDeny, ruleEditorOpen]
+    [handleAllow, handleDeny, ruleEditorOpen, toolCall]
   )
 
   useEffect(() => {
@@ -325,24 +341,30 @@ export function PermissionDialog({
 
   return (
     <AlertDialog open={!!toolCall}>
-      <AlertDialogContent className="max-w-md">
-        <AlertDialogHeader>
-          <AlertDialogTitle className="flex items-center gap-2">
-            <ShieldAlert className={`size-5 ${riskColor}`} />
+      <AlertDialogContent className="workspace-permission-dialog max-w-md gap-0 overflow-hidden p-0">
+        <AlertDialogHeader className="workspace-permission-dialog__header block">
+          <AlertDialogTitle className="workspace-permission-dialog__title flex items-center gap-2 text-left">
+            <ShieldAlert
+              className={`workspace-permission-dialog__title-icon size-4 ${riskColor}`}
+            />
             {t('permission.title')}
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                {meta?.icon ?? <ShieldAlert className="size-4 text-muted-foreground" />}
-                <span className="text-sm">{meta?.label ?? toolCall?.name}</span>
-                <Badge variant="outline" className="font-mono text-[10px]">
+            <div className="workspace-permission-dialog__body space-y-3">
+              <div className="workspace-permission-dialog__tool-row flex items-center gap-2">
+                {meta?.icon ?? (
+                  <ShieldAlert className="workspace-permission-dialog__tool-icon size-4" />
+                )}
+                <span className="workspace-permission-dialog__tool-label">
+                  {meta?.label ?? toolCall?.name}
+                </span>
+                <Badge variant="outline" className="workspace-permission-dialog__tool-name">
                   {toolCall?.name}
                 </Badge>
                 {meta && (
                   <Badge
                     variant={meta.risk === 'high' ? 'destructive' : 'secondary'}
-                    className="text-[9px] px-1.5"
+                    className="workspace-permission-dialog__risk"
                   >
                     {meta.risk === 'high'
                       ? t('permission.dangerous')
@@ -353,17 +375,19 @@ export function PermissionDialog({
                 )}
               </div>
               {summary && (
-                <pre className="max-h-48 overflow-y-auto overflow-x-hidden rounded-md bg-muted px-3 py-2 text-xs font-mono whitespace-pre-wrap break-words">
+                <pre className="workspace-permission-dialog__summary max-h-48 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words">
                   {summary}
                 </pre>
               )}
               {ruleEditorOpen && isShellTool && (
-                <div className="space-y-2 rounded-md border p-3">
-                  <p className="text-xs font-medium">{t('permission.whitelistEditorTitle')}</p>
+                <div className="workspace-permission-dialog__rule-editor space-y-2">
+                  <p className="workspace-permission-dialog__section-title">
+                    {t('permission.whitelistEditorTitle')}
+                  </p>
                   <Input
                     value={rulePattern}
                     autoFocus
-                    className={`font-mono text-xs ${
+                    className={`workspace-permission-dialog__rule-input ${
                       ruleError ? 'border-red-500 focus-visible:ring-red-500' : ''
                     }`}
                     onChange={(event) => setRulePattern(event.target.value)}
@@ -375,7 +399,7 @@ export function PermissionDialog({
                     <Button
                       variant={ruleMode === 'wildcard' ? 'secondary' : 'ghost'}
                       size="sm"
-                      className="h-6 px-2 text-xs"
+                      className="workspace-permission-dialog__rule-mode"
                       onClick={() => setRuleMode('wildcard')}
                     >
                       {t('permission.whitelistModeWildcard')}
@@ -383,7 +407,7 @@ export function PermissionDialog({
                     <Button
                       variant={ruleMode === 'regex' ? 'secondary' : 'ghost'}
                       size="sm"
-                      className="h-6 px-2 text-xs"
+                      className="workspace-permission-dialog__rule-mode"
                       onClick={() => setRuleMode('regex')}
                     >
                       {t('permission.whitelistModeRegex')}
@@ -395,11 +419,17 @@ export function PermissionDialog({
                     </p>
                   )}
                   <div className="flex justify-end gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => setRuleEditorOpen(false)}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="workspace-permission-dialog__rule-action"
+                      onClick={() => setRuleEditorOpen(false)}
+                    >
                       {t('action.cancel', { ns: 'common' })}
                     </Button>
                     <Button
                       size="sm"
+                      className="workspace-permission-dialog__rule-action"
                       disabled={!rulePattern.trim() || !!ruleError}
                       onClick={handleSaveRuleAndAllow}
                     >
@@ -420,17 +450,17 @@ export function PermissionDialog({
                   'Glob',
                   'Grep'
                 ].includes(toolCall?.name ?? '') && (
-                  <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60">
+                  <div className="workspace-permission-dialog__folder flex items-center gap-1.5">
                     <FolderOpen className="size-3 shrink-0" />
                     <span className="truncate">{workingFolder}</span>
                   </div>
                 )}
               {toolCall && (
                 <details className="group">
-                  <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground transition-colors">
+                  <summary className="workspace-permission-dialog__details-toggle cursor-pointer transition-colors">
                     {t('permission.showFullInput')}
                   </summary>
-                  <pre className="mt-1 max-h-40 max-w-full overflow-x-auto overflow-y-auto rounded-md bg-muted p-3 text-[11px] leading-relaxed whitespace-pre-wrap break-words">
+                  <pre className="workspace-permission-dialog__details mt-1 max-h-40 max-w-full overflow-x-auto overflow-y-auto whitespace-pre-wrap break-words">
                     {JSON.stringify(toolCall.input, null, 2)}
                   </pre>
                 </details>
@@ -438,25 +468,60 @@ export function PermissionDialog({
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <p className="w-full text-[10px] text-muted-foreground/40 text-center mb-1">
-            {t('permission.rememberTool')} ·{' '}
-            <kbd className="rounded border bg-muted px-0.5 text-[9px]">Ctrl+Shift+A</kbd>{' '}
+        <AlertDialogFooter className="workspace-permission-dialog__footer">
+          <p className="workspace-permission-dialog__shortcut-hint">
+            {t('permission.rememberTool')} · <kbd>Ctrl+Shift+A</kbd>{' '}
             {t('permission.autoApproveAll')}
           </p>
-          <AlertDialogCancel onClick={onDeny}>
-            {t('action.deny', { ns: 'common' })}{' '}
-            <kbd className="ml-1.5 rounded border bg-muted px-1 text-[10px]">N</kbd>
-          </AlertDialogCancel>
-          {permissionPolicy.enabled && !ruleEditorOpen && (
-            <Button variant="outline" onClick={handleAllowAndWhitelist}>
-              {t('permission.allowWhitelist')}
-            </Button>
-          )}
-          <AlertDialogAction onClick={onAllow}>
-            {t('action.allow', { ns: 'common' })}{' '}
-            <kbd className="ml-1.5 rounded border bg-primary-foreground/20 px-1 text-[10px]">Y</kbd>
-          </AlertDialogAction>
+          <div className="workspace-permission-dialog__actions">
+            {permissionPolicy.enabled && !ruleEditorOpen && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="workspace-permission-dialog__action workspace-permission-dialog__action--scope"
+                disabled={isResolving}
+                onClick={handleAllowAndWhitelist}
+              >
+                {t('permission.allowWhitelist')}
+              </Button>
+            )}
+            <div className="workspace-permission-dialog__primary-actions">
+              <AlertDialogCancel
+                size="sm"
+                className="workspace-permission-dialog__action"
+                disabled={isResolving}
+                onClick={handleDeny}
+              >
+                {resolvingAction === 'deny' ? (
+                  <Loader2
+                    className="size-3 animate-spin"
+                    aria-label={t('action.deny', { ns: 'common' })}
+                  />
+                ) : (
+                  <>
+                    {t('action.deny', { ns: 'common' })} <kbd>N</kbd>
+                  </>
+                )}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                size="sm"
+                className="workspace-permission-dialog__action workspace-permission-dialog__action--approve"
+                disabled={isResolving}
+                onClick={handleAllow}
+              >
+                {resolvingAction === 'allow' ? (
+                  <Loader2
+                    className="size-3 animate-spin"
+                    aria-label={t('action.allow', { ns: 'common' })}
+                  />
+                ) : (
+                  <>
+                    {t('action.allow', { ns: 'common' })} <kbd>Y</kbd>
+                  </>
+                )}
+              </AlertDialogAction>
+            </div>
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

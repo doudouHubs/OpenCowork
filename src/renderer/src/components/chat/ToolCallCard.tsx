@@ -1899,7 +1899,7 @@ function InputField({
 
 function ToolDetailSectionHeader({ label }: { label: string }): React.JSX.Element {
   return (
-    <div className="flex items-center justify-between border-b border-border/45 pb-2 pt-0.5 text-[12px] font-semibold text-foreground/88 dark:border-white/[0.08]">
+    <div className="workspace-tool-detail-section-header flex items-center justify-between border-b pb-2 pt-0.5">
       <span>{label}</span>
     </div>
   )
@@ -2336,8 +2336,7 @@ function StructuredInput({
   if (name === 'CronAdd') {
     const jobName = input.name ? String(input.name) : null
     const schedule = input.schedule as
-      | { kind?: string; at?: string; every?: number; expr?: string; tz?: string }
-      | undefined
+      { kind?: string; at?: string; every?: number; expr?: string; tz?: string } | undefined
     const prompt = input.prompt ? String(input.prompt) : null
     const deleteAfterRun = Boolean(input.deleteAfterRun)
     const agentId = input.agentId ? String(input.agentId) : null
@@ -2487,47 +2486,7 @@ export function ToolStatusDot({
 }: {
   status: ToolCallCardProps['status']
 }): React.JSX.Element {
-  switch (status) {
-    case 'completed':
-      return (
-        <span className="relative flex size-3.5 shrink-0 items-center justify-center">
-          <span className="size-2.5 rounded-full bg-green-500" />
-        </span>
-      )
-    case 'running':
-      return (
-        <span className="relative flex size-3.5 shrink-0 items-center justify-center">
-          <span className="absolute size-2.5 rounded-full bg-blue-500/30 animate-ping" />
-          <span className="size-2.5 rounded-full bg-blue-500" />
-        </span>
-      )
-    case 'error':
-      return (
-        <span className="relative flex size-3.5 shrink-0 items-center justify-center">
-          <span className="size-2.5 rounded-full bg-destructive" />
-        </span>
-      )
-    case 'pending_approval':
-      return (
-        <span className="relative flex size-3.5 shrink-0 items-center justify-center">
-          <span className="absolute size-2.5 rounded-full bg-amber-500/30 animate-ping" />
-          <span className="size-2.5 rounded-full bg-amber-500" />
-        </span>
-      )
-    case 'streaming':
-      return (
-        <span className="relative flex size-3.5 shrink-0 items-center justify-center">
-          <span className="absolute size-2.5 rounded-full bg-violet-500/30 animate-ping" />
-          <span className="size-2.5 rounded-full bg-violet-500" />
-        </span>
-      )
-    default:
-      return (
-        <span className="relative flex size-3.5 shrink-0 items-center justify-center">
-          <span className="size-2.5 rounded-full border border-muted-foreground/30" />
-        </span>
-      )
-  }
+  return <span className={`workspace-tool-status-dot workspace-tool-status-dot--${status}`} />
 }
 
 const COMMAND_TOOL_NAMES = new Set(['Bash', 'Shell', 'PowerShell'])
@@ -3215,6 +3174,7 @@ function ToolCallCardInner({
   return (
     <div
       className={cn(
+        'workspace-tool-card',
         useCompactToolHeader || isMcpToolCall
           ? 'my-1 min-w-0 overflow-hidden'
           : 'my-5 min-w-0 overflow-hidden'
@@ -3225,10 +3185,10 @@ function ToolCallCardInner({
         onClick={toggleOpen}
         className={cn(
           useCompactToolHeader
-            ? 'group w-full rounded-lg p-0 text-left transition-colors'
+            ? 'workspace-tool-card__trigger group w-full p-0 text-left transition-colors'
             : isMcpToolCall
-              ? 'group flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[13px] text-foreground/92 transition-colors hover:bg-muted/35 hover:text-foreground dark:hover:bg-white/[0.035]'
-              : 'flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground'
+              ? 'workspace-tool-card__trigger group flex w-full items-center gap-1.5 px-1 py-1 text-left transition-colors'
+              : 'workspace-tool-card__trigger flex items-center gap-1.5 px-1 py-1 text-left transition-colors'
         )}
       >
         {useCompactToolHeader ? (
@@ -3245,28 +3205,33 @@ function ToolCallCardInner({
           <>
             <span
               className={cn(
-                'flex size-5 shrink-0 items-center justify-center rounded-full border border-white/18 bg-transparent text-white/90',
+                'workspace-tool-card__mcp-icon flex size-4 shrink-0 items-center justify-center',
                 isProcessing && 'animate-pulse'
               )}
             >
               <McpToolIcon />
             </span>
-            <span className={cn('min-w-0 shrink truncate font-medium', toolNamePulseClass)}>
+            <span
+              className={cn(
+                'workspace-tool-card__label min-w-0 shrink truncate',
+                toolNamePulseClass
+              )}
+            >
               {displayName}
             </span>
             {status !== 'streaming' && headerSummary && !open ? (
-              <span className="min-w-0 flex-1 truncate text-muted-foreground/62">
+              <span className="workspace-tool-card__detail min-w-0 flex-1 truncate">
                 {headerSummary}
               </span>
             ) : (
               <span className="min-w-0 flex-1" />
             )}
             {elapsed && (
-              <span className="text-[10px] tabular-nums text-muted-foreground/55">{elapsed}</span>
+              <span className="workspace-tool-card__elapsed tabular-nums">{elapsed}</span>
             )}
             <ChevronDown
               className={cn(
-                'size-3 shrink-0 text-muted-foreground/55 transition-transform duration-200 group-hover:text-foreground/80',
+                'workspace-tool-card__chevron size-3 shrink-0 transition-transform duration-200',
                 !open && '-rotate-90'
               )}
             />
@@ -3274,11 +3239,13 @@ function ToolCallCardInner({
         ) : (
           <>
             <ToolStatusDot status={status} />
-            <span className={cn('font-medium', toolNamePulseClass)}>{displayName}</span>
+            <span className={cn('workspace-tool-card__label', toolNamePulseClass)}>
+              {displayName}
+            </span>
             {isProcessing && !error && (
               <>
                 {name === 'Write' && (input.file_path || input.path) ? (
-                  <span className={cn('text-[11px]', toolNamePulseClass)}>
+                  <span className={cn('workspace-tool-card__detail', toolNamePulseClass)}>
                     Write:{' '}
                     {String(input.file_path || input.path)
                       .split(/[\\/]/)
@@ -3289,7 +3256,7 @@ function ToolCallCardInner({
                       : ''}
                   </span>
                 ) : name === 'Edit' && (input.file_path || input.path) ? (
-                  <span className={cn('text-[11px]', toolNamePulseClass)}>
+                  <span className={cn('workspace-tool-card__detail', toolNamePulseClass)}>
                     Edit:{' '}
                     {String(input.file_path || input.path)
                       .split(/[\\/]/)
@@ -3297,7 +3264,7 @@ function ToolCallCardInner({
                       .join('/')}
                   </span>
                 ) : (
-                  <span className={cn('text-[11px]', toolNamePulseClass)}>
+                  <span className={cn('workspace-tool-card__detail', toolNamePulseClass)}>
                     {status === 'streaming'
                       ? t('toolCall.receivingArgs')
                       : headerSummary || t('toolCall.executing')}
@@ -3306,21 +3273,19 @@ function ToolCallCardInner({
               </>
             )}
             {error && status === 'streaming' && (
-              <span className="text-red-500/80 text-[10px] animate-pulse dark:text-red-400/70">
-                {t('error.label')}
-              </span>
+              <span className="workspace-tool-card__error animate-pulse">{t('error.label')}</span>
             )}
             {status !== 'streaming' && headerSummary && !open && (
-              <span className="max-w-[300px] truncate text-muted-foreground/70">
+              <span className="workspace-tool-card__detail max-w-[300px] truncate">
                 {headerSummary}
               </span>
             )}
             {elapsed && (
-              <span className="text-[10px] tabular-nums text-muted-foreground/55">{elapsed}</span>
+              <span className="workspace-tool-card__elapsed tabular-nums">{elapsed}</span>
             )}
             <ChevronDown
               className={cn(
-                'size-3 text-muted-foreground/55 transition-transform duration-200',
+                'workspace-tool-card__chevron size-3 transition-transform duration-200',
                 !open && '-rotate-90'
               )}
             />
@@ -3334,7 +3299,7 @@ function ToolCallCardInner({
         className={cn(
           'min-w-0 overflow-hidden',
           useCompactToolHeader
-            ? 'ml-3 mt-1.5 border-l border-border/45 pl-5 dark:border-white/[0.08]'
+            ? 'workspace-tool-card__details ml-2 mt-1 border-l pl-4'
             : 'mt-1.5 pl-5'
         )}
         contentClassName={cn(
@@ -3489,10 +3454,9 @@ function ToolCallCardInner({
               <ExtensionToolResultCard output={output} />
             )}
             {/* CodeGraph tools return agent-facing markdown — render it as such. */}
-            {shouldRenderOutputPanels &&
-              output &&
-              name.startsWith('codegraph_') &&
-              outputText && <MarkdownOutputBlock output={outputText} />}
+            {shouldRenderOutputPanels && output && name.startsWith('codegraph_') && outputText && (
+              <MarkdownOutputBlock output={outputText} />
+            )}
             {shouldRenderOutputPanels &&
               output &&
               !extensionToolResult &&

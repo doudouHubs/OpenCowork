@@ -90,7 +90,8 @@ function ActionIconButton({
           type="button"
           aria-label={label}
           onClick={onClick}
-          className={`flex size-7 items-center justify-center rounded-md border border-border/50 bg-background/80 text-muted-foreground transition-colors hover:bg-muted/80 ${danger ? 'hover:text-destructive' : 'hover:text-foreground'}`}
+          data-tone={danger ? 'danger' : undefined}
+          className="workspace-message-action flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
         >
           {icon}
         </button>
@@ -100,9 +101,9 @@ function ActionIconButton({
   )
 }
 
-const USER_MESSAGE_WIDTH_CLASS = 'w-full max-w-[min(82%,42rem)]'
+const USER_MESSAGE_WIDTH_CLASS = 'workspace-user-message-width w-full max-w-[min(77%,40rem)]'
 const USER_MESSAGE_BUBBLE_CLASS =
-  'type-body rounded-[18px] border border-border/60 bg-muted/35 px-4 py-3 text-foreground shadow-sm dark:bg-muted/70'
+  'workspace-user-message-bubble type-body rounded-[18px] border border-border/60 bg-muted/35 px-4 py-3 text-foreground shadow-sm dark:bg-muted/70'
 const SKILL_DIRECTIVE_RE = /^\s*\[Skill:\s*([^\]\n]+?)\s*\]\s*(?:\r?\n)?([\s\S]*)$/
 
 interface UserSkillDirective {
@@ -612,7 +613,7 @@ export function UserMessage({
   }
 
   return (
-    <div className="group/user flex flex-col items-end">
+    <div className="workspace-user-message group/user flex flex-col items-end">
       <div className={USER_MESSAGE_WIDTH_CLASS}>
         {!editing && source === 'quoted' && (
           <div className="mb-1 flex justify-end pr-1">
@@ -796,7 +797,7 @@ export function UserMessage({
           </p>
         )}
         {!editing && (
-          <div className="mt-2 flex w-full items-center justify-end gap-1 opacity-0 transition-opacity group-hover/user:opacity-100">
+          <div className="workspace-user-message-actions mt-2 flex w-full items-center justify-end gap-1 opacity-0 transition-opacity group-hover/user:opacity-100">
             <ActionIconButton
               label={copied ? t('userMessage.copied') : t('action.copy', { ns: 'common' })}
               icon={copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
@@ -815,7 +816,7 @@ export function UserMessage({
                   type="button"
                   aria-label={t('action.showMore', { ns: 'common' })}
                   title={t('action.showMore', { ns: 'common' })}
-                  className="flex size-7 items-center justify-center rounded-md border border-border/50 bg-background/80 text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                  className="workspace-message-action flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
                 >
                   <Ellipsis className="size-3.5" />
                 </button>

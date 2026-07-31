@@ -273,7 +273,7 @@ const VIRTUAL_ROW_ESTIMATED_HEIGHT = 180
 const VIRTUAL_ROW_OVERSCAN = 8
 const INITIAL_TAIL_RENDER_COUNT = 32
 const EMPTY_ORCHESTRATION_STATE = { runs: [], byId: new Map(), byMessageId: new Map() }
-const MESSAGE_COLUMN_CLASS = 'mx-auto w-full max-w-[820px] px-5'
+const MESSAGE_COLUMN_CLASS = 'workspace-message-column mx-auto w-full max-w-[40rem] px-6'
 const MESSAGE_COLUMN_COMPACT_CLASS = 'mx-auto w-full max-w-[720px] px-5'
 const MESSAGE_COLUMN_FULL_WIDTH_CLASS = 'mx-auto w-full max-w-none px-5'
 const EMPTY_MESSAGE_LOCATOR_ROWS: MessageLocatorIndexRow[] = []
@@ -948,40 +948,34 @@ function AssistantReplyRail({
     previewItemIndex >= 0 ? getCompactRailMarkerTop(previewItemIndex, items.length) : '50%'
 
   const getMarkerWaveScale = (itemIndex: number): number => {
-    if (!pointerPosition) return 1
+    // 与 Codex 的 rail 一致：静止时保留约 23% 的短线，鼠标靠近时按四级波纹展开。
+    if (!pointerPosition) return 0.2308
     const markerY =
       pointerPosition.railHeight / 2 + getCompactRailMarkerOffsetPx(itemIndex, items.length)
     const distance = Math.abs(markerY - pointerPosition.y)
-    const influenceRadius = Math.max(24, getCompactRailGapPx(items.length) * 4.5)
-    if (distance >= influenceRadius) return 1
-
-    const normalizedDistance = distance / influenceRadius
-    const extension = 7 * Math.exp(-4 * normalizedDistance * normalizedDistance)
-    return (12 + extension) / 12
+    const distanceInRows = distance / Math.max(1, getCompactRailGapPx(items.length))
+    if (distanceInRows < 0.5) return 1
+    if (distanceInRows < 1.5) return 0.7
+    if (distanceInRows < 2.5) return 0.4
+    if (distanceInRows < 3.5) return 0.2
+    return 0.2308
   }
 
   const renderMarker = (
-    item: AssistantReplyRailItem,
     itemIndex: number,
+    active: boolean,
     previewing: boolean
   ): React.JSX.Element => {
-    const active = activeMessageIds.has(item.id)
     return (
       <span
-        className={cn(
-          'block h-0.5 w-3 origin-left rounded-full transition-[color,background-color,opacity,transform] duration-100 ease-out will-change-transform',
-          item.kind === 'summary'
-            ? 'bg-amber-500/55'
-            : item.kind === 'user'
-              ? 'bg-primary/45'
-              : item.kind === 'streaming'
-                ? 'bg-primary/65'
-                : 'bg-muted-foreground/35',
-          item.kind === 'streaming' && 'animate-pulse',
-          active ? 'bg-foreground/85 opacity-100' : 'opacity-65',
-          previewing && 'bg-foreground/95 opacity-100'
-        )}
-        style={{ transform: `scaleX(${getMarkerWaveScale(itemIndex)})` }}
+        className="workspace-assistant-rail-marker block h-0.5 w-[26px] origin-left"
+        data-active={active ? 'true' : undefined}
+        data-previewing={previewing ? 'true' : undefined}
+        style={
+          {
+            '--workspace-assistant-rail-scale': getMarkerWaveScale(itemIndex)
+          } as React.CSSProperties
+        }
       />
     )
   }
@@ -1023,33 +1017,17 @@ function AssistantReplyRail({
   }
 
   return (
-    <div className="pointer-events-none absolute bottom-5 left-2 top-5 z-20 hidden md:block">
-      <div className="pointer-events-none relative h-full w-[min(320px,calc(100vw-3rem))]">
+    <div className="pointer-events-none absolute bottom-5 left-3 top-5 z-20 hidden md:block">
+      <div className="pointer-events-none relative h-full w-[min(20rem,calc(100vw-3rem))]">
         {previewItem && previewCopy ? (
           <div
-            className="absolute left-7 w-[min(276px,calc(100vw-5rem))] -translate-y-1/2 animate-in fade-in-0 slide-in-from-left-1 duration-150"
+            className="workspace-assistant-rail-preview absolute left-9 w-[min(20rem,calc(100vw-5rem))] -translate-y-1/2 animate-in fade-in-0 slide-in-from-left-1 duration-150"
             style={{ top: previewTop }}
           >
-            <div className="overflow-hidden rounded-xl border border-border/70 bg-popover/95 px-3 py-2.5 text-popover-foreground shadow-xl backdrop-blur-xl">
-              <div className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    'h-1.5 w-1.5 shrink-0 rounded-full',
-                    previewItem.kind === 'summary'
-                      ? 'bg-amber-500/80'
-                      : previewItem.kind === 'user'
-                        ? 'bg-primary/80'
-                        : previewItem.kind === 'streaming'
-                          ? 'bg-primary/80'
-                          : 'bg-muted-foreground/70'
-                  )}
-                />
-                <div className="min-w-0 flex-1 line-clamp-1 text-[12px] font-semibold leading-5">
-                  {previewCopy.title}
-                </div>
-              </div>
+            <div className="workspace-assistant-rail-preview__surface overflow-hidden">
+              <div className="min-w-0 line-clamp-1">{previewCopy.title}</div>
               {previewCopy.detail ? (
-                <div className="mt-0.5 line-clamp-2 text-[11px] leading-[18px] text-muted-foreground">
+                <div className="workspace-assistant-rail-preview__detail line-clamp-2">
                   {previewCopy.detail}
                 </div>
               ) : null}
@@ -1059,7 +1037,7 @@ function AssistantReplyRail({
 
         <div
           className={cn(
-            'pointer-events-auto absolute left-0 top-0 h-full w-6',
+            'pointer-events-auto absolute left-0 top-0 h-full w-9',
             dense && 'cursor-pointer'
           )}
           onPointerMove={(event) => {
@@ -1096,10 +1074,10 @@ function AssistantReplyRail({
             return dense ? (
               <span
                 key={item.id}
-                className="absolute left-0 flex h-3 w-6 -translate-y-1/2 items-center justify-start"
+                className="absolute left-0 flex h-2.5 w-9 -translate-y-1/2 items-center justify-start"
                 style={{ top: getCompactRailMarkerTop(itemIndex, items.length) }}
               >
-                {renderMarker(item, itemIndex, previewing)}
+                {renderMarker(itemIndex, activeMessageIds.has(item.id), previewing)}
               </span>
             ) : (
               <button
@@ -1108,7 +1086,7 @@ function AssistantReplyRail({
                 aria-current={activeMessageIds.has(item.id) ? 'true' : undefined}
                 aria-label={getLabel(item)}
                 title={item.preview}
-                className="pointer-events-auto group/assistant-marker absolute left-0 flex w-6 -translate-y-1/2 items-center justify-start rounded-sm outline-none"
+                className="workspace-assistant-rail-row pointer-events-auto group/assistant-marker absolute left-0 flex w-9 -translate-y-1/2 items-center justify-start outline-none"
                 style={{
                   top: getCompactRailMarkerTop(itemIndex, items.length),
                   // Hit areas must tile without overlap: taller buttons would let the
@@ -1121,7 +1099,7 @@ function AssistantReplyRail({
                 onBlur={() => setPreviewMessageId(null)}
                 onClick={() => onJump(item)}
               >
-                {renderMarker(item, itemIndex, previewing)}
+                {renderMarker(itemIndex, activeMessageIds.has(item.id), previewing)}
               </button>
             )
           })}
@@ -2440,10 +2418,10 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
   }
 
   const messageListContent = (
-    <div ref={containerRef} className="relative flex-1" data-message-list>
+    <div ref={containerRef} className="workspace-message-list relative flex-1" data-message-list>
       <div
         ref={listRef}
-        className="absolute inset-0 overflow-y-auto pl-7 md:pl-9"
+        className="workspace-message-scroll absolute inset-0 overflow-y-auto pl-7 md:pl-9"
         data-message-content
         style={{
           overflowAnchor: 'none',

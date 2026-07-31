@@ -1664,7 +1664,7 @@ export function InputArea({
   )
   const composerWidthClass = fullWidth
     ? 'mx-auto w-full max-w-none'
-    : 'mx-auto w-full max-w-[820px]'
+    : 'mx-auto w-full max-w-[40rem]'
 
   React.useEffect(() => {
     setInputHeight((current) => {
@@ -4122,7 +4122,7 @@ export function InputArea({
     <div
       ref={rootRef}
       data-tour="composer"
-      className={cn('px-4 py-3', attachedFooter ? 'pb-0' : 'pb-4')}
+      className={cn('workspace-composer-root px-4 py-3', attachedFooter ? 'pb-0' : 'pb-4')}
     >
       {/* API key warning */}
       {!hasApiKey && (
@@ -4758,7 +4758,7 @@ export function InputArea({
             contextCompressionStatus={contextCompressionStatus}
             contextCompressionStatusLabel={contextCompressionStatusLabel}
             model={composerModelCfg}
-            className="mt-1.5 px-3"
+            className="workspace-composer-runtime-status mt-1.5 px-3"
           />
         )}
       </div>

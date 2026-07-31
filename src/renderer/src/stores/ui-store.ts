@@ -2087,7 +2087,13 @@ export const useUIStore = create<UIStore>()(
         const resolvedProjectId = resolvedSession
           ? (resolvedSession.projectId ?? null)
           : (store.activeProjectId ?? null)
-        set({ activeNavItem: 'chat', chatView: 'session', ...CHAT_SURFACE_NAV_RESET })
+        // 会话模式已持久化；从侧栏、通知或路由直达会话时，必须以它同步顶部选择器和输入区。
+        set({
+          activeNavItem: 'chat',
+          chatView: 'session',
+          ...(resolvedSession ? { mode: resolvedSession.mode } : {}),
+          ...CHAT_SURFACE_NAV_RESET
+        })
         replaceChatRoute({
           chatView: resolvedSessionId ? 'session' : resolvedProjectId ? 'project' : 'home',
           projectId: resolvedProjectId,
@@ -2137,7 +2143,12 @@ export const useUIStore = create<UIStore>()(
           const session = chatStore.sessions.find((item) => item.id === route.sessionId)
           if (session) {
             chatStore.setActiveSession(session.id)
-            set({ activeNavItem: 'chat', chatView: 'session', ...CHAT_SURFACE_NAV_RESET })
+            set({
+              activeNavItem: 'chat',
+              chatView: 'session',
+              mode: session.mode,
+              ...CHAT_SURFACE_NAV_RESET
+            })
             replaceChatRoute({
               chatView: 'session',
               projectId: session.projectId ?? null,

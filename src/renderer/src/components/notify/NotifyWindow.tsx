@@ -1,18 +1,16 @@
 import { forwardRef, useEffect } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
+import { motion } from 'motion/react'
 import { Bell, X, CheckCircle2, AlertCircle, Info, XCircle, Pin } from 'lucide-react'
 import { useNotifyStore, type NotifyItem, type NotifyType } from '@renderer/stores/notify-store'
-import { useSettingsStore } from '@renderer/stores/settings-store'
 
-// ── Single toast card ──────────────────────────────────────────────
+// 单条通知保留计时进度，但出现和移除直接交给 React，避免高频提示带来额外位移和缩放。
 
-// forwardRef so AnimatePresence mode="popLayout" can measure/pop the card.
+// 保留 ref 以兼容容器与测试挂载点，不再依赖 AnimatePresence 测量或延迟卸载。
 const ToastCard = forwardRef<HTMLDivElement, { item: NotifyItem }>(function ToastCard(
   { item },
   ref
 ) {
   const dismiss = useNotifyStore((s) => s.dismiss)
-  const animationsEnabled = useSettingsStore((s) => s.animationsEnabled)
 
   useEffect(() => {
     if (item.persistent) return // Don't auto-dismiss persistent notifications
@@ -50,15 +48,7 @@ const ToastCard = forwardRef<HTMLDivElement, { item: NotifyItem }>(function Toas
   }
 
   return (
-    <motion.div
-      ref={ref}
-      layout={animationsEnabled}
-      initial={animationsEnabled ? { opacity: 0, x: 24, scale: 0.96 } : false}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={animationsEnabled ? { opacity: 0, x: 24, scale: 0.96 } : undefined}
-      transition={animationsEnabled ? { duration: 0.3, ease: 'easeOut' } : { duration: 0 }}
-      style={{ pointerEvents: 'auto' }}
-    >
+    <div ref={ref} style={{ pointerEvents: 'auto' }}>
       <div
         className={[
           'relative w-[340px] overflow-hidden rounded-xl border shadow-xl',
@@ -134,7 +124,7 @@ const ToastCard = forwardRef<HTMLDivElement, { item: NotifyItem }>(function Toas
           </div>
         )}
       </div>
-    </motion.div>
+    </div>
   )
 })
 
@@ -155,11 +145,9 @@ export function NotifyToastContainer(): React.JSX.Element {
         pointerEvents: 'none'
       }}
     >
-      <AnimatePresence mode="popLayout">
-        {items.map((item) => (
-          <ToastCard key={item.id} item={item} />
-        ))}
-      </AnimatePresence>
+      {items.map((item) => (
+        <ToastCard key={item.id} item={item} />
+      ))}
     </div>
   )
 }

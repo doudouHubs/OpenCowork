@@ -95,23 +95,23 @@ export const ThinkingBlock = memo(function ThinkingBlock({
       : ''
 
   return (
-    <div className={`my-4 min-w-0${liveComponentClassName ? ` ${liveComponentClassName}` : ''}`}>
+    <div
+      className={`workspace-thinking-block my-3 min-w-0${liveComponentClassName ? ` ${liveComponentClassName}` : ''}`}
+    >
       <button
         onClick={() => {
           if (isThinking) return
           setCollapsed((v) => !v)
         }}
         title={durationLabel}
-        className="group inline-flex max-w-full items-center gap-1.5 rounded-md px-0.5 py-1 text-left text-[13px] text-muted-foreground/70 transition-colors hover:text-foreground"
+        className="workspace-thinking-toggle group inline-flex max-w-full items-center gap-1.5 px-0.5 py-1 text-left"
       >
         <span
-          className={`flex size-5 shrink-0 items-center justify-center rounded-md border border-border/60 bg-muted/20 text-violet-600 transition-colors group-hover:border-violet-500/30 group-hover:text-violet-500 dark:border-white/[0.08] dark:bg-white/[0.025] dark:text-violet-400 ${
-            isThinking
-              ? 'shadow-[0_0_0_1px_rgba(139,92,246,0.08)] animate-pulse'
-              : 'shadow-[0_0_0_1px_rgba(139,92,246,0.04)]'
+          className={`workspace-thinking-icon flex size-5 shrink-0 items-center justify-center transition-colors ${
+            isThinking ? 'workspace-thinking-icon--active' : ''
           }`}
         >
-          <BrainCircuit className="size-3" />
+          <BrainCircuit className="size-3.5" />
         </span>
         <span
           className={`min-w-0 truncate font-medium ${
@@ -121,14 +121,14 @@ export const ThinkingBlock = memo(function ThinkingBlock({
           {headerLabel}
         </span>
         {expanded ? (
-          <ChevronDown className="size-3 shrink-0 text-muted-foreground/55 transition-colors group-hover:text-foreground" />
+          <ChevronDown className="workspace-thinking-chevron size-3 shrink-0 transition-colors" />
         ) : (
-          <ChevronRight className="size-3 shrink-0 text-muted-foreground/55 transition-colors group-hover:text-foreground" />
+          <ChevronRight className="workspace-thinking-chevron size-3 shrink-0 transition-colors" />
         )}
       </button>
 
       <CollapsibleHeightPanel open={expanded} className="overflow-hidden">
-        <div className="max-w-full px-0.5 pb-1 text-sm leading-7 text-muted-foreground/75">
+        <div className="workspace-thinking-content max-w-full px-0.5 pb-1">
           {hasThinkingContent ? (
             <div ref={contentRef} className="max-h-80 overflow-y-auto">
               {isThinking ? (

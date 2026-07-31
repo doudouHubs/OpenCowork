@@ -56,48 +56,15 @@ export function WorkspaceModeSwitcher(): React.JSX.Element {
   const chatView = useUIStore((state) => state.chatView)
   const mode = useUIStore((state) => state.mode)
   const setMode = useUIStore((state) => state.setMode)
-  const settingsPageOpen = useUIStore((state) => state.settingsPageOpen)
-  const skillsPageOpen = useUIStore((state) => state.skillsPageOpen)
-  const soulsPageOpen = useUIStore((state) => state.soulsPageOpen)
-  const resourcesPageOpen = useUIStore((state) => state.resourcesPageOpen)
-  const drawPageOpen = useUIStore((state) => state.drawPageOpen)
-  const translatePageOpen = useUIStore((state) => state.translatePageOpen)
-  const tasksPageOpen = useUIStore((state) => state.tasksPageOpen)
-  const activeProjectId = useChatStore((state) => state.activeProjectId)
   const activeSessionId = useChatStore((state) => state.activeSessionId)
-  const activeSessionProjectId = useChatStore((state) => {
-    if (!state.activeSessionId) return null
-    return state.sessions.find((session) => session.id === state.activeSessionId)?.projectId ?? null
-  })
   const activeSessionIsStreaming = useChatStore((state) =>
     state.activeSessionId ? Boolean(state.streamingMessages[state.activeSessionId]) : false
   )
   const updateSessionMode = useChatStore((state) => state.updateSessionMode)
 
-  const chatSurfaceActive =
-    !settingsPageOpen &&
-    !skillsPageOpen &&
-    !soulsPageOpen &&
-    !resourcesPageOpen &&
-    !drawPageOpen &&
-    !translatePageOpen &&
-    !tasksPageOpen
   const allModeOptions = getModeOptions(tCommon)
-  // 只有项目或项目会话拥有协作、代码等执行上下文；普通聊天只能保留聊天模式。
-  const modeProjectScoped =
-    chatView === 'session' ? Boolean(activeSessionProjectId) : Boolean(activeProjectId)
-  const availableModeOptions = modeProjectScoped
-    ? allModeOptions.filter((option) => option.value !== 'chat')
-    : allModeOptions.filter((option) => option.value === 'chat')
-  const isChatSurface = chatView === 'home' || chatView === 'project' || chatView === 'session'
-  const canSwitchMode = chatSurfaceActive && isChatSurface && availableModeOptions.length > 1
-  const defaultProjectModeOption =
-    allModeOptions.find((option) => option.value === 'cowork') ?? allModeOptions[0]!
-  const activeMode =
-    availableModeOptions.find((option) => option.value === mode) ??
-    (modeProjectScoped ? defaultProjectModeOption : undefined) ??
-    availableModeOptions[0] ??
-    allModeOptions[0]!
+  // 模式表达本轮协作方式，项目只提供目录和工具上下文；未选项目时仍可先选模式再补齐目录。
+  const activeMode = allModeOptions.find((option) => option.value === mode) ?? allModeOptions[0]!
 
   const handleModeSwitch = (nextMode: AppMode): void => {
     setMode(nextMode)
@@ -111,23 +78,29 @@ export function WorkspaceModeSwitcher(): React.JSX.Element {
       variant="ghost"
       size="sm"
       data-tour="mode-switch"
-      className="workspace-sidebar-mode-switcher titlebar-no-drag group h-7 gap-1 rounded-md px-0 hover:bg-transparent data-[state=open]:bg-transparent"
+      // 直接子级的下拉箭头会命中通用 Button 的 has-[>svg] 内边距；这里归零并取消焦点环，
+      // 让模式入口与 Codex 一样保持无边框，图标和下方导航共用 16px 前导槽位。
+      className="workspace-sidebar-mode-switcher titlebar-no-drag group h-7 gap-1 rounded-md px-0 has-[>svg]:px-0 hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0 data-[state=open]:bg-transparent"
       disabled={activeSessionIsStreaming}
     >
-      <span className="font-semibold">{activeMode.label}</span>
+      <span className="flex min-w-0 items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="workspace-sidebar-mode-icon flex size-4 shrink-0 items-center justify-center"
+        >
+          {activeMode.icon}
+        </span>
+        <span className="font-semibold">{activeMode.label}</span>
+      </span>
       <ChevronDown className="workspace-sidebar-mode-chevron size-3.5 transition-transform duration-150 group-data-[state=open]:rotate-180" />
     </Button>
   )
-
-  if (!canSwitchMode) {
-    return sidebarTrigger
-  }
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{sidebarTrigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64 p-1.5">
-        {availableModeOptions.map((option) => {
+        {allModeOptions.map((option) => {
           const active = mode === option.value
           return (
             <DropdownMenuItem

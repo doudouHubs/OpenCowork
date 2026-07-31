@@ -92,7 +92,7 @@
     "msgs": "msgs",
     "changeWorkingFolder": "Çalışma klasörü",
     "projectGit": "Git Git Git Git",
-    "showMoreSessions": "Daha fazlasını göster ({{count}})",
+    "showMoreSessions": "Daha fazla göster",
     "showLessSessions": "Daha az göster",
     "openInNewWindow": "Yeni pencerede açın",
     "waitingReply": "Lütfen cevap verin",

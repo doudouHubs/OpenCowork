@@ -179,7 +179,8 @@ interface ModelThinkingIndicatorProps {
   label: string
 }
 
-const MARKDOWN_WRAPPER_CLASS = 'type-body break-words text-foreground'
+// 该标记把 Codex 的 Markdown 排版约束限定在回答正文，不能让工具卡或状态面板继承正文行距。
+const MARKDOWN_WRAPPER_CLASS = 'workspace-markdown-content type-body break-words text-foreground'
 const THINK_OPEN_TAG_RE = /<\s*think\s*>/i
 const EMPTY_LIVE_TOOL_CALLS: ToolCallState[] = []
 // Stable defaults for optional array props: a `= []` inline default creates a
@@ -895,7 +896,8 @@ function ActionIconButton({
           aria-label={label}
           onClick={onClick}
           disabled={disabled}
-          className={`flex size-7 items-center justify-center rounded-md border border-border/50 bg-background/90 text-muted-foreground transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50 ${danger ? 'hover:text-destructive' : 'hover:text-accent-foreground'}`}
+          data-tone={danger ? 'danger' : undefined}
+          className="workspace-message-action flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors disabled:pointer-events-none disabled:opacity-50"
         >
           {icon}
         </button>
@@ -924,32 +926,32 @@ function GenerationProcessLine({
     <>
       <span
         className={cn(
-          'flex size-5 shrink-0 items-center justify-center rounded-full border bg-transparent',
-          active
-            ? 'border-sky-500/25 text-sky-600 dark:text-sky-300'
-            : 'border-lime-500/25 text-lime-600 dark:text-lime-400'
+          'workspace-generation-process-line__status flex size-4 shrink-0 items-center justify-center',
+          active && 'workspace-generation-process-line__status--active'
         )}
       >
         {active ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />}
       </span>
-      <span className="shrink-0 font-mono font-medium text-foreground/82">{label}</span>
+      <span className="workspace-generation-process-line__label shrink-0">{label}</span>
       {detail ? (
-        <span className="min-w-0 flex-1 truncate text-muted-foreground/60">({detail})</span>
+        <span className="workspace-generation-process-line__detail min-w-0 flex-1 truncate">
+          {detail}
+        </span>
       ) : (
         <span className="min-w-0 flex-1" />
       )}
       {collapsible ? (
         expanded ? (
-          <ChevronDown className="size-3 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
+          <ChevronDown className="workspace-generation-process-line__chevron size-3 shrink-0 transition-colors" />
         ) : (
-          <ChevronRight className="size-3 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
+          <ChevronRight className="workspace-generation-process-line__chevron size-3 shrink-0 transition-colors" />
         )
       ) : null}
     </>
   )
 
   const className =
-    'group flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[12px] text-muted-foreground transition-colors hover:bg-muted/35 hover:text-foreground dark:hover:bg-white/[0.035]'
+    'workspace-generation-process-line group flex w-full items-center gap-1.5 px-1 py-1 text-left transition-colors'
 
   if (collapsible) {
     return (
@@ -1048,7 +1050,7 @@ function MermaidCodeBlock({ code }: { code: string }): React.JSX.Element {
   }, [code, diagramKey, themeVersion])
 
   return (
-    <div className="group relative my-3 overflow-hidden rounded-lg border border-border/60 shadow-sm">
+    <div className="workspace-code-block group relative my-3 overflow-hidden rounded-lg border border-border/60 shadow-sm">
       <div className="flex items-center justify-between border-b border-border/60 bg-muted/40 px-3 py-1.5">
         <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground/70">
           mermaid
@@ -1114,7 +1116,7 @@ function PlainCodeBlock({
   code: string
 }): React.JSX.Element {
   return (
-    <div className="group relative rounded-lg border border-border/60 overflow-hidden my-3 shadow-sm">
+    <div className="workspace-code-block group relative rounded-lg border border-border/60 overflow-hidden my-3 shadow-sm">
       <div className="flex items-center justify-between bg-muted/40 px-3 py-1.5 border-b border-border/60">
         <span className="type-code type-micro uppercase text-muted-foreground/70">
           {language || 'text'}
@@ -1151,7 +1153,7 @@ function CodeBlock({
     return <MermaidCodeBlock code={code} />
   }
   return (
-    <div className="group relative rounded-lg border border-border/60 overflow-hidden my-3 shadow-sm">
+    <div className="workspace-code-block group relative rounded-lg border border-border/60 overflow-hidden my-3 shadow-sm">
       <div className="flex items-center justify-between bg-muted/40 px-3 py-1.5 border-b border-border/60">
         <span className="type-code type-micro uppercase text-muted-foreground/70">
           {language || 'text'}
@@ -3073,7 +3075,7 @@ export function AssistantMessage({
   ])
 
   return (
-    <div className="group/msg flex flex-col">
+    <div className="workspace-assistant-message group/msg flex flex-col">
       <div className="min-w-0 overflow-hidden pl-1.5 sm:pl-2">
         <AnimatePresence>
           {requestRetryState && (
@@ -3157,7 +3159,7 @@ export function AssistantMessage({
                       aria-label={t('assistantMessage.continueToolExecution', {
                         defaultValue: 'Continue execution'
                       })}
-                      className="flex size-7 items-center justify-center rounded-md border border-border/50 bg-background/90 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                      className="workspace-message-action flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
                     >
                       <Play className="size-3.5" />
                     </button>
@@ -3185,7 +3187,7 @@ export function AssistantMessage({
                     type="button"
                     aria-label={t('action.showMore', { ns: 'common' })}
                     title={t('action.showMore', { ns: 'common' })}
-                    className="flex size-7 items-center justify-center rounded-md border border-border/50 bg-background/90 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                    className="workspace-message-action flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors"
                   >
                     <Ellipsis className="size-3.5" />
                   </button>

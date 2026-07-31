@@ -92,7 +92,7 @@
     "msgs": "msgs",
     "changeWorkingFolder": "Dossier de travail",
     "projectGit": "Git",
-    "showMoreSessions": "Voir plus ({{count}})",
+    "showMoreSessions": "Afficher plus",
     "showLessSessions": "Afficher moins",
     "openInNewWindow": "Ouvrir dans une nouvelle fenêtre",
     "waitingReply": "Réponse attendue",

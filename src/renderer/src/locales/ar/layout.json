@@ -92,7 +92,7 @@
     "msgs": "msgs",
     "changeWorkingFolder": "ملف العمل",
     "projectGit": "Git",
-    "showMoreSessions": "أظهر المزيد {{count}})",
+    "showMoreSessions": "عرض المزيد",
     "showLessSessions": "عرض أقل",
     "openInNewWindow": "افتح النافذة الجديدة",
     "waitingReply": "رد الانتظار",

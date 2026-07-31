@@ -285,11 +285,14 @@ export function SessionConversationPane({
   }
 
   return (
-    <div ref={paneRef} className="relative flex min-w-0 flex-1 bg-background">
+    <div
+      ref={paneRef}
+      className="workspace-conversation-pane relative flex min-w-0 flex-1 bg-background"
+    >
       <div className="flex min-w-0 flex-1 flex-col">
         <div
           className={cn(
-            'flex shrink-0 items-center gap-3 px-4 pt-3',
+            'workspace-session-toolbar flex shrink-0 items-center gap-3 px-4 pt-3',
             showInlineSessionTitle ? (compactSessionHeader ? 'pb-1' : 'pb-2') : 'pb-2 pt-2'
           )}
         >
@@ -298,7 +301,7 @@ export function SessionConversationPane({
               <div className="flex min-w-0 items-center gap-2">
                 <div
                   className={cn(
-                    'min-w-0 flex-1 truncate text-foreground',
+                    'workspace-session-title min-w-0 flex-1 truncate text-foreground',
                     compactSessionHeader ? 'text-[13px] font-medium' : 'text-[14px] font-medium'
                   )}
                 >
@@ -331,7 +334,7 @@ export function SessionConversationPane({
 
           <div className="flex shrink-0 items-center gap-1">
             {showSessionActionBar ? (
-              <div className="flex items-center rounded-lg border border-border/60 bg-background/70 p-0.5 shadow-sm backdrop-blur-sm">
+              <div className="workspace-session-actionbar flex items-center rounded-lg border border-border/60 bg-background/70 p-0.5 shadow-sm backdrop-blur-sm">
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button

@@ -146,12 +146,6 @@ export function ChatHomePage(): React.JSX.Element {
   const handleSelectHomeProject = React.useCallback((projectId: string | null): void => {
     setSelectedProjectId(projectId)
     useChatStore.getState().setActiveProjectHome(projectId)
-    const uiStore = useUIStore.getState()
-    if (projectId && uiStore.mode === 'chat') {
-      uiStore.setMode('cowork')
-    } else if (!projectId) {
-      uiStore.setMode('chat')
-    }
   }, [])
 
   const handleCreateProjectWithDirectory = React.useCallback(
@@ -167,9 +161,6 @@ export function ChatHomePage(): React.JSX.Element {
       })
       setSelectedProjectId(projectId)
       chatStore.setActiveProjectHome(projectId)
-      if (useUIStore.getState().mode === 'chat') {
-        useUIStore.getState().setMode('cowork')
-      }
       setCreateProjectDialogOpen(false)
     },
     [t]

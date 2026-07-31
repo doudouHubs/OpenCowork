@@ -443,7 +443,7 @@
   --composer-suggestion: color-mix(in srgb, var(--muted-foreground) 54%, transparent);
   --radius: 0.625rem;
   --app-background: var(--background);
-  --app-ui-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --app-ui-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --app-code-font-family:
     ui-monospace, SFMono-Regular, Menlo, Monaco, 'Cascadia Code', Consolas, 'Liberation Mono',
     'Courier New', monospace;
@@ -733,6 +733,14 @@
 
 :root[data-animations='disabled'] .animate-pulse {
   animation: var(--animate-pulse) !important;
+}
+
+/* Codex 的常规通知气泡直接挂载和卸载，保留堆叠定位但不做进出场位移或淡入淡出。 */
+[data-sonner-toaster],
+[data-sonner-toaster] [data-sonner-toast],
+[data-sonner-toaster] [data-sonner-toast] > * {
+  animation: none !important;
+  transition: none !important;
 }
 
 @layer components {
@@ -1114,8 +1122,10 @@
     box-shadow: none;
   }
 
-  .composer-shell [data-slot='button'].composer-control:hover:not(:disabled) {
-    background: var(--composer-control-bg-hover);
+  .composer-shell [data-slot='button'].composer-control:hover:not(:disabled):not(:focus-visible) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
     color: var(--foreground);
   }
 
@@ -1129,8 +1139,9 @@
     color: color-mix(in srgb, #b45309 76%, var(--foreground));
   }
 
-  .composer-shell [data-slot='button'].composer-control[data-tone='warning']:hover:not(:disabled) {
-    background: color-mix(in srgb, #f59e0b 12%, var(--composer-control-bg-hover));
+  .composer-shell
+    [data-slot='button'].composer-control[data-tone='warning']:hover:not(:disabled):not(:focus-visible) {
+    background: transparent;
     color: color-mix(in srgb, #92400e 82%, var(--foreground));
   }
 
@@ -1140,7 +1151,7 @@
 
   .dark
     .composer-shell
-    [data-slot='button'].composer-control[data-tone='warning']:hover:not(:disabled) {
+    [data-slot='button'].composer-control[data-tone='warning']:hover:not(:disabled):not(:focus-visible) {
     color: color-mix(in srgb, #fde68a 82%, var(--foreground));
   }
 
@@ -1149,8 +1160,9 @@
     color: color-mix(in srgb, #b91c1c 74%, var(--foreground));
   }
 
-  .composer-shell [data-slot='button'].composer-control[data-tone='danger']:hover:not(:disabled) {
-    background: color-mix(in srgb, #ef4444 12%, var(--composer-control-bg-hover));
+  .composer-shell
+    [data-slot='button'].composer-control[data-tone='danger']:hover:not(:disabled):not(:focus-visible) {
+    background: transparent;
     color: color-mix(in srgb, #991b1b 80%, var(--foreground));
   }
 
@@ -1160,7 +1172,7 @@
 
   .dark
     .composer-shell
-    [data-slot='button'].composer-control[data-tone='danger']:hover:not(:disabled) {
+    [data-slot='button'].composer-control[data-tone='danger']:hover:not(:disabled):not(:focus-visible) {
     color: color-mix(in srgb, #fecaca 86%, var(--foreground));
   }
 
@@ -1961,16 +1973,8 @@
       var(--foreground) 79%,
       var(--sidebar) 21%
     );
-    --workspace-sidebar-meta-color: color-mix(
-      in srgb,
-      var(--foreground) 58%,
-      var(--sidebar) 42%
-    );
-    --workspace-sidebar-action-color: color-mix(
-      in srgb,
-      var(--foreground) 64%,
-      var(--sidebar) 36%
-    );
+    --workspace-sidebar-meta-color: color-mix(in srgb, var(--foreground) 58%, var(--sidebar) 42%);
+    --workspace-sidebar-action-color: color-mix(in srgb, var(--foreground) 64%, var(--sidebar) 36%);
     --workspace-sidebar-titlebar-min-height: 48px;
     --workspace-sidebar-row-min-height: 30px;
     --workspace-sidebar-row-radius: 10px;
@@ -2022,11 +2026,42 @@
 
   /* 仅固定首个创建入口；其余导航、项目和会话统一由此容器滚动，匹配 Codex 的单滚动区。 */
   .workspace-sidebar-primary-action {
+    border-bottom: 0.5px solid var(--workspace-sidebar-divider);
     flex-shrink: 0;
+    position: relative;
+    z-index: 1;
   }
 
   .workspace-sidebar-scroll-area {
     min-height: 0;
+    position: relative;
+  }
+
+  /*
+   * Codex 将滚动内容压在固定的新建入口下方：细线常驻，内容离开顶部后才出现
+   * sidebar 表面色到透明的短渐变。独立覆盖层不会占据列表空间或拦截拖拽、滚动。
+   */
+  .workspace-sidebar-scroll-shadow {
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--sidebar) 94%, var(--foreground) 6%) 0%,
+      color-mix(in srgb, var(--sidebar) 76%, transparent) 52%,
+      transparent 100%
+    );
+    height: 12px;
+    inset-inline: 0;
+    opacity: 0;
+    pointer-events: none;
+    display: block;
+    margin-bottom: -12px;
+    position: sticky;
+    top: 0;
+    transition: opacity 120ms ease;
+    z-index: 1;
+  }
+
+  .workspace-sidebar-scroll-area[data-scrolled='true'] .workspace-sidebar-scroll-shadow {
+    opacity: 1;
   }
 
   .workspace-sidebar-row {
@@ -2142,11 +2177,33 @@
   }
 
   .workspace-sidebar-project-row,
-  .workspace-sidebar-session-row,
-  .workspace-sidebar-show-more-row {
+  .workspace-sidebar-session-row {
     gap: 8px;
     min-height: var(--workspace-sidebar-row-min-height);
     padding: 4px 8px;
+  }
+
+  /* Codex 的 show more 是 ghostMuted 文本按钮：主字号、低对比，悬浮后仅提亮文字。 */
+  .workspace-sidebar-show-more-row {
+    background: transparent;
+    border: 0;
+    color: var(--workspace-sidebar-meta-color);
+    cursor: pointer;
+    font-family: var(--app-ui-font-family);
+    font-size: var(--workspace-sidebar-font-size);
+    font-weight: var(--workspace-sidebar-font-weight);
+    gap: 8px;
+    line-height: var(--workspace-sidebar-line-height);
+    min-height: var(--workspace-sidebar-row-min-height);
+    opacity: 0.75;
+    padding: 4px 8px;
+  }
+
+  .workspace-sidebar-show-more-row:hover,
+  .workspace-sidebar-show-more-row:focus-visible {
+    background: transparent;
+    color: var(--workspace-sidebar-content-color);
+    opacity: 1;
   }
 
   /* Codex 将置顶和归档操作覆盖在会话行尾，默认不占标题宽度，仅在用户指向该行时接管交互。 */
@@ -2253,13 +2310,17 @@
     color: var(--workspace-sidebar-action-color);
   }
 
-  .workspace-sidebar-row-action:hover {
-    background: color-mix(in srgb, var(--workspace-sidebar-row-hover-bg) 92%, transparent);
+  .workspace-sidebar-row-action:hover:not(:focus-visible) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
     color: var(--workspace-sidebar-content-color);
   }
 
-  .workspace-sidebar-icon-button:hover {
-    background: var(--workspace-sidebar-row-hover-bg);
+  .workspace-sidebar-icon-button:hover:not(:focus-visible) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
     color: var(--workspace-sidebar-content-color);
   }
 
@@ -2344,8 +2405,10 @@
     color: color-mix(in srgb, var(--foreground) 70%, var(--muted-foreground) 30%);
   }
 
-  .workspace-titlebar-action:hover {
-    background: var(--workspace-titlebar-button-hover);
+  .workspace-titlebar-action:hover:not(:focus-visible) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
     color: var(--foreground);
   }
 
@@ -2353,8 +2416,10 @@
     color: color-mix(in srgb, var(--foreground) 68%, var(--muted-foreground) 32%);
   }
 
-  .workspace-titlebar-toolbutton:hover {
-    background: var(--workspace-titlebar-toolbutton-hover);
+  .workspace-titlebar-toolbutton:hover:not(:focus-visible) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
     color: var(--foreground);
   }
 
@@ -2544,4 +2609,882 @@
 .workspace-sidebar-surface .workspace-sidebar-nav-row .workspace-sidebar-icon,
 .workspace-sidebar-surface .workspace-sidebar-footer-row .workspace-sidebar-icon {
   color: var(--workspace-sidebar-content-color);
+}
+
+/*
+ * Codex MenuContent 在触发项和右侧子菜单之间维护 pointerGrace。此处浮层由 Portal
+ * 渲染且保留 2px 视觉间距，透明命中区填补这段空隙，避免光标横移时先触发关闭计时器。
+ */
+.workspace-sidebar-feature-menu::before {
+  background: transparent;
+  bottom: 0;
+  content: '';
+  left: -2px;
+  pointer-events: auto;
+  position: absolute;
+  top: 0;
+  width: 2px;
+}
+
+/*
+ * 右侧会话区以本机 Codex 解包 CSS 为唯一视觉参考：正文列为 40rem，Markdown
+ * 行高为字号 + 8px，悬浮动作是 20px 按钮 + 16px 图标。字体族与字号仍从外观设置
+ * 继承，避免为了复刻视觉而绕过用户正在使用的 UI 字体和主题。
+ */
+.workspace-main-surface {
+  --workspace-thread-content-width: 40rem;
+  --workspace-thread-primary: var(--foreground);
+  --workspace-thread-secondary: color-mix(in srgb, var(--foreground) 65%, transparent);
+  --workspace-thread-tertiary: var(--muted-foreground);
+  --workspace-thread-hairline: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --workspace-thread-hover: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --workspace-thread-control-size: 1.25rem;
+  --workspace-thread-control-radius: 0.25rem;
+  --workspace-thread-composer-radius: 1.25rem;
+}
+
+/* Codex 深色主题将发丝线与 ghost hover 分别提高到白色 4% 和 8%。 */
+.dark .workspace-main-surface {
+  --workspace-thread-hairline: color-mix(in srgb, var(--foreground) 4%, transparent);
+  --workspace-thread-hover: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.workspace-main-titlebar {
+  height: 2.875rem;
+  min-height: 2.875rem;
+}
+
+.workspace-titlebar-action,
+.workspace-titlebar-toolbutton {
+  border-radius: var(--workspace-thread-control-radius);
+  height: 1.75rem;
+  width: 1.75rem;
+}
+
+.workspace-titlebar-toolbutton {
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-titlebar-toolbutton:hover:not(:focus-visible),
+.workspace-titlebar-action:hover:not(:focus-visible) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.workspace-conversation-pane {
+  background: var(--workspace-main-surface-bg);
+  color: var(--workspace-thread-primary);
+  font-family: var(--app-ui-font-family);
+  font-size: var(--app-ui-font-size);
+}
+
+/* 会话标题和工具栏是同一层 chrome，移除旧实现额外套的一张小卡片。 */
+.workspace-conversation-pane .workspace-session-toolbar {
+  border-bottom: 0.5px solid var(--workspace-thread-hairline);
+  height: 2.5rem;
+  min-height: 2.5rem;
+  padding-block: 0.375rem;
+  padding-inline: 1rem;
+}
+
+.workspace-conversation-pane .workspace-session-title {
+  color: var(--workspace-thread-primary);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.25rem;
+}
+
+.workspace-conversation-pane .workspace-session-actionbar {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  gap: 0.125rem;
+  padding: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.workspace-conversation-pane .workspace-session-actionbar [data-slot='button'] {
+  border-radius: var(--workspace-thread-control-radius);
+  color: var(--workspace-thread-secondary);
+  height: 1.75rem;
+  min-width: 1.75rem;
+  padding: 0;
+  width: 1.75rem;
+}
+
+.workspace-conversation-pane
+  .workspace-session-actionbar
+  [data-slot='button']:hover:not(:disabled):not(:focus-visible) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-message-list {
+  background: var(--workspace-main-surface-bg);
+}
+
+.workspace-message-scroll {
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 36%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.workspace-message-column {
+  max-width: var(--workspace-thread-content-width);
+}
+
+.workspace-assistant-message {
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-assistant-message > .min-w-0 {
+  padding-left: 0;
+}
+
+.workspace-markdown-content {
+  color: var(--workspace-thread-primary);
+  font-family: var(--app-ui-font-family);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: calc(1rem + 8px);
+}
+
+.workspace-markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.workspace-markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.workspace-markdown-content :is(p, li) {
+  line-height: inherit;
+}
+
+.workspace-markdown-content p {
+  margin: 0 0 0.6875rem;
+}
+
+.workspace-markdown-content :is(ul, ol) {
+  list-style-position: outside;
+  margin: 0;
+  padding-inline-start: 1.3125rem;
+}
+
+.workspace-markdown-content > p:has(+ :is(ul, ol)) {
+  margin-bottom: 0.625rem;
+}
+
+.workspace-markdown-content > :is(ul, ol):not(:last-child) {
+  margin-bottom: 0.625rem;
+}
+
+.workspace-markdown-content li {
+  padding-inline-start: 0.125rem;
+}
+
+.workspace-markdown-content li + li {
+  margin-top: 0.5rem;
+}
+
+.workspace-markdown-content li > :first-child {
+  margin-bottom: 0;
+  margin-top: 0;
+}
+
+.workspace-markdown-content li > :last-child {
+  margin-bottom: 0;
+}
+
+.workspace-markdown-content li > p + p {
+  margin-top: 0.6875rem;
+}
+
+.workspace-markdown-content li > :is(ul, ol) {
+  margin-bottom: 0;
+  margin-top: 0.5rem;
+}
+
+.workspace-markdown-content :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--workspace-thread-primary);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.workspace-markdown-content h1 {
+  border: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  margin-block: 1.25rem 0.625rem;
+  padding: 0;
+}
+
+.workspace-markdown-content h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  margin-block: 1.25rem 0.625rem;
+}
+
+.workspace-markdown-content :is(h3, h4) {
+  font-size: 1.0625rem;
+  line-height: 1.375rem;
+  margin-block: 1.25rem 0.625rem;
+}
+
+.workspace-markdown-content :is(h5, h6) {
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  margin-block: 1.25rem 0.625rem;
+}
+
+.workspace-markdown-content :not(pre) > code {
+  background: color-mix(in srgb, var(--workspace-thread-hover) 60%, var(--foreground) 6%);
+  border-radius: 0.375rem;
+  font-family: var(--app-code-font-family);
+  font-size: 0.92em;
+  padding: 0.0625rem 0.375rem;
+}
+
+.workspace-code-block {
+  border-color: var(--workspace-thread-hairline);
+  border-radius: 0.625rem;
+  box-shadow: none;
+  margin-block: 0.875rem;
+}
+
+.workspace-user-message-bubble {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: none;
+  color: var(--workspace-thread-primary);
+  font-family: var(--app-ui-font-family);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: calc(1rem + 8px);
+  padding: 0.5rem 0.75rem;
+}
+
+.workspace-user-message-bubble .type-body {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+.workspace-user-message-actions {
+  gap: 0.125rem;
+}
+
+/* Codex 的消息操作不使用描边小卡片，隐藏时仅降低透明度，悬浮后回到紧凑图标态。 */
+.workspace-message-action {
+  background: transparent;
+  border: 0;
+  border-radius: var(--workspace-thread-control-radius);
+  box-shadow: none;
+  color: var(--workspace-thread-secondary);
+  height: var(--workspace-thread-control-size);
+  min-width: var(--workspace-thread-control-size);
+  padding: 0;
+  width: var(--workspace-thread-control-size);
+}
+
+.workspace-message-action > svg {
+  height: 1rem;
+  width: 1rem;
+}
+
+.workspace-message-action:hover:not(:disabled):not(:focus-visible) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-message-action[data-tone='danger']:hover:not(:disabled):not(:focus-visible) {
+  color: var(--destructive);
+}
+
+.workspace-composer-root {
+  padding-block: 0.75rem 0.625rem;
+  padding-inline: 1.5rem;
+}
+
+.workspace-composer-root .composer-shell {
+  background: var(--workspace-main-surface-bg);
+  border-color: var(--workspace-thread-hairline);
+  border-radius: var(--workspace-thread-composer-radius);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.workspace-composer-root .composer-shell:focus-within {
+  border-color: color-mix(in srgb, var(--foreground) 30%, var(--workspace-thread-hairline));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.workspace-composer-root .composer-drag-grip {
+  background: color-mix(in srgb, var(--muted-foreground) 25%, transparent);
+  height: 0.1875rem;
+  width: 2rem;
+}
+
+.workspace-composer-root .composer-toolbar {
+  margin-top: 0;
+  padding-bottom: 0.625rem;
+  padding-inline: 0.75rem;
+}
+
+.workspace-composer-root .composer-control {
+  border-radius: var(--workspace-thread-control-radius);
+  height: 1.75rem;
+  min-width: 1.75rem;
+  width: 1.75rem;
+}
+
+.workspace-composer-root .composer-shell [data-slot='button'].composer-control {
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-composer-root
+  .composer-shell
+  [data-slot='button'].composer-control:hover:not(:disabled):not(:focus-visible) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-composer-root .composer-send {
+  border-radius: 999px;
+  box-shadow: none;
+  min-height: 2rem;
+}
+
+.workspace-composer-root .composer-flyout {
+  border-color: var(--workspace-thread-hairline);
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 24px -16px color-mix(in srgb, var(--foreground) 28%, transparent);
+}
+
+.workspace-composer-runtime-status {
+  color: var(--workspace-thread-tertiary);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.6875rem;
+  letter-spacing: 0;
+  line-height: 1rem;
+}
+
+/*
+ * 会话辅助控件继续沿用 Codex 的 description-foreground 层级：状态只提供方向，
+ * 不用饱和色抢正文注意力。所有颜色都从主题 token 推导，不能绕开用户字体或主题设置。
+ */
+.workspace-assistant-rail-marker {
+  --workspace-assistant-rail-scale: 0.2308;
+  background-color: var(--workspace-thread-secondary);
+  border-radius: 999px;
+  opacity: 0.4;
+  transform: scaleX(var(--workspace-assistant-rail-scale));
+  transform-origin: left;
+  transition: transform 0.16s
+    linear(
+      0,
+      0.398 10%,
+      0.682 20%,
+      0.843 30%,
+      0.925 40%,
+      0.972 50%,
+      1.004 60%,
+      1.008 70%,
+      1.003 80%,
+      1
+    );
+}
+
+.workspace-assistant-rail-marker[data-active='true'] {
+  background-color: var(--workspace-thread-primary);
+  opacity: 0.6;
+}
+
+.workspace-assistant-rail-marker[data-previewing='true'],
+.workspace-assistant-rail-row:focus-visible .workspace-assistant-rail-marker,
+.workspace-assistant-rail-row:hover .workspace-assistant-rail-marker {
+  background-color: var(--workspace-thread-primary);
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.workspace-assistant-rail-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.workspace-assistant-rail-preview__surface {
+  background: var(--popover);
+  border: 0.5px solid var(--workspace-thread-hairline);
+  border-radius: 0.375rem;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--foreground) 14%, transparent);
+  color: var(--workspace-thread-primary);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+  padding: 0.5rem 0.625rem;
+}
+
+.workspace-assistant-rail-preview__detail {
+  color: var(--workspace-thread-secondary);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  margin-top: 0.125rem;
+}
+
+.workspace-thinking-block {
+  color: var(--workspace-thread-secondary);
+  font-family: var(--app-ui-font-family);
+}
+
+.workspace-thinking-toggle {
+  border-radius: var(--workspace-thread-control-radius);
+  color: var(--workspace-thread-secondary);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+
+.workspace-thinking-toggle:hover {
+  background: var(--workspace-thread-hover);
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-thinking-icon {
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-thinking-icon--active {
+  animation: workspace-thread-subtle-activity 1.35s ease-in-out infinite;
+}
+
+.workspace-thinking-chevron,
+.workspace-generation-process-line__chevron {
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-thinking-content {
+  color: var(--workspace-thread-secondary);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.8125rem;
+  line-height: 1.3125rem;
+  padding-left: 1.5rem;
+}
+
+.workspace-thinking-content a {
+  color: inherit;
+}
+
+.workspace-generation-process-line {
+  border-radius: var(--workspace-thread-control-radius);
+  color: var(--workspace-thread-secondary);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+
+.workspace-generation-process-line:hover {
+  background: var(--workspace-thread-hover);
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-generation-process-line__status {
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-generation-process-line__status--active {
+  animation: workspace-thread-subtle-activity 1.35s ease-in-out infinite;
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-generation-process-line__label {
+  color: inherit;
+  font-weight: 400;
+}
+
+.workspace-generation-process-line__detail {
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-tool-card {
+  color: var(--workspace-thread-secondary);
+  font-family: var(--app-ui-font-family);
+}
+
+.workspace-tool-card__trigger {
+  border-radius: var(--workspace-thread-control-radius);
+  color: var(--workspace-thread-secondary);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+
+.workspace-tool-card__trigger:hover {
+  background: var(--workspace-thread-hover);
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-tool-header {
+  border-radius: var(--workspace-thread-control-radius);
+  color: var(--workspace-thread-secondary);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+
+.workspace-tool-header--open {
+  background: var(--workspace-thread-hover);
+}
+
+.workspace-tool-header--error {
+  color: color-mix(in srgb, var(--destructive) 72%, var(--workspace-thread-secondary));
+}
+
+.workspace-tool-header__icon,
+.workspace-tool-card__mcp-icon {
+  color: currentcolor;
+}
+
+.workspace-tool-header__icon--error {
+  color: color-mix(in srgb, var(--destructive) 72%, var(--workspace-thread-secondary));
+}
+
+.workspace-tool-header__icon--running,
+.workspace-tool-header__icon--streaming,
+.workspace-tool-header__icon--pending_approval {
+  animation: workspace-thread-subtle-activity 1.35s ease-in-out infinite;
+}
+
+.workspace-tool-header__namespace,
+.workspace-tool-header__separator,
+.workspace-tool-header__detail,
+.workspace-tool-card__detail,
+.workspace-tool-header__elapsed,
+.workspace-tool-card__elapsed,
+.workspace-tool-card__chevron,
+.workspace-tool-header__chevron {
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-tool-header__namespace,
+.workspace-tool-header__separator {
+  font-size: 0.75rem;
+}
+
+.workspace-tool-header__label,
+.workspace-tool-card__label {
+  color: inherit;
+  font-family: var(--app-ui-font-family);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.workspace-tool-header__detail,
+.workspace-tool-card__detail {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.workspace-tool-header__status,
+.workspace-tool-header__meta,
+.workspace-tool-header__elapsed,
+.workspace-tool-card__elapsed {
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+.workspace-tool-header__status,
+.workspace-tool-header__meta {
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-tool-header__meta--error,
+.workspace-tool-card__error {
+  color: color-mix(in srgb, var(--destructive) 72%, var(--workspace-thread-secondary));
+}
+
+.workspace-tool-header__error-indicator {
+  background: color-mix(in srgb, var(--destructive) 65%, transparent);
+}
+
+.workspace-tool-status-dot {
+  background: var(--workspace-thread-secondary);
+  border-radius: 999px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 0.3125rem;
+  opacity: 0.55;
+  width: 0.3125rem;
+}
+
+.workspace-tool-status-dot--running,
+.workspace-tool-status-dot--streaming,
+.workspace-tool-status-dot--pending_approval {
+  animation: workspace-thread-subtle-activity 1.35s ease-in-out infinite;
+  background: var(--workspace-thread-primary);
+  opacity: 0.8;
+}
+
+.workspace-tool-status-dot--error {
+  background: var(--destructive);
+  opacity: 0.72;
+}
+
+.workspace-tool-card__details {
+  border-color: var(--workspace-thread-hairline);
+}
+
+.workspace-tool-card__details > div {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0.125rem 0 0.25rem;
+}
+
+.workspace-tool-detail-section-header {
+  border-color: var(--workspace-thread-hairline);
+  color: var(--workspace-thread-secondary);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1rem;
+}
+
+.workspace-tool-card .tool-name-live-pulse {
+  -webkit-text-fill-color: currentcolor;
+  animation: workspace-thread-subtle-activity 1.35s ease-in-out infinite;
+  background-image: none;
+  color: inherit;
+}
+
+@keyframes workspace-thread-subtle-activity {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 审批仍由原有全局状态 owner 驱动；这里只重构会话内审批面的信息层级和操作反馈。 */
+.workspace-permission-dialog {
+  background: var(--background);
+  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--foreground) 18%, transparent);
+  color: var(--foreground);
+  font-family: var(--app-ui-font-family);
+}
+
+.workspace-permission-dialog__header {
+  padding: 1rem 1rem 0;
+}
+
+.workspace-permission-dialog__title {
+  color: var(--foreground);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.25rem;
+}
+
+.workspace-permission-dialog__title-icon,
+.workspace-permission-dialog__tool-row svg {
+  color: var(--muted-foreground);
+}
+
+.workspace-permission-dialog__body {
+  color: color-mix(in srgb, var(--foreground) 65%, transparent);
+  padding: 0.75rem 1rem 0;
+}
+
+.workspace-permission-dialog__tool-row {
+  min-width: 0;
+}
+
+.workspace-permission-dialog__tool-label {
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25rem;
+}
+
+.workspace-permission-dialog__tool-name,
+.workspace-permission-dialog__risk {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 0.25rem;
+  color: color-mix(in srgb, var(--foreground) 65%, transparent);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  line-height: 1rem;
+  padding: 0 0.25rem;
+}
+
+.workspace-permission-dialog__summary,
+.workspace-permission-dialog__details {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+  border-radius: 0.375rem;
+  color: color-mix(in srgb, var(--foreground) 82%, transparent);
+  font-family: var(--app-code-font-family);
+  font-size: var(--app-code-font-size);
+  line-height: 1.375rem;
+  padding: 0.5rem 0.625rem;
+}
+
+.workspace-permission-dialog__rule-editor {
+  background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.workspace-permission-dialog__section-title {
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+.workspace-permission-dialog__rule-input {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  color: var(--foreground);
+  font-family: var(--app-code-font-family);
+  font-size: var(--app-code-font-size);
+}
+
+.workspace-permission-dialog__rule-mode,
+.workspace-permission-dialog__rule-action {
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  height: 1.75rem;
+  padding-inline: 0.5rem;
+}
+
+.workspace-permission-dialog__folder,
+.workspace-permission-dialog__details-toggle {
+  color: color-mix(in srgb, var(--foreground) 55%, transparent);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+
+.workspace-permission-dialog__details-toggle:hover {
+  color: var(--foreground);
+}
+
+.workspace-permission-dialog__footer {
+  border-top: 0.5px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+  display: block;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.workspace-permission-dialog__shortcut-hint {
+  color: color-mix(in srgb, var(--foreground) 45%, transparent);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.workspace-permission-dialog kbd {
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  border-radius: 0.1875rem;
+  color: inherit;
+  font-family: var(--app-ui-font-family);
+  font-size: 0.625rem;
+  line-height: 1rem;
+  padding-inline: 0.25rem;
+}
+
+.workspace-permission-dialog__actions,
+.workspace-permission-dialog__primary-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.workspace-permission-dialog__actions {
+  justify-content: space-between;
+}
+
+.workspace-permission-dialog__primary-actions {
+  margin-left: auto;
+}
+
+.workspace-permission-dialog__action {
+  border-radius: 0.375rem;
+  font-family: var(--app-ui-font-family);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  height: 2rem;
+  padding-inline: 0.75rem;
+}
+
+.workspace-permission-dialog__action--scope {
+  border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  box-shadow: none;
+}
+
+.workspace-permission-dialog__action--approve {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.workspace-permission-dialog__action--approve:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 88%, var(--background));
+}
+
+/*
+ * Codex 的无状态图标按钮在悬浮时只提升图标对比度，不额外生成按钮卡片。
+ * 明确排除开关态和键盘焦点：前者仍需表达当前状态，后者必须保留无障碍焦点环。
+ */
+[data-slot='button'][data-variant='ghost'][data-size^='icon']:hover:not(:disabled):not(
+    :focus-visible
+  ):not([data-active='true']):not([aria-pressed='true']):not([data-state='open']) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.workspace-permission-dialog__action:focus-visible,
+.workspace-permission-dialog__rule-mode:focus-visible,
+.workspace-permission-dialog__rule-action:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 50%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-assistant-rail-marker,
+  .workspace-thinking-icon--active,
+  .workspace-generation-process-line__status--active,
+  .workspace-tool-header__icon--running,
+  .workspace-tool-header__icon--streaming,
+  .workspace-tool-header__icon--pending_approval,
+  .workspace-tool-status-dot--running,
+  .workspace-tool-status-dot--streaming,
+  .workspace-tool-status-dot--pending_approval,
+  .workspace-sidebar-scroll-shadow,
+  .workspace-tool-card .tool-name-live-pulse {
+    animation: none;
+    transition-duration: 0s;
+  }
 }

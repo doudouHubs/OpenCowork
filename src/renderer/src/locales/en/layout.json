@@ -100,7 +100,7 @@
     "revealInFolder": "Open folder location",
     "dropFolderHint": "Drop a folder here to import as a project",
     "projectGit": "Git",
-    "showMoreSessions": "Show more ({{count}})",
+    "showMoreSessions": "Show more",
     "showLessSessions": "Show less",
     "openInNewWindow": "Open in new window",
     "waitingReply": "Waiting reply",
