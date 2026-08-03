@@ -24,6 +24,7 @@ import {
   X
 } from 'lucide-react'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
+import { filePathToMediaUrl } from '@renderer/lib/local-media-url'
 import {
   BATHE_COST,
   FEED_COST,
@@ -41,6 +42,7 @@ import {
 } from '@renderer/stores/pet-store'
 import { usePetExpStore } from '@renderer/stores/pet-exp-store'
 import { usePetAgentStore } from '@renderer/stores/pet-agent-store'
+import { usePetCareStore } from '@renderer/stores/pet-care-store'
 import { modelSupportsVision, useProviderStore } from '@renderer/stores/provider-store'
 import {
   buildPetSystemPrompt,
@@ -60,6 +62,7 @@ import {
   loadPetMemories,
   stripMemoryDirectives
 } from '@renderer/lib/pet/pet-memory'
+import { getAutoCareActionOrder, type PetCareAction } from '@renderer/lib/pet/pet-auto-care'
 import {
   createPetSpeechSession,
   isVoiceInputConfigured,
@@ -69,6 +72,7 @@ import {
 import { nanoid } from 'nanoid'
 import type { UnifiedMessage } from '@renderer/lib/api/types'
 import { CapybaraSprite, type PetActivity } from './CapybaraSprite'
+import { usePetDream, type PetDreamPresentation } from './use-pet-dream'
 
 const PET_WIDTH = 132
 const SPRITE_HEIGHT = 120
@@ -81,6 +85,16 @@ const BUBBLE_MS = 3800
 const REPLY_BUBBLE_MIN_MS = 12_000
 const REPLY_BUBBLE_MAX_MS = 32_000
 
+const CARE_ACTION_PRESENTATION: Record<
+  PetCareAction,
+  { activity: PetActivity; duration: number; bubble: string }
+> = {
+  feed: { activity: 'eat', duration: 2800, bubble: 'fed' },
+  bathe: { activity: 'bathe', duration: 2800, bubble: 'bathed' },
+  soak: { activity: 'soak', duration: 6000, bubble: 'soaked' },
+  play: { activity: 'play', duration: 2600, bubble: 'played' }
+}
+
 // AI replies stay up long enough to actually be read: a floor for short
 // answers, plus reading time that grows with the text length.
 function replyBubbleMs(text: string): number {
@@ -88,10 +102,13 @@ function replyBubbleMs(text: string): number {
 }
 
 type ViewActivity = PetActivity | 'away'
+type BubbleSource = 'default' | 'dream'
 
 interface BubbleState {
   id: number
   text: string
+  source: BubbleSource
+  imagePath?: string
   /** Clickable bubble: clicking opens the chat input to continue the topic. */
   interactive?: boolean
 }
@@ -145,6 +162,7 @@ function StatBar({
 export function PetView(): React.JSX.Element | null {
   const { t } = useTranslation('pet')
   const [hydrated, setHydrated] = useState(usePetStore.persist.hasHydrated())
+  const [careHydrated, setCareHydrated] = useState(usePetCareStore.persist.hasHydrated())
   const [activity, setActivity] = useState<ViewActivity>('idle')
   const [facing, setFacing] = useState<'left' | 'right'>('right')
   const [bubble, setBubble] = useState<BubbleState | null>(null)
@@ -188,6 +206,7 @@ export function PetView(): React.JSX.Element | null {
   const chatHistoryRef = useRef<UnifiedMessage[]>([])
   const transientTokenRef = useRef(0)
   const bubbleTimerRef = useRef<number | null>(null)
+  const bubbleSourceRef = useRef<BubbleSource | null>(null)
   const menuCloseTimerRef = useRef<number | null>(null)
   const dragRef = useRef<{
     pointerId: number
@@ -222,17 +241,61 @@ export function PetView(): React.JSX.Element | null {
     [t]
   )
 
-  const showBubble = useCallback((text: string, duration = BUBBLE_MS, interactive = false) => {
-    if (!text) return
+  const showBubble = useCallback(
+    (
+      text: string,
+      duration = BUBBLE_MS,
+      interactive = false,
+      source: BubbleSource = 'default',
+      imagePath?: string
+    ) => {
+      if (!text) return
+      if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current)
+      if (!interactive && !imagePath && !chatOpenRef.current && !menuOpenRef.current) {
+        setHoveringUi(false)
+      }
+      bubbleSourceRef.current = source
+      // Keep the id stable while a bubble is visible: the bubble node is keyed
+      // by it, so a fresh id remounts the node and replays the pop-in animation
+      // on every streamed delta.
+      setBubble((prev) =>
+        prev
+          ? { ...prev, text, interactive, source, imagePath }
+          : { id: Date.now(), text, interactive, source, imagePath }
+      )
+      bubbleTimerRef.current = window.setTimeout(() => {
+        bubbleSourceRef.current = null
+        setBubble(null)
+        // 图片气泡会临时接管窗口点击；节点定时卸载不保证触发 mouseleave，需主动恢复穿透。
+        if ((interactive || imagePath) && !chatOpenRef.current && !menuOpenRef.current) {
+          setHoveringUi(false)
+        }
+      }, duration)
+    },
+    []
+  )
+
+  const clearDreamBubble = useCallback(() => {
+    // 醒来只撤掉梦话自己的气泡，不能误删同一时刻出现的普通互动回复。
+    if (bubbleSourceRef.current !== 'dream') return
     if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current)
-    // Keep the id stable while a bubble is visible: the bubble node is keyed
-    // by it, so a fresh id remounts the node and replays the pop-in animation
-    // on every streamed delta.
-    setBubble((prev) =>
-      prev ? { ...prev, text, interactive } : { id: Date.now(), text, interactive }
-    )
-    bubbleTimerRef.current = window.setTimeout(() => setBubble(null), duration)
+    bubbleTimerRef.current = null
+    bubbleSourceRef.current = null
+    setBubble((current) => (current?.source === 'dream' ? null : current))
+    if (!chatOpenRef.current && !menuOpenRef.current) setHoveringUi(false)
   }, [])
+
+  const showDreamBubble = useCallback(
+    (presentation: PetDreamPresentation) =>
+      showBubble(
+        presentation.text,
+        replyBubbleMs(presentation.text),
+        false,
+        'dream',
+        presentation.imagePath
+      ),
+    [showBubble]
+  )
 
   // A proactive remark becomes a clickable bubble seeded into the rolling
   // chat history, so clicking it opens the input mid-conversation.
@@ -251,6 +314,14 @@ export function PetView(): React.JSX.Element | null {
     },
     [showBubble]
   )
+
+  // 只有显式睡眠状态会进入梦境；系统空闲触发的 dozing 不属于睡梦模式。
+  usePetDream({
+    active: hydrated && sleeping,
+    paused: chatOpen || chatBusy,
+    onDream: showDreamBubble,
+    onDreamEnd: clearDreamBubble
+  })
 
   // The OS-level click-through state is derived from React state, so it can
   // never get stuck when hovered elements unmount (away tasks, menu close).
@@ -299,6 +370,71 @@ export function PetView(): React.JSX.Element | null {
     },
     [playTransient]
   )
+
+  const showActionFailure = useCallback(
+    (result: PetActionResult) => {
+      if (result.ok) return
+      const reasonKey: Record<string, string> = {
+        coins: 'refuseCoins',
+        full: 'refuseFull',
+        clean: 'refuseClean',
+        hungry: 'refuseHungry',
+        busy: 'refuseBusy',
+        sleeping: 'refuseSleeping',
+        level: 'refuseLevel'
+      }
+      showBubble(pickBubble(reasonKey[result.reason] ?? 'refuseBusy'))
+    },
+    [showBubble, pickBubble]
+  )
+
+  /** 手动与自动照料共用同一动作入口，确保属性、金币和视觉反馈不会分叉。 */
+  const runCareAction = useCallback(
+    (kind: PetCareAction, showFailure: boolean): boolean => {
+      const store = usePetStore.getState()
+      const result =
+        kind === 'feed'
+          ? store.feed()
+          : kind === 'bathe'
+            ? store.bathe()
+            : kind === 'soak'
+              ? store.soak()
+              : store.play()
+
+      if (!result.ok) {
+        if (showFailure) showActionFailure(result)
+        return false
+      }
+
+      const presentation = CARE_ACTION_PRESENTATION[kind]
+      playTransient(presentation.activity, presentation.duration)
+      showBubble(pickBubble(presentation.bubble))
+      return true
+    },
+    [pickBubble, playTransient, showActionFailure, showBubble]
+  )
+
+  const tryAutoCare = useCallback((): boolean => {
+    const config = usePetCareStore.getState()
+    if (!config.autoCareEnabled) return false
+
+    const store = usePetStore.getState()
+    if (
+      store.sleeping ||
+      store.awayTask ||
+      dozingRef.current ||
+      chatOpenRef.current ||
+      menuOpenRef.current ||
+      dragRef.current ||
+      activityRef.current !== 'idle'
+    ) {
+      return false
+    }
+
+    const actions = getAutoCareActionOrder(store, config.autoCareThreshold)
+    // 规则校验仍以 pet-store 为准；最低项无法执行时，继续照料下一项低状态。
+    return actions.some((action) => runCareAction(action, false))
+  }, [runCareAction])
 
   const startWalk = useCallback(
     (swim = false) => {
@@ -438,13 +574,22 @@ export function PetView(): React.JSX.Element | null {
   }, [])
 
   useEffect(() => {
-    if (!hydrated) return
+    if (usePetCareStore.persist.hasHydrated()) {
+      setCareHydrated(true)
+      return
+    }
+    return usePetCareStore.persist.onFinishHydration(() => setCareHydrated(true))
+  }, [])
+
+  useEffect(() => {
+    if (!hydrated || !careHydrated) return
     const store = usePetStore.getState()
     store.tick()
     const reward = store.resolveAwayTask()
+    const autoCared = !reward && tryAutoCare()
     if (reward) {
       notifyAwayReward(reward)
-    } else if (!store.awayTask) {
+    } else if (!store.awayTask && !autoCared) {
       const hour = new Date().getHours()
       const bucket =
         hour >= 5 && hour < 11
@@ -459,10 +604,13 @@ export function PetView(): React.JSX.Element | null {
     // First visit of the day: check-in coins (shown after the greeting).
     const bonus = store.claimDailyBonus()
     if (bonus) {
-      window.setTimeout(() => {
-        celebrate('play', 2200)
-        showBubble(t('bubbles.dailyBonus', { coins: bonus }), 6000)
-      }, 4200)
+      window.setTimeout(
+        () => {
+          celebrate('play', 2200)
+          showBubble(t('bubbles.dailyBonus', { coins: bonus }), 6000)
+        },
+        autoCared ? 7000 : 4200
+      )
     }
     // Companionship milestones, celebrated once each (after the greeting).
     const days = Math.floor((Date.now() - store.adoptedAt) / 86_400_000)
@@ -474,18 +622,21 @@ export function PetView(): React.JSX.Element | null {
           celebrate('play', 2600)
           showBubble(t('bubbles.milestone', { days: milestone }), 8000)
         },
-        bonus ? 11_000 : 6000
+        bonus ? (autoCared ? 14_000 : 11_000) : autoCared ? 7500 : 6000
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated])
+  }, [hydrated, careHydrated])
 
   // Stat decay tick
   useEffect(() => {
-    if (!hydrated) return
-    const timer = window.setInterval(() => usePetStore.getState().tick(), PET_TICK_MS)
+    if (!hydrated || !careHydrated) return
+    const timer = window.setInterval(() => {
+      usePetStore.getState().tick()
+      tryAutoCare()
+    }, PET_TICK_MS)
     return () => window.clearInterval(timer)
-  }, [hydrated])
+  }, [hydrated, careHydrated, tryAutoCare])
 
   // Doze off when the user has been away from the computer for a while, and
   // wake with a little hop and a welcome when they come back.
@@ -899,22 +1050,10 @@ export function PetView(): React.JSX.Element | null {
 
   const handleActionResult = useCallback(
     (result: PetActionResult, onOk: () => void) => {
-      if (result.ok) {
-        onOk()
-        return
-      }
-      const reasonKey: Record<string, string> = {
-        coins: 'refuseCoins',
-        full: 'refuseFull',
-        clean: 'refuseClean',
-        hungry: 'refuseHungry',
-        busy: 'refuseBusy',
-        sleeping: 'refuseSleeping',
-        level: 'refuseLevel'
-      }
-      showBubble(pickBubble(reasonKey[result.reason] ?? 'refuseBusy'))
+      if (result.ok) onOk()
+      else showActionFailure(result)
     },
-    [showBubble, pickBubble]
+    [showActionFailure]
   )
 
   const runMenuAction = useCallback(
@@ -923,28 +1062,16 @@ export function PetView(): React.JSX.Element | null {
       closeMenu()
       switch (kind) {
         case 'feed':
-          handleActionResult(store.feed(), () => {
-            playTransient('eat', 2800)
-            showBubble(pickBubble('fed'))
-          })
+          runCareAction('feed', true)
           break
         case 'bathe':
-          handleActionResult(store.bathe(), () => {
-            playTransient('bathe', 2800)
-            showBubble(pickBubble('bathed'))
-          })
+          runCareAction('bathe', true)
           break
         case 'soak':
-          handleActionResult(store.soak(), () => {
-            playTransient('soak', 6000)
-            showBubble(pickBubble('soaked'))
-          })
+          runCareAction('soak', true)
           break
         case 'play':
-          handleActionResult(store.play(), () => {
-            playTransient('play', 2600)
-            showBubble(pickBubble('played'))
-          })
+          runCareAction('play', true)
           break
         case 'sleep':
           store.toggleSleep()
@@ -961,7 +1088,7 @@ export function PetView(): React.JSX.Element | null {
           break
       }
     },
-    [closeMenu, handleActionResult, playTransient, showBubble, pickBubble]
+    [closeMenu, handleActionResult, runCareAction, showBubble, pickBubble]
   )
 
   // Drag / click handling on the pet hitbox
@@ -1133,8 +1260,12 @@ export function PetView(): React.JSX.Element | null {
               key={bubble.id}
               initial={{ opacity: 0, y: 8, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              onMouseEnter={bubble.interactive ? () => setHoveringUi(true) : undefined}
-              onMouseLeave={bubble.interactive ? () => setHoveringUi(false) : undefined}
+              onMouseEnter={
+                bubble.interactive || bubble.imagePath ? () => setHoveringUi(true) : undefined
+              }
+              onMouseLeave={
+                bubble.interactive || bubble.imagePath ? () => setHoveringUi(false) : undefined
+              }
               onClick={
                 bubble.interactive
                   ? () => {
@@ -1143,13 +1274,37 @@ export function PetView(): React.JSX.Element | null {
                     }
                   : undefined
               }
-              className={`absolute bottom-full left-1/2 mb-2 w-max max-w-52 -translate-x-1/2 rounded-2xl border border-border bg-popover/95 px-3 py-1.5 text-center text-xs text-popover-foreground shadow-lg backdrop-blur ${
-                bubble.interactive
-                  ? 'pointer-events-auto cursor-pointer hover:border-primary/60'
+              className={`absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-2xl border border-border bg-popover/95 px-3 py-1.5 text-center text-xs text-popover-foreground shadow-lg backdrop-blur ${
+                bubble.imagePath ? 'w-52' : 'w-max max-w-52'
+              } ${
+                bubble.interactive || bubble.imagePath
+                  ? 'pointer-events-auto'
                   : 'pointer-events-none'
+              } ${
+                bubble.interactive ? 'cursor-pointer hover:border-primary/60' : ''
               }`}
             >
-              {bubble.text}
+              {bubble.imagePath ? (
+                <button
+                  type="button"
+                  title={t('memory.openFile')}
+                  aria-label={t('memory.openFile')}
+                  className="mb-1.5 block w-full cursor-pointer overflow-hidden rounded-md bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    const imagePath = bubble.imagePath
+                    if (imagePath) void ipcClient.invoke('shell:openPath', imagePath)
+                  }}
+                >
+                  <img
+                    src={filePathToMediaUrl(bubble.imagePath)}
+                    alt=""
+                    className="max-h-28 w-full object-contain"
+                    draggable={false}
+                  />
+                </button>
+              ) : null}
+              <div className="break-words">{bubble.text}</div>
             </motion.div>
           ) : hoveringPet && !menuOpen ? (
             <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 w-40 -translate-x-1/2 space-y-1 rounded-xl border border-border bg-popover/95 p-2 shadow-lg backdrop-blur">

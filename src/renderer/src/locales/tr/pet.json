@@ -1,6 +1,12 @@
 {
   "title": "Masaüstü Evcil Hayvanı",
   "subtitle": "Masaüstünüzde yaşayan küçük bir kapibara",
+  "autoCare": {
+    "title": "Otomatik bakım",
+    "desc": "Bir nitelik eşiğin altına düştüğünde evcil hayvanı otomatik olarak besler, temizler veya onunla oynar. Para maliyetleri ve seviye gereksinimleri geçerliliğini korur.",
+    "threshold": "Bakım eşiği",
+    "thresholdDesc": "Bir nitelik bu yüzdenin altına düştüğünde bakım başlar."
+  },
   "panel": {
     "enable": "Masaüstü evcil hayvanını etkinleştir",
     "enableDesc": "Ekranınızın altında dolaşan bir kapibara arkadaş gösterin. Varsayılan olarak kapalıdır.",

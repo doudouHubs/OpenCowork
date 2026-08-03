@@ -5,7 +5,12 @@ import { cp, mkdir, readdir, stat } from 'fs/promises'
 import { registerMessagePackHandler } from './messagepack-handler'
 import { safeSendMessagePackToAllWindows } from '../window-ipc'
 import { recordPetChatDiagnostic } from '../pet-chat-diagnostics'
-import { decodePersistedStoreState, readSettings, setSettingsValue } from './settings-handlers'
+import {
+  decodePersistedStoreState,
+  initializeSettingsCache,
+  readSettings,
+  setSettingsValue
+} from './settings-handlers'
 
 const PET_WINDOW_HEIGHT = 380
 const PET_ENABLED_SETTINGS_KEY = 'petDesktopEnabled'
@@ -235,6 +240,9 @@ export async function togglePetWindow(): Promise<void> {
 }
 
 export async function openPetWindowOnStartupIfEnabled(): Promise<void> {
+  // 设置缓存与其他启动任务并行加载；恢复宠物前必须等待真实持久化值，
+  // 否则 Native Worker 较慢时会把“尚未水合”误判成“用户未启用”。
+  await initializeSettingsCache()
   if (isPetEnabled()) {
     await openPetWindow()
   }

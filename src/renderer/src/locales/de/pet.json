@@ -1,6 +1,12 @@
 {
   "title": "Desktop-Haustier",
   "subtitle": "Ein kleines Capybara, das auf deinem Desktop wohnt",
+  "autoCare": {
+    "title": "Automatische Pflege",
+    "desc": "Füttert, badet oder bespielt das Haustier automatisch, wenn ein Wert unter den Grenzwert fällt. Münzkosten und Stufenanforderungen gelten weiterhin.",
+    "threshold": "Pflegegrenzwert",
+    "thresholdDesc": "Die Pflege beginnt, wenn ein Wert unter diesen Prozentsatz fällt."
+  },
   "panel": {
     "enable": "Desktop-Haustier aktivieren",
     "enableDesc": "Zeige einen Capybara-Freund, der am unteren Bildschirmrand umherwandert. Standardmäßig aus.",

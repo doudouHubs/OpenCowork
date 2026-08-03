@@ -254,7 +254,9 @@ export async function runPetChat(args: PetChatArgs): Promise<string> {
   const timeoutController = new AbortController()
   const timeout = window.setTimeout(() => timeoutController.abort(), 90_000)
   const onAbort = (): void => timeoutController.abort()
-  args.signal?.addEventListener('abort', onAbort, { once: true })
+  // 鉴权和请求组装也可能耗时；若外部信号早已取消，不能只注册监听等待一个不会重放的事件。
+  if (args.signal?.aborted) timeoutController.abort()
+  else args.signal?.addEventListener('abort', onAbort, { once: true })
   try {
     report('sidecar_wait_started', { sessionId })
     for await (const event of runAgentViaSidecar(request, {

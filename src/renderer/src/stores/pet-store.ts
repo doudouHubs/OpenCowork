@@ -4,6 +4,7 @@ import { ipcStorage } from '@renderer/lib/ipc/ipc-storage'
 import { usePetExpStore } from '@renderer/stores/pet-exp-store'
 
 export type PetAwayKind = 'work' | 'study'
+export type PetDreamEmotion = 'pleasant' | 'calm' | 'tense' | 'afraid'
 
 export interface PetAwayTask {
   kind: PetAwayKind
@@ -53,6 +54,7 @@ interface PetStore extends PetData {
   bathe: () => PetActionResult
   soak: () => PetActionResult
   play: () => PetActionResult
+  applyDreamEmotion: (emotion: PetDreamEmotion) => void
   toggleSleep: () => void
   startWork: () => PetActionResult
   startStudy: () => PetActionResult
@@ -84,6 +86,14 @@ export function getProactiveCountToday(state: {
 }
 
 export const PET_TICK_MS = 30_000
+
+// Agent 只能选择受控情绪枚举，实际数值由本地规则决定，避免模型输出任意增减量破坏养成平衡。
+const PET_DREAM_MOOD_DELTA: Readonly<Record<PetDreamEmotion, number>> = {
+  pleasant: 2,
+  calm: 0,
+  tense: -1,
+  afraid: -3
+}
 
 export const WORK_MIN_LEVEL = 4
 export const STUDY_MIN_LEVEL = 6
@@ -206,6 +216,15 @@ export const usePetStore = create<PetStore>()(
         }
 
         set({ ...applyDecay(state, elapsed), lastTickAt: now })
+      },
+
+      applyDreamEmotion: (emotion) => {
+        const state = get()
+        const delta = PET_DREAM_MOOD_DELTA[emotion]
+        // Agent 返回与 React 清理之间存在极短竞态，状态层必须再次确认仍在睡觉，
+        // 才能杜绝醒来后迟到的梦境继续修改心情。
+        if (!state.sleeping || delta === 0) return
+        set({ mood: clamp(state.mood + delta) })
       },
 
       feed: () => {

@@ -244,6 +244,12 @@
     "use": "Usar"
   },
   "subtitle": "Un pequeño capibara que vive en tu escritorio",
+  "autoCare": {
+    "title": "Cuidado automático",
+    "desc": "Alimenta, limpia o juega con la mascota automáticamente cuando un atributo cae por debajo del límite. Se siguen aplicando los costes de monedas y los requisitos de nivel.",
+    "threshold": "Límite de cuidado",
+    "thresholdDesc": "El cuidado comienza cuando un atributo cae por debajo de este porcentaje."
+  },
   "tabs": {
     "agent": "Agente",
     "memory": "Memoria",

@@ -29,6 +29,8 @@ interface GeneratedImage {
   mediaType: string
 }
 
+export type GeneratedImagePurpose = 'pet-dream'
+
 interface NativeOpenAIImagesResult {
   error?: unknown
   images?: Array<{
@@ -114,7 +116,21 @@ async function requestNativeImages(args: {
   return images
 }
 
-async function persistGeneratedImage(image: GeneratedImage): Promise<ImageBlock> {
+function waitForImageRequest<T>(request: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return request
+  if (signal.aborted) return Promise.reject(new Error('Image request was cancelled'))
+
+  return new Promise<T>((resolve, reject) => {
+    const abort = (): void => reject(new Error('Image request was cancelled'))
+    signal.addEventListener('abort', abort, { once: true })
+    void request.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
+  })
+}
+
+async function persistGeneratedImage(
+  image: GeneratedImage,
+  purpose?: GeneratedImagePurpose
+): Promise<ImageBlock> {
   const fallback: ImageBlock = {
     type: 'image',
     source:
@@ -131,7 +147,8 @@ async function persistGeneratedImage(image: GeneratedImage): Promise<ImageBlock>
         ? { data: image.data, mediaType: image.mediaType }
         : image.sourceType === 'url'
           ? { url: image.data }
-          : { filePath: image.data, mediaType: image.mediaType })
+          : { filePath: image.data, mediaType: image.mediaType }),
+      ...(purpose ? { purpose } : {})
     })) as {
       filePath?: string
       mediaType?: string
@@ -140,6 +157,9 @@ async function persistGeneratedImage(image: GeneratedImage): Promise<ImageBlock>
     }
 
     if (result?.error || !result?.data) {
+      if (purpose) {
+        throw new Error(result?.error || 'Generated image persistence returned no data')
+      }
       if (result?.error) {
         console.warn('[OpenAI Images Provider] Failed to persist generated image:', result.error)
       }
@@ -157,8 +177,35 @@ async function persistGeneratedImage(image: GeneratedImage): Promise<ImageBlock>
     }
   } catch (error) {
     console.warn('[OpenAI Images Provider] Failed to persist generated image:', error)
+    if (purpose) throw error
     return fallback
   }
+}
+
+/**
+ * 生成并持久化一张图片，供不需要完整聊天流事件的后台功能复用。
+ * AbortSignal 会立即结束调用方等待；底层模型请求可能仍在收尾，但不会再落盘迟到结果。
+ */
+export async function generateNativeOpenAIImage(args: {
+  prompt: string
+  config: ProviderConfig
+  signal?: AbortSignal
+  purpose?: GeneratedImagePurpose
+}): Promise<ImageBlock> {
+  const results = await waitForImageRequest(
+    requestNativeImages({
+      config: args.config,
+      prompt: args.prompt,
+      images: []
+    }),
+    args.signal
+  )
+  if (args.signal?.aborted) throw new Error('Image request was cancelled')
+  const image = await persistGeneratedImage(results[0], args.purpose)
+  if (args.purpose && !image.source.filePath) {
+    throw new Error('Generated image was not persisted to a local file')
+  }
+  return image
 }
 
 export async function* streamNativeOpenAIImages(args: {
@@ -214,14 +261,18 @@ export async function* streamNativeOpenAIImages(args: {
       throw new Error('Image request was cancelled')
     }
 
-    const results = await requestNativeImages({
-      config: args.config,
-      prompt: textPrompt,
-      images: imageInputs,
-      edit: args.edit
-    })
+    const results = await waitForImageRequest(
+      requestNativeImages({
+        config: args.config,
+        prompt: textPrompt,
+        images: imageInputs,
+        edit: args.edit
+      }),
+      args.signal
+    )
 
     for (const img of results) {
+      if (args.signal?.aborted) throw new Error('Image request was cancelled')
       if (firstImageAt === null) firstImageAt = Date.now()
       const imageBlock = await persistGeneratedImage(img)
       yield { type: 'image_generated', imageBlock }

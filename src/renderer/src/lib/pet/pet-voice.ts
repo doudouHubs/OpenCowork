@@ -335,24 +335,38 @@ const streamUnsupported = new Set<string>()
  * (first sound within ~a second); on stream failure, and for /audio/speech
  * models, fall back to whole-clip synthesis.
  */
-async function speakOne(params: PetVoiceParams, text: string): Promise<void> {
+async function speakOne(params: PetVoiceParams, text: string, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return
+
+  // 非流式语音在合成阶段没有底层取消接口；醒来时先停止已有播放，并在合成返回后
+  // 再检查一次信号，确保过期音频不会在睡梦模式结束后突然播放。
+  const stopOnAbort = (): void => stopPetSpeech()
+  signal?.addEventListener('abort', stopOnAbort, { once: true })
+
   const mode = resolvePetVoiceMode(params.modelId, params.mode)
   const streamKey = `${params.providerId}::${params.modelId}`
   const startedAt = performance.now()
-  if (mode === 'chat' && !streamUnsupported.has(streamKey)) {
-    try {
-      await streamAndPlay(params, text)
-      return
-    } catch (error) {
-      streamUnsupported.add(streamKey)
-      console.warn('[Pet][voice] streaming TTS failed, falling back to non-streaming:', error)
+  try {
+    if (mode === 'chat' && !streamUnsupported.has(streamKey)) {
+      try {
+        await streamAndPlay(params, text)
+        return
+      } catch (error) {
+        if (signal?.aborted) return
+        streamUnsupported.add(streamKey)
+        console.warn('[Pet][voice] streaming TTS failed, falling back to non-streaming:', error)
+      }
     }
+    if (signal?.aborted) return
+    const clip = await synthesizeClip(params, text)
+    if (signal?.aborted) return
+    console.info(
+      `[Pet][voice] clip synthesized in ${Math.round(performance.now() - startedAt)}ms (${text.length} chars)`
+    )
+    await playClip(clip)
+  } finally {
+    signal?.removeEventListener('abort', stopOnAbort)
   }
-  const clip = await synthesizeClip(params, text)
-  console.info(
-    `[Pet][voice] clip synthesized in ${Math.round(performance.now() - startedAt)}ms (${text.length} chars)`
-  )
-  await playClip(clip)
 }
 
 /** Synthesize and fully play one text; throws on failure (settings test). */
@@ -374,12 +388,13 @@ function voiceParamsFromConfig(): PetVoiceParams | null {
 }
 
 /** Speak a complete text using the saved config; silent on any failure. */
-export async function speakPetText(text: string): Promise<void> {
-  const params = voiceParamsFromConfig()
-  if (!params) return
+export async function speakPetText(text: string, signal?: AbortSignal): Promise<void> {
   try {
-    await speakOne(params, text)
+    const params = voiceParamsFromConfig()
+    if (!params) return
+    await speakOne(params, text, signal)
   } catch (error) {
+    if (signal?.aborted) return
     console.error('[Pet] speech synthesis failed:', error)
   }
 }

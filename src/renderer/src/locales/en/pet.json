@@ -1,6 +1,12 @@
 {
   "title": "Desktop Pet",
   "subtitle": "A little capybara that lives on your desktop",
+  "autoCare": {
+    "title": "Automatic care",
+    "desc": "Automatically feed, clean, or play with the pet when a stat drops below the threshold. Coin costs and level requirements still apply.",
+    "threshold": "Care threshold",
+    "thresholdDesc": "Care starts when a stat falls below this percentage."
+  },
   "panel": {
     "enable": "Enable desktop pet",
     "enableDesc": "Show a capybara buddy that wanders along the bottom of your screen. Off by default.",

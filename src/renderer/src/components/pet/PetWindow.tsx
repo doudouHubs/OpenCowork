@@ -4,6 +4,7 @@ import { useSettingsStore } from '@renderer/stores/settings-store'
 import { usePetStore } from '@renderer/stores/pet-store'
 import { usePetSkinStore } from '@renderer/stores/pet-skin-store'
 import { usePetAgentStore } from '@renderer/stores/pet-agent-store'
+import { usePetCareStore, type PetCareConfig } from '@renderer/stores/pet-care-store'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import { agentStream } from '@renderer/lib/ipc/agent-stream-receiver'
 import { ThemeProvider } from '../theme-provider'
@@ -53,6 +54,9 @@ export function PetWindow(): React.JSX.Element {
         }
       } else if (event?.kind === 'agent-config') {
         void usePetAgentStore.persist.rehydrate()
+      } else if (event?.kind === 'care-config') {
+        // 直接应用消息中的配置，避免异步持久化尚未完成时重新读取到旧值。
+        usePetCareStore.getState().setConfig((event.payload ?? {}) as Partial<PetCareConfig>)
       } else if (event?.kind === 'profile') {
         const name = (event.payload as { name?: string } | undefined)?.name
         if (typeof name === 'string' && name.trim()) {

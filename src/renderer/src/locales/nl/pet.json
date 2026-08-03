@@ -1,6 +1,12 @@
 {
   "title": "Bureaublad-huisdier",
   "subtitle": "Een kleine capibara die op je bureaublad woont",
+  "autoCare": {
+    "title": "Automatische verzorging",
+    "desc": "Voert, wast of vermaakt het huisdier automatisch wanneer een waarde onder de grens komt. Muntkosten en levelvereisten blijven gelden.",
+    "threshold": "Verzorgingsgrens",
+    "thresholdDesc": "De verzorging begint wanneer een waarde onder dit percentage komt."
+  },
   "panel": {
     "enable": "Bureaubladhuisdier inschakelen",
     "enableDesc": "Toon een capibaramaatje dat langs de onderkant van je scherm rondscharrelt. Standaard uitgeschakeld.",

@@ -15,7 +15,7 @@ import {
 
 import { join, extname, resolve, sep } from 'path'
 import { pathToFileURL } from 'url'
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'fs'
 import { homedir, hostname, release, totalmem } from 'os'
 import { randomUUID } from 'crypto'
 import { spawn } from 'child_process'
@@ -141,6 +141,8 @@ function ensureGlobalMemoryHome(): string {
 
 const GENERATED_IMAGES_DIR = 'open-cowork'
 const GENERATED_IMAGES_SUBDIR = 'image'
+const PET_DREAM_IMAGES_SUBDIR = 'pet-dreams'
+const PET_DREAM_IMAGE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 const MACOS_SHELL_ENV_TIMEOUT_MS = 4000
 const USAGE_EVENTS_STARTUP_CLEANUP_DELAY_MS = 5000
 const USAGE_EVENTS_CLEANUP_INTERVAL_MS = 30 * 60 * 1000
@@ -278,10 +280,37 @@ async function syncMacOSShellEnvironment(): Promise<void> {
   })
 }
 
-function getGeneratedImagesDir(): string {
-  const dir = join(homedir(), GENERATED_IMAGES_DIR, GENERATED_IMAGES_SUBDIR)
+type GeneratedImagePurpose = 'pet-dream'
+
+function getGeneratedImagesDir(purpose?: GeneratedImagePurpose): string {
+  const dir = join(
+    homedir(),
+    GENERATED_IMAGES_DIR,
+    GENERATED_IMAGES_SUBDIR,
+    ...(purpose === 'pet-dream' ? [PET_DREAM_IMAGES_SUBDIR] : [])
+  )
   mkdirSync(dir, { recursive: true })
   return dir
+}
+
+function parseGeneratedImagePurpose(value: unknown): GeneratedImagePurpose | undefined {
+  if (value === undefined) return undefined
+  if (value === 'pet-dream') return value
+  throw new Error('Unsupported generated image purpose')
+}
+
+function cleanupExpiredPetDreamImages(directory: string, now = Date.now()): void {
+  try {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isFile()) continue
+      const filePath = join(directory, entry.name)
+      if (now - statSync(filePath).mtimeMs <= PET_DREAM_IMAGE_RETENTION_MS) continue
+      unlinkSync(filePath)
+    }
+  } catch (error) {
+    // 清理属于存储维护，失败不能反向破坏刚完成的梦境图片生成。
+    console.warn('[Main] Failed to clean up expired pet dream images:', error)
+  }
 }
 
 function guessMimeTypeFromExtension(ext: string): string {
@@ -331,6 +360,7 @@ function persistGeneratedImageFile(args: {
   buffer: Buffer
   mediaType?: string
   sourceUrl?: string
+  purpose?: GeneratedImagePurpose
 }): { filePath: string; mediaType: string; data: string } {
   const urlExt = args.sourceUrl ? extname(args.sourceUrl.split('?')[0]) : ''
   const mediaType =
@@ -338,8 +368,10 @@ function persistGeneratedImageFile(args: {
       ? args.mediaType
       : guessMimeTypeFromExtension(urlExt || '.png')
   const fileExt = urlExt || guessExtensionFromMimeType(mediaType)
-  const filePath = join(getGeneratedImagesDir(), `${Date.now()}-${randomUUID()}${fileExt}`)
+  const directory = getGeneratedImagesDir(args.purpose)
+  const filePath = join(directory, `${Date.now()}-${randomUUID()}${fileExt}`)
   writeFileSync(filePath, args.buffer)
+  if (args.purpose === 'pet-dream') cleanupExpiredPetDreamImages(directory)
   return {
     filePath,
     mediaType,
@@ -353,6 +385,7 @@ type ImagePersistGeneratedArgs = {
   mediaType?: string
   url?: string
   filePath?: string
+  purpose?: GeneratedImagePurpose
 }
 type ImageFetchBase64Args = { url: string }
 
@@ -385,7 +418,10 @@ async function handleImagePersistGenerated(
   args: ImagePersistGeneratedArgs
 ): Promise<{ filePath?: string; mediaType?: string; data?: string; error?: string }> {
   try {
+    const purpose = parseGeneratedImagePurpose(args.purpose)
     let buffer: Buffer
+    let mediaType = args.mediaType
+    let generatedSourcePath: string | undefined
     if (typeof args.data === 'string' && args.data.trim()) {
       buffer = Buffer.from(args.data, 'base64')
     } else if (typeof args.url === 'string' && args.url.trim()) {
@@ -403,20 +439,35 @@ async function handleImagePersistGenerated(
         return { error: 'Generated image exceeds the 32 MiB persistence limit' }
       }
       buffer = readFileSync(filePath)
-      return {
-        filePath,
-        mediaType: args.mediaType || guessMimeTypeFromExtension(extname(filePath)),
-        data: buffer.toString('base64')
+      mediaType ||= guessMimeTypeFromExtension(extname(filePath))
+      if (!purpose) {
+        return {
+          filePath,
+          mediaType,
+          data: buffer.toString('base64')
+        }
       }
+      // 梦境图片必须归档到受保留策略管理的专用目录，不能把 Worker 临时目录当永久存储。
+      generatedSourcePath = filePath
     } else {
       return { error: 'Missing image data, url or filePath' }
     }
 
-    return persistGeneratedImageFile({
+    const persisted = persistGeneratedImageFile({
       buffer,
-      mediaType: args.mediaType,
-      sourceUrl: args.url
+      mediaType,
+      sourceUrl: args.url,
+      purpose
     })
+    if (generatedSourcePath) {
+      try {
+        unlinkSync(generatedSourcePath)
+      } catch (error) {
+        // 归档已经成功，临时源文件删除失败只记录告警，不能让 renderer 丢失可用图片。
+        console.warn('[Main] Failed to remove archived generated image source:', error)
+      }
+    }
+    return persisted
   } catch (err) {
     return { error: String(err) }
   }

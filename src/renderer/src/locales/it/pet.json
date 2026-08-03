@@ -1,6 +1,12 @@
 {
   "title": "Animale da scrivania",
   "subtitle": "Un piccolo capibara che vive sul tuo desktop",
+  "autoCare": {
+    "title": "Cura automatica",
+    "desc": "Nutre, pulisce o fa giocare automaticamente l’animale quando un attributo scende sotto la soglia. I costi in monete e i requisiti di livello restano validi.",
+    "threshold": "Soglia di cura",
+    "thresholdDesc": "La cura inizia quando un attributo scende sotto questa percentuale."
+  },
   "panel": {
     "enable": "Abilita animale da scrivania",
     "enableDesc": "Mostra un amico capibara che vaga lungo il bordo inferiore dello schermo. Disattivato per impostazione predefinita.",

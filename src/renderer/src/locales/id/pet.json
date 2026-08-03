@@ -1,6 +1,12 @@
 {
   "title": "Peliharaan Desktop",
   "subtitle": "Kapibara kecil yang tinggal di desktop Anda",
+  "autoCare": {
+    "title": "Perawatan otomatis",
+    "desc": "Secara otomatis memberi makan, membersihkan, atau mengajak peliharaan bermain saat atribut turun di bawah ambang. Biaya koin dan persyaratan level tetap berlaku.",
+    "threshold": "Ambang perawatan",
+    "thresholdDesc": "Perawatan dimulai saat atribut turun di bawah persentase ini."
+  },
   "panel": {
     "enable": "Aktifkan peliharaan desktop",
     "enableDesc": "Tampilkan seekor kapibara yang berjalan-jalan di bagian bawah layar Anda. Mati secara baku.",

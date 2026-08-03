@@ -1,6 +1,12 @@
 {
   "title": "Animal de bureau",
   "subtitle": "Un petit capybara qui vit sur votre bureau",
+  "autoCare": {
+    "title": "Soins automatiques",
+    "desc": "Nourrit, nettoie ou fait jouer l’animal automatiquement lorsqu’un attribut passe sous le seuil. Les coûts en pièces et les niveaux requis s’appliquent toujours.",
+    "threshold": "Seuil de soins",
+    "thresholdDesc": "Les soins commencent lorsqu’un attribut passe sous ce pourcentage."
+  },
   "panel": {
     "enable": "Activer l'animal de bureau",
     "enableDesc": "Afficher un compagnon capybara qui se promène en bas de votre écran. Désactivé par défaut.",

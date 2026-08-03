@@ -1,6 +1,12 @@
 {
   "title": "Mascote de desktop",
   "subtitle": "Uma pequena capivara que vive na sua área de trabalho",
+  "autoCare": {
+    "title": "Cuidados automáticos",
+    "desc": "Alimenta, limpa ou brinca automaticamente com a mascote quando um atributo fica abaixo do limite. Os custos de moedas e os requisitos de nível continuam a aplicar-se.",
+    "threshold": "Limite de cuidados",
+    "thresholdDesc": "Os cuidados começam quando um atributo fica abaixo desta percentagem."
+  },
   "panel": {
     "enable": "Ativar mascote de desktop",
     "enableDesc": "Mostra uma capivara amiga que passeia ao longo da parte inferior do seu ecrã. Desativado por predefinição.",

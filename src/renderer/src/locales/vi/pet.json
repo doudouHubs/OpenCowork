@@ -1,6 +1,12 @@
 {
   "title": "Thú cưng trên màn hình",
   "subtitle": "Một chú capybara nhỏ sống trên màn hình của bạn",
+  "autoCare": {
+    "title": "Chăm sóc tự động",
+    "desc": "Tự động cho ăn, tắm rửa hoặc chơi cùng thú cưng khi một chỉ số xuống dưới ngưỡng. Chi phí xu và yêu cầu cấp độ vẫn được áp dụng.",
+    "threshold": "Ngưỡng chăm sóc",
+    "thresholdDesc": "Bắt đầu chăm sóc khi một chỉ số thấp hơn tỷ lệ này."
+  },
   "panel": {
     "enable": "Bật thú cưng trên màn hình",
     "enableDesc": "Hiển thị một người bạn capybara đi lang thang dọc theo cạnh dưới màn hình của bạn. Mặc định tắt.",
