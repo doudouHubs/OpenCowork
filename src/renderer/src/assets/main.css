@@ -327,9 +327,11 @@
   --workspace-titlebar-toolgroup-border: #dedee3;
   --workspace-titlebar-toolbutton-hover: #ededf0;
   --workspace-titlebar-toolbutton-active: #e4e5e9;
-  --workspace-app-chrome-bg: #f4f4f5;
+  /* 顶部窗口菜单属于侧栏 chrome，必须跟随侧栏主题色，避免两个相邻区域产生断层。 */
+  --workspace-app-chrome-bg: var(--sidebar);
   --workspace-app-chrome-border: #dedee2;
-  --workspace-frame-bg: #f1f1f3;
+  /* 主面板圆角外露的是窗口承托层，必须与侧栏 chrome 同色，避免圆角暴露出第二层底色。 */
+  --workspace-frame-bg: var(--sidebar);
   --workspace-main-surface-bg: #ffffff;
   --workspace-main-surface-border: #cfcfd0;
   --workspace-main-surface-shadow:
@@ -491,9 +493,9 @@
   --workspace-titlebar-toolgroup-border: color-mix(in srgb, var(--border) 80%, black 20%);
   --workspace-titlebar-toolbutton-hover: color-mix(in srgb, var(--accent) 78%, black 22%);
   --workspace-titlebar-toolbutton-active: color-mix(in srgb, var(--accent) 94%, white 6%);
-  --workspace-app-chrome-bg: color-mix(in srgb, var(--sidebar) 82%, var(--background) 18%);
+  --workspace-app-chrome-bg: var(--sidebar);
   --workspace-app-chrome-border: color-mix(in srgb, var(--border) 72%, black 28%);
-  --workspace-frame-bg: color-mix(in srgb, var(--sidebar) 60%, var(--background) 40%);
+  --workspace-frame-bg: var(--sidebar);
   --workspace-main-surface-bg: var(--background);
   --workspace-main-surface-border: color-mix(in srgb, var(--border) 80%, black 20%);
   --workspace-main-surface-shadow:
@@ -712,11 +714,6 @@
 /* Selection */
 ::selection {
   background: oklch(0.65 0.15 250 / 0.3);
-}
-
-/* Smooth global transitions */
-* {
-  scroll-behavior: smooth;
 }
 
 :root[data-animations='disabled'] *,
@@ -1075,11 +1072,6 @@
 
   .composer-shell[data-composer-variant='session'] {
     border-radius: 1.0625rem;
-  }
-
-  .composer-shell.composer-shell--attached-footer {
-    border-bottom-right-radius: 0;
-    border-bottom-left-radius: 0;
   }
 
   .composer-drag-handle {
@@ -2024,44 +2016,80 @@
     padding: 2px 8px;
   }
 
-  /* 仅固定首个创建入口；其余导航、项目和会话统一由此容器滚动，匹配 Codex 的单滚动区。 */
-  .workspace-sidebar-primary-action {
-    border-bottom: 0.5px solid var(--workspace-sidebar-divider);
-    flex-shrink: 0;
+  /* Codex 将新建入口固定在滚动内容之外，顶部和滚动后的边界参数由同一个状态容器统一驱动。 */
+  .workspace-sidebar-content {
+    overflow: hidden;
     position: relative;
-    z-index: 1;
   }
 
-  .workspace-sidebar-scroll-area {
+  .workspace-sidebar-primary-action {
+    background: var(--sidebar);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Codex 仅在内容已滑入固定头部下方时显示发丝线，顶部静止时不制造割裂感。 */
+  .workspace-sidebar-content[data-scrolled='true'] .workspace-sidebar-primary-action::after {
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
+    bottom: 0;
+    content: '';
+    height: 0.5px;
+    inset-inline: 0;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  /*
+   * Codex 的 vertical-scroll-fade-mask 提供了关闭 mask 的性能路径。Windows Chromium
+   * 在滚动节点自身叠加 alpha mask 时会留下旧帧，因此这里改用不参与滚动的覆盖层。
+   */
+  .workspace-sidebar-scroll-shell {
     min-height: 0;
     position: relative;
   }
 
-  /*
-   * Codex 将滚动内容压在固定的新建入口下方：细线常驻，内容离开顶部后才出现
-   * sidebar 表面色到透明的短渐变。独立覆盖层不会占据列表空间或拦截拖拽、滚动。
-   */
-  .workspace-sidebar-scroll-shadow {
-    background: linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--sidebar) 94%, var(--foreground) 6%) 0%,
-      color-mix(in srgb, var(--sidebar) 76%, transparent) 52%,
-      transparent 100%
-    );
-    height: 12px;
+  .workspace-sidebar-scroll-shell::before,
+  .workspace-sidebar-scroll-shell::after {
+    content: '';
     inset-inline: 0;
-    opacity: 0;
     pointer-events: none;
-    display: block;
-    margin-bottom: -12px;
-    position: sticky;
-    top: 0;
-    transition: opacity 120ms ease;
+    position: absolute;
     z-index: 1;
   }
 
-  .workspace-sidebar-scroll-area[data-scrolled='true'] .workspace-sidebar-scroll-shadow {
+  .workspace-sidebar-scroll-shell::before {
+    background: linear-gradient(
+      to bottom,
+      var(--sidebar) 0%,
+      color-mix(in srgb, var(--sidebar) 78%, transparent) 52%,
+      transparent 100%
+    );
+    height: 12px;
+    opacity: 0;
+    top: 0;
+  }
+
+  .workspace-sidebar-content[data-scrolled='true'] .workspace-sidebar-scroll-shell::before {
     opacity: 1;
+  }
+
+  .workspace-sidebar-scroll-shell::after {
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      color-mix(in srgb, var(--sidebar) 72%, transparent) 56%,
+      var(--sidebar) 100%
+    );
+    bottom: 0;
+    height: 22px;
+  }
+
+  .workspace-sidebar-scroll-area {
+    min-height: 0;
+    overscroll-behavior: contain;
+    overflow-x: hidden;
+    position: relative;
   }
 
   .workspace-sidebar-row {
@@ -2672,6 +2700,54 @@
   box-shadow: none;
 }
 
+/* Codex 的任务头部是文件夹上下文加 overflow 菜单，不使用正文标题的较重字形。 */
+.workspace-session-titlebar-context {
+  gap: 0.25rem;
+}
+
+.workspace-session-titlebar-context-icon {
+  color: var(--workspace-thread-secondary);
+  height: 1rem;
+  width: 1rem;
+}
+
+.workspace-session-titlebar-context-label {
+  color: var(--workspace-thread-primary);
+  font-family: var(--app-ui-font-family);
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.25rem;
+}
+
+.workspace-session-action-menu-trigger {
+  border: 0;
+  border-radius: var(--workspace-thread-control-radius);
+  color: var(--workspace-thread-secondary);
+  padding: 0;
+}
+
+.workspace-session-action-menu-trigger:hover:not(:focus-visible),
+.workspace-session-action-menu-trigger[data-state='open'] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--workspace-thread-primary);
+}
+
+.workspace-session-titlebar-menu {
+  height: 1.5rem;
+  margin-left: 0.125rem;
+  min-width: 1.5rem;
+  width: 1.5rem;
+}
+
+.workspace-session-inline-menu {
+  height: 1.75rem;
+  min-width: 1.75rem;
+  width: 1.75rem;
+}
+
 .workspace-conversation-pane {
   background: var(--workspace-main-surface-bg);
   color: var(--workspace-thread-primary);
@@ -2679,7 +2755,7 @@
   font-size: var(--app-ui-font-size);
 }
 
-/* 会话标题和工具栏是同一层 chrome，移除旧实现额外套的一张小卡片。 */
+/* 独立会话窗口保留紧凑标题栏；主窗口的上下文统一由 TitleBar 承担。 */
 .workspace-conversation-pane .workspace-session-toolbar {
   border-bottom: 0.5px solid var(--workspace-thread-hairline);
   height: 2.5rem;
@@ -2697,35 +2773,6 @@
   line-height: 1.25rem;
 }
 
-.workspace-conversation-pane .workspace-session-actionbar {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  gap: 0.125rem;
-  padding: 0;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.workspace-conversation-pane .workspace-session-actionbar [data-slot='button'] {
-  border-radius: var(--workspace-thread-control-radius);
-  color: var(--workspace-thread-secondary);
-  height: 1.75rem;
-  min-width: 1.75rem;
-  padding: 0;
-  width: 1.75rem;
-}
-
-.workspace-conversation-pane
-  .workspace-session-actionbar
-  [data-slot='button']:hover:not(:disabled):not(:focus-visible) {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  color: var(--workspace-thread-primary);
-}
-
 .workspace-message-list {
   background: var(--workspace-main-surface-bg);
 }
@@ -2736,7 +2783,8 @@
 }
 
 .workspace-message-column {
-  max-width: var(--workspace-thread-content-width);
+  /* 正文实际可读宽度仍为 40rem；外层补足两侧 24px，使正文首字与 Composer 外框共线。 */
+  max-width: calc(var(--workspace-thread-content-width) + 3rem);
 }
 
 .workspace-assistant-message {
@@ -2940,6 +2988,16 @@
   margin-top: 0;
   padding-bottom: 0.625rem;
   padding-inline: 0.75rem;
+}
+
+/* 主页项目上下文属于 Composer 的控制带，和输入区共用一套容器边界。 */
+.workspace-composer-root .composer-home-context {
+  border-color: var(--workspace-thread-hairline);
+  color: var(--workspace-thread-secondary);
+}
+
+.workspace-composer-root .composer-home-context__project:hover:not(:focus-visible) {
+  background: var(--workspace-thread-hover);
 }
 
 .workspace-composer-root .composer-control {
@@ -3482,7 +3540,6 @@
   .workspace-tool-status-dot--running,
   .workspace-tool-status-dot--streaming,
   .workspace-tool-status-dot--pending_approval,
-  .workspace-sidebar-scroll-shadow,
   .workspace-tool-card .tool-name-live-pulse {
     animation: none;
     transition-duration: 0s;

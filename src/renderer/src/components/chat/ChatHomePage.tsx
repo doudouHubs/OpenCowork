@@ -247,24 +247,24 @@ export function ChatHomePage(): React.JSX.Element {
       <div className="flex flex-1 flex-col overflow-auto px-6 pb-14 pt-8 sm:pt-10">
         <div className="flex flex-1 items-start justify-center pt-8 lg:items-center lg:pt-0">
           <div className="w-full max-w-[760px]">
-            <div className="mb-6 flex flex-col items-center gap-3 text-center sm:mb-7">
-              <p className="type-title-2 max-w-[760px] text-foreground/92 sm:type-title-1">
+            <div className="mx-auto mb-4 flex max-w-[40rem] flex-col items-center gap-2 text-center sm:mb-5">
+              <p className="type-title-2 text-foreground/92 sm:type-title-1">
                 {title}
               </p>
-              <p className="type-body max-w-[560px] text-muted-foreground/72">{description}</p>
+              <p className="type-body max-w-[34rem] text-muted-foreground/72">{description}</p>
 
               {mode !== 'chat' && homeProject ? (
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <span className="type-control truncate text-foreground/88">
+                <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 text-muted-foreground">
+                  <span className="type-control max-w-[min(18rem,70vw)] truncate text-foreground/78">
                     {homeProject.name}
                   </span>
                   {homeWorkingFolder ? (
-                    <span className="type-meta max-w-[320px] truncate text-muted-foreground">
+                    <span className="type-meta max-w-[min(20rem,78vw)] truncate text-muted-foreground/72">
                       {homeWorkingFolder}
                     </span>
                   ) : null}
                   {homeSshConnectionId ? (
-                    <span className="type-meta rounded-md border border-border/60 bg-background/70 px-2 py-1 text-muted-foreground">
+                    <span className="type-meta text-muted-foreground/72">
                       SSH
                     </span>
                   ) : null}
@@ -280,23 +280,23 @@ export function ChatHomePage(): React.JSX.Element {
               hideWorkingFolderIndicator
               hideWorkingFolderPicker
               isStreaming={false}
-              attachedFooter
+              footerSlot={
+                <NewSessionProjectSelector
+                  projects={selectableProjects}
+                  selectedProjectId={selectedProjectId}
+                  allowNoProject={mode === 'chat'}
+                  onSelectProject={handleSelectHomeProject}
+                  onCreateProject={() => setCreateProjectDialogOpen(true)}
+                />
+              }
             />
 
-            <NewSessionProjectSelector
-              projects={selectableProjects}
-              selectedProjectId={selectedProjectId}
-              allowNoProject={mode === 'chat'}
-              onSelectProject={handleSelectHomeProject}
-              onCreateProject={() => setCreateProjectDialogOpen(true)}
-            />
-
-            <div className="mt-4 flex flex-wrap gap-2 sm:mt-5">
+            <div className="mx-auto mt-1 flex w-full max-w-[42rem] flex-wrap gap-1.5 px-4 sm:mt-2">
               {quickPrompts.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
-                  className="type-meta rounded-md border border-border/60 bg-background/40 px-3 py-1.5 text-muted-foreground/72 transition-colors hover:bg-muted/40 hover:text-foreground"
+                  className="type-meta rounded-[4px] px-2 py-1 text-muted-foreground/72 transition-colors hover:bg-muted/40 hover:text-foreground"
                   onClick={() => applySuggestedPrompt(prompt)}
                 >
                   {prompt}

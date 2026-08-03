@@ -408,7 +408,8 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
     }
     if (chatView === 'session') {
       return {
-        title: '',
+        // 标题栏接管项目上下文时仍保留会话标题作为无项目会话的语义兜底。
+        title: activeSessionTitle ?? t('sidebar.newChat', { defaultValue: 'New chat' }),
         subtitle: null,
         tooltip: null
       }
@@ -421,6 +422,7 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
   }, [
     activeProjectName,
     activeProjectWorkingFolder,
+    activeSessionTitle,
     chatView,
     codeGraphPageOpen,
     drawPageOpen,
@@ -927,8 +929,9 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
   const mainContent = (
     <div className="workspace-app-shell flex h-screen flex-col overflow-hidden">
       <WorkspaceWindowChrome onCreateChat={handleCreateChatSession} />
+      {/* 主表面的低扩散阴影需要绘制到侧栏承托层，页面内的滚动仍由 SettingsPage 自己收口。 */}
       {settingsPageOpen ? (
-        <PageTransition key="settings-page-shell" className="flex min-h-0 flex-1 overflow-hidden">
+        <PageTransition key="settings-page-shell" className="flex min-h-0 flex-1 overflow-visible">
           <Suspense fallback={<LazyPageFallback />}>
             <SettingsPage />
           </Suspense>

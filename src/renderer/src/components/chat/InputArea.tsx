@@ -1532,7 +1532,10 @@ interface InputAreaProps {
   hideModeSwitch?: boolean
   modelRoute?: 'main' | 'fast'
   readOnlyModel?: MessageRequestModelMeta | null
-  attachedFooter?: boolean
+  /**
+   * 主页专用的 Composer 上下文行。插槽保留在同一外框内，避免外部拼接造成边线和圆角错位。
+   */
+  footerSlot?: React.ReactNode
   fullWidth?: boolean
 }
 
@@ -1553,7 +1556,7 @@ export function InputArea({
   hideModeSwitch = false,
   modelRoute = 'main',
   readOnlyModel,
-  attachedFooter = false,
+  footerSlot,
   fullWidth = false
 }: InputAreaProps): React.JSX.Element {
   const { t } = useTranslation('chat')
@@ -4122,7 +4125,7 @@ export function InputArea({
     <div
       ref={rootRef}
       data-tour="composer"
-      className={cn('workspace-composer-root px-4 py-3', attachedFooter ? 'pb-0' : 'pb-4')}
+      className={cn('workspace-composer-root px-4 py-3', footerSlot ? 'pb-2' : 'pb-4')}
     >
       {/* API key warning */}
       {!hasApiKey && (
@@ -4210,7 +4213,6 @@ export function InputArea({
           className={cn(
             'composer-shell relative flex flex-col transition-[box-shadow,border-color] duration-200',
             fileMenuOpen || slashMenuOpen ? 'overflow-visible' : 'overflow-hidden',
-            attachedFooter && 'composer-shell--attached-footer',
             dragging && 'ring-2 ring-primary/50'
           )}
           data-composer-variant={composerVariant}
@@ -4746,6 +4748,8 @@ export function InputArea({
               </div>
             </div>
           </div>
+
+          {footerSlot}
         </div>
 
         {draftSessionId && (

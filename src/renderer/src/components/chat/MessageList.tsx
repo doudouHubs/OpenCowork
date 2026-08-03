@@ -79,6 +79,14 @@ type MessageListRow = { type: 'message'; key: string; data: RenderableMessage }
 
 type AutoScrollMode = 'off' | 'user' | 'stream'
 
+type UserScrollDirection = 'away' | 'toward'
+
+interface ScrollTouchPoint {
+  identifier: number
+  clientX: number
+  clientY: number
+}
+
 interface AskUserQuestionPresence {
   assistantMessageId: string
   toolUseId: string
@@ -254,8 +262,6 @@ interface MessageRowProps {
 const EMPTY_MESSAGES: UnifiedMessage[] = []
 const EMPTY_TEAM_HISTORY: ActiveTeam[] = []
 const AUTO_SCROLL_BOTTOM_THRESHOLD = 24
-const STREAMING_AUTO_SCROLL_BOTTOM_THRESHOLD = 80
-const STREAMING_AUTO_SCROLL_STOP_THRESHOLD = 240
 const TAIL_STATIC_MESSAGE_COUNT = 4
 const TAIL_LIVE_MESSAGE_COUNT = 6
 const FOLLOW_BOTTOM_SETTLE_FRAMES = 3
@@ -263,6 +269,7 @@ const BOTTOM_SCROLL_CORRECTION_EPSILON = 2
 const AUTO_SCROLL_MIN_DELTA = 24
 const PROGRAMMATIC_SCROLL_GUARD_MS = 160
 const STREAMING_AUTO_SCROLL_POLL_MS = 500
+const TOUCH_SCROLL_INTENT_THRESHOLD = 8
 const USER_LOCATOR_HIGHLIGHT_MS = 1400
 const ASSISTANT_RAIL_PREVIEW_LIMIT = 120
 const ASSISTANT_RAIL_SCROLL_OFFSET = 28
@@ -273,9 +280,9 @@ const VIRTUAL_ROW_ESTIMATED_HEIGHT = 180
 const VIRTUAL_ROW_OVERSCAN = 8
 const INITIAL_TAIL_RENDER_COUNT = 32
 const EMPTY_ORCHESTRATION_STATE = { runs: [], byId: new Map(), byMessageId: new Map() }
-const MESSAGE_COLUMN_CLASS = 'workspace-message-column mx-auto w-full max-w-[40rem] px-6'
+const MESSAGE_COLUMN_CLASS = 'workspace-message-column mx-auto w-full px-6'
 const MESSAGE_COLUMN_COMPACT_CLASS = 'mx-auto w-full max-w-[720px] px-5'
-const MESSAGE_COLUMN_FULL_WIDTH_CLASS = 'mx-auto w-full max-w-none px-5'
+const MESSAGE_COLUMN_FULL_WIDTH_CLASS = 'mx-auto w-full max-w-none px-6'
 const EMPTY_MESSAGE_LOCATOR_ROWS: MessageLocatorIndexRow[] = []
 const EMPTY_ASSISTANT_RAIL_LAYOUT: AssistantRailLayout = {
   rows: [],
@@ -561,6 +568,40 @@ function areMessageRowPropsEqual(prev: MessageRowProps, next: MessageRowProps): 
 
 function getDistanceToBottom(ref: HTMLDivElement): number {
   return Math.max(0, ref.scrollHeight - ref.scrollTop - ref.clientHeight)
+}
+
+function getKeyboardScrollDirection(
+  event: React.KeyboardEvent<HTMLDivElement>
+): UserScrollDirection | null {
+  if (event.defaultPrevented || event.repeat) return null
+
+  const target = event.target
+  if (
+    target instanceof HTMLElement &&
+    target !== event.currentTarget &&
+    (target.isContentEditable ||
+      target.closest('input, select, textarea') !== null ||
+      ((event.key === ' ' || event.key === 'Spacebar') &&
+        target.closest('button, [role="button"]') !== null))
+  ) {
+    return null
+  }
+
+  switch (event.key) {
+    case 'ArrowUp':
+    case 'Home':
+    case 'PageUp':
+      return 'away'
+    case ' ':
+    case 'Spacebar':
+      return event.shiftKey ? 'away' : 'toward'
+    case 'ArrowDown':
+    case 'End':
+    case 'PageDown':
+      return 'toward'
+    default:
+      return null
+  }
 }
 
 function findPendingAskUserQuestion(
@@ -1471,6 +1512,8 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
   const highlightedMessageTimerRef = React.useRef<number | null>(null)
   const lastScrollOffsetRef = React.useRef(0)
   const programmaticScrollUntilRef = React.useRef(0)
+  const userScrollDirectionRef = React.useRef<UserScrollDirection | null>(null)
+  const touchStartRef = React.useRef<ScrollTouchPoint | null>(null)
   const wasSessionOutputtingRef = React.useRef(isSessionOutputting)
   const measuredMessageHeightsRef = React.useRef(new Map<string, number>())
   const [isAtBottom, setIsAtBottom] = React.useState(true)
@@ -1774,6 +1817,9 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
   const lastMessageRowIndex = rows.length - 1
 
   const markProgrammaticScroll = React.useCallback(() => {
+    // 新的程序定位不继承上一段用户方向，避免导航跳转恰好落到底部时
+    // 被陈旧的 toward 意图误判为“用户自然滚回底部”。
+    userScrollDirectionRef.current = null
     programmaticScrollUntilRef.current = window.performance.now() + PROGRAMMATIC_SCROLL_GUARD_MS
   }, [])
 
@@ -1792,33 +1838,57 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
     [markProgrammaticScroll, rows.length]
   )
 
+  const recordUserScrollIntent = React.useCallback((direction: UserScrollDirection) => {
+    const ref = listRef.current
+    if (!ref) return
+
+    const canMoveInDirection =
+      direction === 'away'
+        ? ref.scrollTop > BOTTOM_SCROLL_CORRECTION_EPSILON
+        : getDistanceToBottom(ref) > BOTTOM_SCROLL_CORRECTION_EPSILON
+    if (!canMoveInDirection) return
+
+    // 用户输入必须压过程序滚动保护，否则流式贴底刚执行完的 160ms 内，
+    // 第一记向上滚动仍会被误判为程序事件，随后又被测量与轮询拉回底部。
+    programmaticScrollUntilRef.current = 0
+    userScrollDirectionRef.current = direction
+
+    if (direction !== 'away') return
+
+    autoScrollModeRef.current = 'off'
+    if (scheduledScrollFrameRef.current !== null) {
+      window.cancelAnimationFrame(scheduledScrollFrameRef.current)
+      scheduledScrollFrameRef.current = null
+    }
+    setIsAtBottom(false)
+  }, [])
+
   const syncBottomState = React.useCallback(() => {
     const ref = listRef.current
     if (!ref) return
 
     const distanceToBottom = getDistanceToBottom(ref)
-    const threshold = isSessionOutputting
-      ? STREAMING_AUTO_SCROLL_BOTTOM_THRESHOLD
-      : AUTO_SCROLL_BOTTOM_THRESHOLD
     const previousOffset = lastScrollOffsetRef.current
     const currentOffset = ref.scrollTop
     const scrolledUp = currentOffset < previousOffset - BOTTOM_SCROLL_CORRECTION_EPSILON
+    const scrolledDown = currentOffset > previousOffset + BOTTOM_SCROLL_CORRECTION_EPSILON
     const isProgrammaticScroll = window.performance.now() < programmaticScrollUntilRef.current
 
     lastScrollOffsetRef.current = currentOffset
 
-    // While streaming, keep the wider escape distance so minor jitter does not
-    // detach the follow mode; when idle, any deliberate upward scroll releases it.
-    const followReleaseThreshold = isSessionOutputting
-      ? STREAMING_AUTO_SCROLL_STOP_THRESHOLD
-      : threshold
-    if (scrolledUp && distanceToBottom > followReleaseThreshold && !isProgrammaticScroll) {
+    // wheel/touch/keyboard 会在 scroll 前写入方向；滚动条拖动则由真实位移补齐。
+    // 两者都只表达用户意图，程序引发的尺寸补偿不能擅自改变跟随状态。
+    const observedUserDirection =
+      userScrollDirectionRef.current ??
+      (!isProgrammaticScroll ? (scrolledUp ? 'away' : scrolledDown ? 'toward' : null) : null)
+
+    if (observedUserDirection === 'away') {
       autoScrollModeRef.current = 'off'
       setIsAtBottom(false)
       return
     }
 
-    const physicallyAtBottom = distanceToBottom <= threshold
+    const physicallyAtBottom = distanceToBottom <= AUTO_SCROLL_BOTTOM_THRESHOLD
     // A rail jump deliberately turns following off before it starts its
     // programmatic scroll. Do not immediately turn it back on just because the
     // first scroll event still falls within the bottom tolerance.
@@ -1826,14 +1896,18 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
       physicallyAtBottom &&
       isSessionOutputting &&
       autoScrollModeRef.current === 'off' &&
-      !isProgrammaticScroll
+      observedUserDirection === 'toward'
     ) {
       autoScrollModeRef.current = 'stream'
     }
 
-    const nextAtBottom =
-      physicallyAtBottom || (isSessionOutputting && autoScrollModeRef.current === 'stream')
+    if (physicallyAtBottom && observedUserDirection === 'toward') {
+      userScrollDirectionRef.current = null
+    }
 
+    // isAtBottom 只描述物理位置，不能再用 stream 模式强行伪装为贴底；
+    // 否则内容增长后的多个自动滚动入口会继续与用户争抢 scrollTop。
+    const nextAtBottom = physicallyAtBottom && userScrollDirectionRef.current !== 'away'
     setIsAtBottom((prev) => (prev === nextAtBottom ? prev : nextAtBottom))
   }, [isSessionOutputting])
 
@@ -2121,6 +2195,75 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
     syncBottomState
   ])
 
+  const handleListWheel = React.useCallback(
+    (event: React.WheelEvent<HTMLDivElement>) => {
+      if (event.deltaY === 0) return
+      recordUserScrollIntent(event.deltaY < 0 ? 'away' : 'toward')
+    },
+    [recordUserScrollIntent]
+  )
+
+  const handleListKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      const direction = getKeyboardScrollDirection(event)
+      if (direction) recordUserScrollIntent(direction)
+    },
+    [recordUserScrollIntent]
+  )
+
+  const handleListTouchStart = React.useCallback((event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches.length === 1 ? event.touches.item(0) : null
+    touchStartRef.current = touch
+      ? {
+          identifier: touch.identifier,
+          clientX: touch.clientX,
+          clientY: touch.clientY
+        }
+      : null
+  }, [])
+
+  const handleListTouchMove = React.useCallback(
+    (event: React.TouchEvent<HTMLDivElement>) => {
+      const start = touchStartRef.current
+      const touch = event.touches.length === 1 ? event.touches.item(0) : null
+      if (!start || !touch || touch.identifier !== start.identifier) {
+        touchStartRef.current = null
+        return
+      }
+
+      const deltaX = touch.clientX - start.clientX
+      const deltaY = touch.clientY - start.clientY
+      if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < TOUCH_SCROLL_INTENT_THRESHOLD) return
+
+      touchStartRef.current = null
+      if (Math.abs(deltaY) <= Math.abs(deltaX)) return
+      recordUserScrollIntent(deltaY > 0 ? 'away' : 'toward')
+    },
+    [recordUserScrollIntent]
+  )
+
+  const handleListTouchEnd = React.useCallback(() => {
+    touchStartRef.current = null
+  }, [])
+
+  const handleListPointerDown = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType !== 'mouse' || event.target !== event.currentTarget) return
+
+      // scrollbar 的 pointerdown 没有方向信息，先暂停跟随；真实 scroll 位移
+      // 会在 syncBottomState 中判断 away/toward，并在到达底部后决定是否恢复。
+      programmaticScrollUntilRef.current = 0
+      userScrollDirectionRef.current = null
+      autoScrollModeRef.current = 'off'
+      if (scheduledScrollFrameRef.current !== null) {
+        window.cancelAnimationFrame(scheduledScrollFrameRef.current)
+        scheduledScrollFrameRef.current = null
+      }
+      setIsAtBottom(false)
+    },
+    []
+  )
+
   React.useEffect(() => {
     if (!activeSessionId) return
     void useChatStore.getState().loadRecentSessionMessages(activeSessionId)
@@ -2139,6 +2282,8 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
     pendingInitialScrollSessionIdRef.current = activeSessionId
     lastScrollOffsetRef.current = 0
     programmaticScrollUntilRef.current = 0
+    userScrollDirectionRef.current = null
+    touchStartRef.current = null
     measuredMessageHeightsRef.current.clear()
     stalledOlderLoadStartRef.current = null
     setAssistantRailMeasureVersion((version) => version + 1)
@@ -2270,6 +2415,7 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
   }, [])
 
   const scrollToBottom = React.useCallback(() => {
+    userScrollDirectionRef.current = null
     autoScrollModeRef.current = 'user'
     setIsAtBottom(true)
     requestScrollToBottom({ behavior: 'smooth', force: true })
@@ -2421,14 +2567,22 @@ function MessageListInner(props: MessageListProps): React.JSX.Element {
     <div ref={containerRef} className="workspace-message-list relative flex-1" data-message-list>
       <div
         ref={listRef}
-        className="workspace-message-scroll absolute inset-0 overflow-y-auto pl-7 md:pl-9"
+        className="workspace-message-scroll absolute inset-0 overflow-y-auto"
         data-message-content
+        tabIndex={0}
         style={{
           overflowAnchor: 'none',
           // 虚拟列表的初始化与尺寸校正必须瞬时完成，不能继承全局 smooth 后逐段追滚。
           scrollBehavior: 'auto'
         }}
         onScroll={handleListScroll}
+        onWheelCapture={handleListWheel}
+        onKeyDownCapture={handleListKeyDown}
+        onTouchStartCapture={handleListTouchStart}
+        onTouchMoveCapture={handleListTouchMove}
+        onTouchEndCapture={handleListTouchEnd}
+        onTouchCancelCapture={handleListTouchEnd}
+        onPointerDownCapture={handleListPointerDown}
       >
         <div
           ref={virtualContentRef}

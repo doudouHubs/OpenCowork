@@ -11,19 +11,18 @@ import { cn } from '@renderer/lib/utils'
 import { useChatStore } from '@renderer/stores/chat-store'
 import { useUIStore, type AppMode } from '@renderer/stores/ui-store'
 
-function getModeOptions(tCommon: (key: string) => string): Array<{
+function getModeOptions(tCommon: (key: string) => string, includeChat: boolean): Array<{
   value: AppMode
   label: string
   description: string
   icon: React.JSX.Element
 }> {
-  return [
-    {
-      value: 'chat',
-      label: tCommon('mode.chat'),
-      description: tCommon('mode.descriptions.chat'),
-      icon: <Send className="size-3.5 text-inherit" />
-    },
+  const projectModeOptions: Array<{
+    value: AppMode
+    label: string
+    description: string
+    icon: React.JSX.Element
+  }> = [
     {
       value: 'clarify',
       label: tCommon('mode.clarify'),
@@ -49,6 +48,18 @@ function getModeOptions(tCommon: (key: string) => string): Array<{
       icon: <ShieldCheck className="size-3.5 text-inherit" />
     }
   ]
+
+  if (!includeChat) return projectModeOptions
+
+  return [
+    {
+      value: 'chat',
+      label: tCommon('mode.chat'),
+      description: tCommon('mode.descriptions.chat'),
+      icon: <Send className="size-3.5 text-inherit" />
+    },
+    ...projectModeOptions
+  ]
 }
 
 export function WorkspaceModeSwitcher(): React.JSX.Element {
@@ -57,14 +68,23 @@ export function WorkspaceModeSwitcher(): React.JSX.Element {
   const mode = useUIStore((state) => state.mode)
   const setMode = useUIStore((state) => state.setMode)
   const activeSessionId = useChatStore((state) => state.activeSessionId)
+  const activeSessionProjectId = useChatStore((state) => {
+    if (!state.activeSessionId) return null
+    return state.sessions.find((session) => session.id === state.activeSessionId)?.projectId ?? null
+  })
   const activeSessionIsStreaming = useChatStore((state) =>
     state.activeSessionId ? Boolean(state.streamingMessages[state.activeSessionId]) : false
   )
   const updateSessionMode = useChatStore((state) => state.updateSessionMode)
 
-  const allModeOptions = getModeOptions(tCommon)
-  // 模式表达本轮协作方式，项目只提供目录和工具上下文；未选项目时仍可先选模式再补齐目录。
-  const activeMode = allModeOptions.find((option) => option.value === mode) ?? allModeOptions[0]!
+  // `chat` 会创建脱离项目的轻对话；项目页或项目会话中展示它只会被 Layout 强制回退为 `cowork`。
+  // 因此在项目上下文直接隐藏该选项，保证菜单中的每个模式都能被真正选中并落地。
+  const isProjectContext = chatView !== 'home' && (chatView !== 'session' || Boolean(activeSessionProjectId))
+  const allModeOptions = getModeOptions(tCommon, !isProjectContext)
+  const activeMode =
+    allModeOptions.find((option) => option.value === mode) ??
+    allModeOptions.find((option) => option.value === 'cowork') ??
+    allModeOptions[0]!
 
   const handleModeSwitch = (nextMode: AppMode): void => {
     setMode(nextMode)

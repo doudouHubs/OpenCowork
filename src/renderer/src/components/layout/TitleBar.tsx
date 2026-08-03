@@ -17,7 +17,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@renderer/components/ui
 import { useChatStore } from '@renderer/stores/chat-store'
 import { useUIStore } from '@renderer/stores/ui-store'
 import { cn } from '@renderer/lib/utils'
+import { CodexFolderIcon } from './CodexSidebarIcons'
 import { PendingInboxPopover } from './PendingInboxPopover'
+import { SessionActionMenu } from './SessionActionMenu'
 import { WindowControls } from './WindowControls'
 
 interface TitleBarUpdateInfo {
@@ -97,6 +99,8 @@ export function TitleBar({
             : null
 
       return {
+        sessionTitle: activeSession?.title ?? null,
+        sessionProjectName: activeSessionProject?.name ?? null,
         sessionProjectId: activeSession?.projectId ?? null,
         sessionWorkingFolder:
           activeSession?.workingFolder ?? activeSessionProject?.workingFolder ?? null,
@@ -128,6 +132,8 @@ export function TitleBar({
     !translatePageOpen &&
     !tasksPageOpen
   const showInspectorToggle = chatSurfaceActive && chatView === 'session'
+  const showSessionHeaderContext =
+    chatSurfaceActive && chatView === 'session' && activeSessionId !== null
   const showRuntimeStatusToggle = chatSurfaceActive && chatView === 'session'
   const showFileManagerToggle =
     chatSurfaceActive && chatView === 'session' && Boolean(sessionContext.sessionProjectId)
@@ -188,7 +194,33 @@ export function TitleBar({
         ) : null}
 
         <div className="min-w-0 flex-1">
-          {title ? (
+          {showSessionHeaderContext && activeSessionId ? (
+            <div className="workspace-session-titlebar-context flex min-w-0 items-center">
+              {sessionContext.sessionProjectName ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <CodexFolderIcon className="workspace-session-titlebar-context-icon shrink-0" />
+                      <span className="workspace-session-titlebar-context-label truncate">
+                        {sessionContext.sessionProjectName}
+                      </span>
+                    </div>
+                  </TooltipTrigger>
+                  {sessionContext.sessionWorkingFolder ? (
+                    <TooltipContent>{sessionContext.sessionWorkingFolder}</TooltipContent>
+                  ) : null}
+                </Tooltip>
+              ) : (
+                <span className="workspace-session-titlebar-context-label truncate">
+                  {sessionContext.sessionTitle ?? t('sidebar.newChat', { defaultValue: 'New chat' })}
+                </span>
+              )}
+              <SessionActionMenu
+                sessionId={activeSessionId}
+                triggerClassName="workspace-session-titlebar-menu"
+              />
+            </div>
+          ) : title ? (
             <Tooltip>
               <TooltipTrigger asChild>
                 <div className="flex min-w-0 items-center gap-2">
@@ -202,7 +234,7 @@ export function TitleBar({
       </div>
 
       <div className="flex min-w-0 shrink items-center justify-end gap-1 overflow-hidden pr-1">
-        {updateInfo && (
+        {!import.meta.env.DEV && updateInfo && (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

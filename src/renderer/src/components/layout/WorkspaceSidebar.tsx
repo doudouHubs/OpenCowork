@@ -534,7 +534,6 @@ export function WorkspaceSidebar(): React.JSX.Element {
   )
   const importSessionInputRef = useRef<HTMLInputElement>(null)
   const importProjectInputRef = useRef<HTMLInputElement>(null)
-  const treeScrollRef = useRef<HTMLDivElement>(null)
   const [renameDialog, setRenameDialog] = useState<
     | { type: 'project'; id: string; currentName: string }
     | { type: 'session'; id: string; currentName: string }
@@ -1415,7 +1414,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
 
   const handleTreeScroll = useCallback((event: React.UIEvent<HTMLDivElement>): void => {
     const nextScrolledState = event.currentTarget.scrollTop > 0
-    // 滚动事件会高频触发，只在跨越顶部边界时更新，避免列表滚动带来无意义的侧栏重渲染。
+    // 与 Codex 的 onScrolledContentUnderHeaderChange 一致：仅在跨越顶部时更新头部边界状态。
     setIsTreeScrollAwayFromTop((current) =>
       current === nextScrolledState ? current : nextScrolledState
     )
@@ -1471,37 +1470,38 @@ export function WorkspaceSidebar(): React.JSX.Element {
           </Tooltip>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div
+          className="workspace-sidebar-content flex min-h-0 flex-1 flex-col"
+          data-scrolled={isTreeScrollAwayFromTop ? 'true' : 'false'}
+        >
           {/* Codex 只固定首个创建入口；其余导航和项目树共用一个滚动容器，避免侧栏出现两段独立滚动语义。 */}
           <div className="workspace-sidebar-primary-action">{renderNavItem(navItems[0])}</div>
 
-          <div
-            ref={treeScrollRef}
-            className={cn(
-              'workspace-sidebar-scroll-area min-h-0 flex-1 overflow-y-auto',
-              isFolderDragOver && 'rounded-lg ring-2 ring-primary/50 ring-inset'
-            )}
-            data-scrolled={isTreeScrollAwayFromTop ? 'true' : 'false'}
-            onScroll={handleTreeScroll}
-            onDragOver={(event) => {
-              if (!Array.from(event.dataTransfer.types).includes('Files')) return
-              event.preventDefault()
-              event.dataTransfer.dropEffect = 'copy'
-              if (!isFolderDragOver) setIsFolderDragOver(true)
-            }}
-            onDragLeave={(event) => {
-              const next = event.relatedTarget as Node | null
-              if (next && event.currentTarget.contains(next)) return
-              setIsFolderDragOver(false)
-            }}
-            onDrop={(event) => {
-              if (!Array.from(event.dataTransfer.types).includes('Files')) return
-              event.preventDefault()
-              setIsFolderDragOver(false)
-              void handleDropFolders(event.dataTransfer)
-            }}
-          >
-            <div aria-hidden="true" className="workspace-sidebar-scroll-shadow" />
+          <div className="workspace-sidebar-scroll-shell min-h-0 flex-1">
+            <div
+              className={cn(
+                'workspace-sidebar-scroll-area min-h-0 h-full overflow-y-auto',
+                isFolderDragOver && 'rounded-lg ring-2 ring-primary/50 ring-inset'
+              )}
+              onScroll={handleTreeScroll}
+              onDragOver={(event) => {
+                if (!Array.from(event.dataTransfer.types).includes('Files')) return
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'copy'
+                if (!isFolderDragOver) setIsFolderDragOver(true)
+              }}
+              onDragLeave={(event) => {
+                const next = event.relatedTarget as Node | null
+                if (next && event.currentTarget.contains(next)) return
+                setIsFolderDragOver(false)
+              }}
+              onDrop={(event) => {
+                if (!Array.from(event.dataTransfer.types).includes('Files')) return
+                event.preventDefault()
+                setIsFolderDragOver(false)
+                void handleDropFolders(event.dataTransfer)
+              }}
+            >
             <div className="workspace-sidebar-navigation">
               {navItems.slice(1, 2).map(renderNavItem)}
 
@@ -2059,6 +2059,7 @@ export function WorkspaceSidebar(): React.JSX.Element {
                   </div>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </div>

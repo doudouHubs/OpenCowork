@@ -77,7 +77,7 @@ export function NewSessionProjectSelector({
   return (
     <div
       className={cn(
-        'mx-4 -mt-px flex min-h-10 items-center gap-2 rounded-b-[18px] border border-t-0 border-border/45 bg-muted/35 px-3 py-1.5 text-xs shadow-sm backdrop-blur',
+        'composer-home-context type-control flex min-h-9 items-center gap-1.5 border-t px-2 py-1',
         className
       )}
     >
@@ -85,8 +85,9 @@ export function NewSessionProjectSelector({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="inline-flex h-7 max-w-[220px] min-w-0 items-center gap-1.5 rounded-full bg-background/55 px-2.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+            className="composer-home-context__project inline-flex h-7 max-w-[min(15rem,58vw)] min-w-0 items-center gap-1.5 rounded-[4px] px-1.5 text-muted-foreground transition-colors hover:text-foreground"
             aria-label={t('input.selectProject', { defaultValue: 'Select project' })}
+            title={selectedProject?.workingFolder ?? projectLabel}
           >
             <SelectedProjectIcon className="size-3.5 shrink-0" />
             <span className="min-w-0 truncate">{projectLabel}</span>
@@ -173,8 +174,8 @@ export function NewSessionProjectSelector({
         </PopoverContent>
       </Popover>
 
-      <span className="h-4 w-px bg-border/60" />
-      <span className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2 text-muted-foreground">
+      <span className="h-3.5 w-px shrink-0 bg-border/60" />
+      <span className="inline-flex h-7 min-w-0 items-center gap-1.5 px-1 text-muted-foreground">
         {selectedProject?.sshConnectionId ? (
           <Server className="size-3.5 shrink-0" />
         ) : (
