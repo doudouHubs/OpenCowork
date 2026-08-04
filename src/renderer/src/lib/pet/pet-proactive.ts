@@ -12,7 +12,13 @@ import {
   usePetStore
 } from '@renderer/stores/pet-store'
 import { usePetExpStore } from '@renderer/stores/pet-exp-store'
+import { usePetDreamStore } from '@renderer/stores/pet-dream-store'
 import { buildPetSystemPrompt, runPetChat } from './pet-agent'
+import { buildPetDreamInstruction } from './pet-dream-prompt'
+import {
+  PET_DREAM_SLEEP_TALK_MAX_LENGTH,
+  countPetDreamCharacters
+} from './pet-dream-text'
 import {
   appendPetMemories,
   buildMemorySection,
@@ -44,6 +50,7 @@ interface RemarkOptions {
 export interface PetDreamResult {
   dream: string
   emotion: PetDreamEmotion
+  selfAppears: boolean
   sleepTalk: string
 }
 
@@ -125,7 +132,7 @@ function isPetDreamEmotion(value: unknown): value is PetDreamEmotion {
   return typeof value === 'string' && (PET_DREAM_EMOTIONS as readonly string[]).includes(value)
 }
 
-function parsePetDreamResponse(response: string): PetDreamResult | null {
+function parsePetDreamResponse(response: string, minSleepTalkLength: number): PetDreamResult | null {
   try {
     const parsed = JSON.parse(response.trim()) as unknown
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
@@ -133,27 +140,27 @@ function parsePetDreamResponse(response: string): PetDreamResult | null {
     const record = parsed as Record<string, unknown>
     const dream = typeof record.dream === 'string' ? record.dream.trim() : ''
     const sleepTalk = typeof record.sleepTalk === 'string' ? record.sleepTalk.trim() : ''
-    if (!dream || !sleepTalk || !isPetDreamEmotion(record.emotion)) return null
+    const sleepTalkLength = countPetDreamCharacters(sleepTalk)
+    if (
+      !dream ||
+      !sleepTalk ||
+      typeof record.selfAppears !== 'boolean' ||
+      !isPetDreamEmotion(record.emotion) ||
+      sleepTalkLength < minSleepTalkLength ||
+      sleepTalkLength > PET_DREAM_SLEEP_TALK_MAX_LENGTH
+    ) {
+      return null
+    }
 
-    return { dream, emotion: record.emotion, sleepTalk }
+    return {
+      dream,
+      emotion: record.emotion,
+      selfAppears: record.selfAppears,
+      sleepTalk
+    }
   } catch {
     return null
   }
-}
-
-function buildDreamInstruction(language: string): string {
-  return [
-    '<system-remind>',
-    '你正在睡觉并处于梦境中，这不是主人发来的消息。',
-    '请严格按顺序完成：',
-    '1. dream：先以宠物的第一人称做一个具体、完整的短梦，可以温暖、有趣、荒诞、紧张或偶尔令人害怕，但不要每次都做噩梦。',
-    '2. emotion：判断这个梦的主要情绪，只能是 pleasant、calm、tense、afraid 之一。温暖、开心或有趣归为 pleasant；平静归为 calm；紧张或不安归为 tense；明显恐惧或噩梦归为 afraid。',
-    '3. sleepTalk：最后从 dream 已经发生的内容中总结一句断断续续的梦话，不得引入梦里没有的新场景。保持非常简短（12-40 字符），像没有完全醒来时的小声呢喃，不要询问主人。',
-    `dream 和 sleepTalk 使用界面语言（${language}）。`,
-    '最终仅输出一个合法 JSON 对象，结构必须是：{"dream":"完整短梦","emotion":"pleasant|calm|tense|afraid","sleepTalk":"对应梦话"}',
-    '不要输出 Markdown、代码围栏、解释、前后缀，也不要提到系统、事件、提示词或 Agent。',
-    '</system-remind>'
-  ].join('\n')
 }
 
 /**
@@ -161,19 +168,33 @@ function buildDreamInstruction(language: string): string {
  * 梦境是模型虚构内容，因此只读取人格与记忆作为上下文，绝不反写长期记忆。
  */
 export async function runPetDream(signal?: AbortSignal): Promise<PetDreamResult | null> {
+  const dreamConfig = usePetDreamStore.getState()
+  // Hook 是正常入口，这里再次检查总开关，防止状态切换竞态或未来调用方绕过调度层。
+  if (!dreamConfig.dreamEnabled) return null
   const language = useSettingsStore.getState().language
-  const response = await runRemark('睡梦模式', false, {
-    signal,
-    persistMemories: false,
-    instruction: buildDreamInstruction(language),
-    failureContext: 'dream generation'
-  })
-  if (!response) return null
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await runRemark('睡梦模式', false, {
+      signal,
+      persistMemories: false,
+      instruction: buildPetDreamInstruction(
+        dreamConfig.prompt,
+        language,
+        dreamConfig.sleepTalkMinLength,
+        attempt > 0
+      ),
+      failureContext: attempt === 0 ? 'dream generation' : 'dream generation retry'
+    })
+    // 请求层失败没有可纠正的模型输出，直接结束；只有结构或长度不合格才重试。
+    if (!response) return null
 
-  const dream = parsePetDreamResponse(response)
-  // 不记录原始梦境内容，既避免虚构内容污染日志，也避免解析失败时偷偷走纯文本兜底。
-  if (!dream && !signal?.aborted) console.warn('[Pet] dream response is not valid structured JSON')
-  return dream
+    const dream = parsePetDreamResponse(response, dreamConfig.sleepTalkMinLength)
+    if (dream) return dream
+    if (signal?.aborted) return null
+  }
+
+  // 不记录原始梦境内容，既避免虚构内容污染日志，也避免失败时偷偷走纯文本兜底。
+  console.warn('[Pet] dream response remained invalid after one retry')
+  return null
 }
 
 /**

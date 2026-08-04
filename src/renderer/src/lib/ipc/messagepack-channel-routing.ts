@@ -133,6 +133,7 @@ const MESSAGEPACK_INVOKE_CHANNELS = new Set<string>([
   'image:download',
   'image:create-gif-from-grid',
   'image:pet-chroma-key',
+  'image:pet-sprite-normalize',
   'api:request',
   'web:search',
   'web:fetch',

@@ -256,7 +256,28 @@
     "overview": "Resumen",
     "skins": "Mis mascotas",
     "stats": "Atributos",
-    "studio": "Estudio de mascotas"
+    "studio": "Estudio de mascotas",
+    "sleep": "Sueño"
+  },
+  "sleep": {
+    "desc": "Configura qué ocurre mientras la mascota duerme. Los temas de los sueños siguen siendo aleatorios de forma predeterminada.",
+    "dreamTalk": "Hablar en sueños",
+    "dreamTalkDesc": "Mientras duerme, la mascota usa su propio Agent para soñar, reaccionar emocionalmente, crear una imagen y murmurar sobre el sueño. Desactivar esta opción detiene todo el proceso.",
+    "minLength": "Longitud mínima del diálogo",
+    "minLengthDesc": "Si la respuesta del modelo es más corta, se reintenta una vez.",
+    "characters": "{{count}} caracteres",
+    "bubbleDuration": "Tiempo mínimo en pantalla",
+    "bubbleDurationDesc": "Es el tiempo base; se añade tiempo de lectura según la longitud del texto.",
+    "seconds": "{{count}} s",
+    "prompt": "Prompt de creación del sueño",
+    "promptHint": "Este campo solo controla el contenido y el estilo del sueño. La aplicación impone el formato JSON, la clasificación emocional y las reglas de resumen. Déjalo vacío para usar el prompt aleatorio integrado.",
+    "resetPrompt": "Restaurar prompt integrado",
+    "imageModel": "Modelo de imagen del sueño",
+    "imageModelDesc": "Usa el modelo de imagen global. Los cambios aquí también afectan a otras funciones de imagen. Sin un modelo, el diálogo del sueño sigue disponible como texto.",
+    "selectImageModel": "Seleccionar un modelo de imagen",
+    "noImageModels": "No hay modelos de imagen disponibles. Aun así puedes guardar y usar el diálogo del sueño solo como texto.",
+    "save": "Guardar",
+    "saved": "Configuración de sueño de la mascota guardada"
   },
   "title": "Mascota de escritorio"
 }

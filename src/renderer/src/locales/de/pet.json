@@ -20,7 +20,28 @@
     "studio": "Pet-Studio",
     "skins": "Meine Haustiere",
     "memory": "Erinnerungen",
-    "agent": "Agent"
+    "agent": "Agent",
+    "sleep": "Schlaf"
+  },
+  "sleep": {
+    "desc": "Lege fest, was geschieht, während das Haustier schläft. Traumthemen bleiben standardmäßig zufällig.",
+    "dreamTalk": "Im Schlaf sprechen",
+    "dreamTalkDesc": "Im Schlaf nutzt das Haustier seinen eigenen Agent, um zu träumen, emotional zu reagieren, ein Bild zu erstellen und darüber zu murmeln. Das Ausschalten stoppt den gesamten Ablauf.",
+    "minLength": "Mindestlänge der Traumrede",
+    "minLengthDesc": "Eine kürzere Modellausgabe wird einmal erneut angefordert.",
+    "characters": "{{count}} Zeichen",
+    "bubbleDuration": "Mindestanzeigezeit",
+    "bubbleDurationDesc": "Dies ist die Basiszeit; abhängig von der Textlänge kommt Lesezeit hinzu.",
+    "seconds": "{{count}} Sek.",
+    "prompt": "Prompt zur Traumerstellung",
+    "promptHint": "Hier werden nur Inhalt und Stil des Traums festgelegt. JSON-Ausgabe, Emotionsklassifizierung und Zusammenfassungsregeln erzwingt die App. Leer lassen, um den integrierten Zufalls-Prompt zu verwenden.",
+    "resetPrompt": "Integrierten Prompt wiederherstellen",
+    "imageModel": "Bildmodell für Träume",
+    "imageModelDesc": "Verwendet das globale Bildmodell. Änderungen hier gelten auch für andere Bildfunktionen. Ohne Modell bleibt die Traumrede als Text verfügbar.",
+    "selectImageModel": "Bildmodell auswählen",
+    "noImageModels": "Keine Bildmodelle verfügbar. Du kannst trotzdem speichern und reine Text-Traumrede verwenden.",
+    "save": "Speichern",
+    "saved": "Schlafeinstellungen gespeichert"
   },
   "memory": {
     "desc": "Das Langzeitgedächtnis des Haustiers liegt in ~/.open-cowork/pets/MEMORY.md, ein Eintrag pro Zeile. Während des Chattens speichert das Haustier still Dinge, die es sich merken sollte (deinen Namen, Vorlieben, woran du gerade arbeitest), und bringt sie in jedes spätere Gespräch mit ein. Du kannst die Datei hier direkt hinzufügen, löschen oder bearbeiten.",

@@ -27,6 +27,7 @@ import {
 import { useProviderStore } from '@renderer/stores/provider-store'
 import { ensureProviderAuthReady } from '@renderer/lib/auth/provider-auth'
 import { streamNativeOpenAIImages } from '@renderer/lib/api/openai-images-provider'
+import type { PetSpriteNormalizationResponse } from '../../../../../shared/pet-sprite-normalization'
 import type {
   ContentBlock,
   ImageBlock,
@@ -62,19 +63,35 @@ interface PetChromaKeyResponse {
   error?: string
 }
 
+async function normalizeGeneratedPose(
+  result: PoseResult,
+  startedAt: number
+): Promise<PoseResult> {
+  if (!result.filePath) throw new Error('Generated pet pose is missing its local PNG file.')
+
+  const normalized = (await ipcClient.invoke(IPC.IMAGE_PET_SPRITE_NORMALIZE, {
+    paths: [result.filePath],
+    includeData: true
+  })) as PetSpriteNormalizationResponse | null
+  const file = normalized?.files?.[0]
+  if (normalized?.error || !file?.data) {
+    throw new Error(normalized?.error ?? 'Pet pose normalization did not return PNG data.')
+  }
+
+  return {
+    filePath: file.path,
+    dataUrl: `data:image/png;base64,${file.data}`,
+    ms: Date.now() - startedAt
+  }
+}
+
 async function prepareGeneratedPose(
   source: ImageBlock['source'],
   useChromaKey: boolean,
   startedAt: number
 ): Promise<PoseResult> {
   if (!useChromaKey) {
-    return {
-      filePath: source.filePath,
-      dataUrl: source.data
-        ? `data:${source.mediaType ?? 'image/png'};base64,${source.data}`
-        : source.url,
-      ms: Date.now() - startedAt
-    }
+    return normalizeGeneratedPose({ filePath: source.filePath }, startedAt)
   }
 
   // 第三方兼容 Provider 不保证原生 Alpha；绿幕图必须先完成色键验收才能进入宠物素材集。
@@ -86,11 +103,7 @@ async function prepareGeneratedPose(
     throw new Error(result?.error ?? 'Green-screen removal did not produce a PNG image.')
   }
 
-  return {
-    filePath: result.filePath,
-    dataUrl: `data:${result.mediaType ?? 'image/png'};base64,${result.data}`,
-    ms: Date.now() - startedAt
-  }
+  return normalizeGeneratedPose({ filePath: result.filePath }, startedAt)
 }
 
 type ImageQuality = 'auto' | 'high' | 'medium' | 'low'

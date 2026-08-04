@@ -20,7 +20,28 @@
     "studio": "Studio peliharaan",
     "skins": "Peliharaan saya",
     "memory": "Memori",
-    "agent": "Agen"
+    "agent": "Agen",
+    "sleep": "Tidur"
+  },
+  "sleep": {
+    "desc": "Atur apa yang terjadi saat peliharaan tidur. Tema mimpi tetap acak secara default.",
+    "dreamTalk": "Bicara dalam tidur",
+    "dreamTalkDesc": "Saat tidur, peliharaan memakai Agent miliknya untuk bermimpi, bereaksi secara emosional, membuat gambar, dan mengigau tentang mimpinya. Menonaktifkan opsi ini menghentikan seluruh alur.",
+    "minLength": "Panjang minimum igauan",
+    "minLengthDesc": "Keluaran model yang lebih pendek dari batas ini akan dicoba ulang satu kali.",
+    "characters": "{{count}} karakter",
+    "bubbleDuration": "Durasi tampil minimum",
+    "bubbleDurationDesc": "Ini adalah durasi dasar; waktu baca ditambahkan sesuai panjang teks.",
+    "seconds": "{{count}} dtk",
+    "prompt": "Prompt pembuatan mimpi",
+    "promptHint": "Bagian ini hanya mengatur isi dan gaya mimpi. Format JSON, klasifikasi emosi, dan aturan ringkasan igauan ditetapkan oleh aplikasi. Kosongkan untuk memakai prompt acak bawaan.",
+    "resetPrompt": "Pulihkan bawaan",
+    "imageModel": "Model gambar mimpi",
+    "imageModelDesc": "Memakai model gambar global. Perubahan di sini juga memengaruhi fitur gambar lainnya. Tanpa model, igauan tetap tersedia sebagai teks.",
+    "selectImageModel": "Pilih model gambar",
+    "noImageModels": "Tidak ada model gambar yang tersedia. Anda tetap dapat menyimpan dan memakai igauan berupa teks.",
+    "save": "Simpan",
+    "saved": "Pengaturan tidur peliharaan disimpan"
   },
   "memory": {
     "desc": "Memori jangka panjang peliharaan tersimpan di ~/.open-cowork/pets/MEMORY.md, satu entri per baris. Saat mengobrol, peliharaan diam-diam menyimpan hal-hal yang layak diingat (nama Anda, preferensi Anda, apa yang sedang Anda kerjakan) dan membawanya ke setiap percakapan berikutnya. Anda dapat menambah, menghapus, atau menyunting berkas ini langsung di sini.",

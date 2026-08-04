@@ -20,7 +20,28 @@
     "studio": "Xưởng thú cưng",
     "skins": "Thú cưng của tôi",
     "memory": "Ký ức",
-    "agent": "Đặc vụ"
+    "agent": "Đặc vụ",
+    "sleep": "Ngủ"
+  },
+  "sleep": {
+    "desc": "Thiết lập những gì xảy ra khi thú cưng ngủ. Chủ đề giấc mơ mặc định vẫn ngẫu nhiên.",
+    "dreamTalk": "Nói mơ",
+    "dreamTalkDesc": "Khi ngủ, thú cưng dùng Agent của chính mình để nằm mơ, thay đổi cảm xúc, tạo ảnh và lẩm bẩm về giấc mơ. Tắt mục này sẽ dừng toàn bộ quy trình.",
+    "minLength": "Độ dài lời nói mơ tối thiểu",
+    "minLengthDesc": "Nếu đầu ra của mô hình ngắn hơn mức này, hệ thống sẽ thử lại một lần.",
+    "characters": "{{count}} ký tự",
+    "bubbleDuration": "Thời gian hiển thị tối thiểu",
+    "bubbleDurationDesc": "Đây là thời gian cơ bản; thời gian đọc sẽ được cộng thêm theo độ dài văn bản.",
+    "seconds": "{{count}} giây",
+    "prompt": "Prompt tạo giấc mơ",
+    "promptHint": "Mục này chỉ điều khiển nội dung và phong cách giấc mơ. Định dạng JSON, phân loại cảm xúc và quy tắc tóm tắt lời nói mơ do ứng dụng áp đặt. Để trống để dùng prompt ngẫu nhiên tích hợp.",
+    "resetPrompt": "Khôi phục mặc định",
+    "imageModel": "Mô hình ảnh giấc mơ",
+    "imageModelDesc": "Dùng mô hình ảnh toàn cục. Thay đổi tại đây cũng ảnh hưởng các tính năng tạo ảnh khác. Khi chưa cấu hình mô hình, lời nói mơ vẫn hoạt động dưới dạng văn bản.",
+    "selectImageModel": "Chọn mô hình ảnh",
+    "noImageModels": "Không có mô hình ảnh khả dụng. Bạn vẫn có thể lưu và dùng lời nói mơ chỉ có văn bản.",
+    "save": "Lưu",
+    "saved": "Đã lưu thiết lập giấc ngủ của thú cưng"
   },
   "memory": {
     "desc": "Ký ức dài hạn của thú cưng được lưu trong ~/.open-cowork/pets/MEMORY.md, mỗi dòng một mục. Trong khi trò chuyện, thú cưng lặng lẽ ghi lại những điều đáng nhớ (tên bạn, sở thích, việc bạn đang làm) và mang theo chúng vào mọi cuộc trò chuyện sau này. Bạn có thể thêm, xoá hoặc sửa tập tin trực tiếp tại đây.",

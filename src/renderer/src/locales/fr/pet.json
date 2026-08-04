@@ -20,7 +20,28 @@
     "studio": "Studio de l'animal",
     "skins": "Mes animaux",
     "memory": "Mémoire",
-    "agent": "Agent"
+    "agent": "Agent",
+    "sleep": "Sommeil"
+  },
+  "sleep": {
+    "desc": "Configurez ce qui se passe pendant le sommeil de l'animal. Les thèmes des rêves restent aléatoires par défaut.",
+    "dreamTalk": "Parler en dormant",
+    "dreamTalkDesc": "Pendant son sommeil, l'animal utilise son propre Agent pour rêver, réagir émotionnellement, créer une image et murmurer son rêve. Désactiver cette option arrête tout le processus.",
+    "minLength": "Longueur minimale des paroles",
+    "minLengthDesc": "Une sortie du modèle plus courte est relancée une seule fois.",
+    "characters": "{{count}} caractères",
+    "bubbleDuration": "Durée d'affichage minimale",
+    "bubbleDurationDesc": "Il s'agit de la durée de base ; un temps de lecture est ajouté selon la longueur du texte.",
+    "seconds": "{{count}} s",
+    "prompt": "Prompt de création du rêve",
+    "promptHint": "Ce champ contrôle uniquement le contenu et le style du rêve. Le format JSON, la classification des émotions et les règles de résumé sont imposés par l'application. Laissez vide pour utiliser le prompt aléatoire intégré.",
+    "resetPrompt": "Rétablir le prompt intégré",
+    "imageModel": "Modèle d'image du rêve",
+    "imageModelDesc": "Utilise le modèle d'image global. Toute modification ici affecte aussi les autres fonctions d'image. Sans modèle, les paroles restent disponibles en texte.",
+    "selectImageModel": "Sélectionner un modèle d'image",
+    "noImageModels": "Aucun modèle d'image disponible. Vous pouvez tout de même enregistrer et utiliser les paroles en texte.",
+    "save": "Enregistrer",
+    "saved": "Paramètres de sommeil enregistrés"
   },
   "memory": {
     "desc": "La mémoire à long terme de l'animal vit dans ~/.open-cowork/pets/MEMORY.md, une entrée par ligne. Pendant les conversations, l'animal enregistre discrètement les éléments à retenir (votre nom, vos préférences, ce sur quoi vous travaillez) et les reporte dans chaque conversation ultérieure. Vous pouvez ajouter, supprimer ou modifier le fichier directement ici.",

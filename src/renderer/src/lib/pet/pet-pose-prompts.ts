@@ -20,6 +20,9 @@ export type PetBackgroundMode = 'transparent' | 'green-screen'
 const STYLE_SUFFIX =
   ' Simple flat 2D sticker style with soft cel shading and a clean thin dark outline, matching a kawaii sticker set. The exact same character design, colors and accessories in every image.'
 
+const COMPOSITION_SUFFIX =
+  ' Keep the complete character large and tightly framed, with only a thin safe margin around it. Do not crop any body part, accessory, prop, effect or outline.'
+
 const BACKGROUND_SUFFIX: Record<PetBackgroundMode, string> = {
   transparent:
     ' True alpha-channel transparent background, no white die-cut border, no background pattern, no text, no ground shadow.',
@@ -51,7 +54,7 @@ export function buildPetPosePrompt(
   backgroundMode: PetBackgroundMode = 'transparent'
 ): string {
   const trimmed = subject.trim() || 'capybara'
-  return `A cute chibi cartoon ${trimmed} mascot character, ${POSE_PROMPTS[pose]}${STYLE_SUFFIX}${BACKGROUND_SUFFIX[backgroundMode]}`
+  return `A cute chibi cartoon ${trimmed} mascot character, ${POSE_PROMPTS[pose]}${STYLE_SUFFIX}${COMPOSITION_SUFFIX}${BACKGROUND_SUFFIX[backgroundMode]}`
 }
 
 /**
@@ -64,5 +67,5 @@ export function buildPetPosePromptFromReference(
   backgroundMode: PetBackgroundMode = 'transparent'
 ): string {
   const subjectNote = subject.trim() ? ` The character is: ${subject.trim()}.` : ''
-  return `Keep the exact same character design, art style, colors and accessories as the reference image.${subjectNote} Change only the pose: the character is now shown ${POSE_PROMPTS[pose]}${BACKGROUND_SUFFIX[backgroundMode]}`
+  return `Keep the exact same character design, art style, colors and accessories as the reference image.${subjectNote} Change only the pose: the character is now shown ${POSE_PROMPTS[pose]}${COMPOSITION_SUFFIX}${BACKGROUND_SUFFIX[backgroundMode]}`
 }

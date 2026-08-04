@@ -43,6 +43,7 @@ import {
 import { usePetExpStore } from '@renderer/stores/pet-exp-store'
 import { usePetAgentStore } from '@renderer/stores/pet-agent-store'
 import { usePetCareStore } from '@renderer/stores/pet-care-store'
+import { usePetDreamStore } from '@renderer/stores/pet-dream-store'
 import { modelSupportsVision, useProviderStore } from '@renderer/stores/provider-store'
 import {
   buildPetSystemPrompt,
@@ -63,6 +64,7 @@ import {
   stripMemoryDirectives
 } from '@renderer/lib/pet/pet-memory'
 import { getAutoCareActionOrder, type PetCareAction } from '@renderer/lib/pet/pet-auto-care'
+import { countPetDreamCharacters } from '@renderer/lib/pet/pet-dream-text'
 import {
   createPetSpeechSession,
   isVoiceInputConfigured,
@@ -84,6 +86,7 @@ const CHAT_WIDTH = 292
 const BUBBLE_MS = 3800
 const REPLY_BUBBLE_MIN_MS = 12_000
 const REPLY_BUBBLE_MAX_MS = 32_000
+const DREAM_BUBBLE_READING_MS_PER_CHARACTER = 60
 
 const CARE_ACTION_PRESENTATION: Record<
   PetCareAction,
@@ -99,6 +102,13 @@ const CARE_ACTION_PRESENTATION: Record<
 // answers, plus reading time that grows with the text length.
 function replyBubbleMs(text: string): number {
   return Math.min(REPLY_BUBBLE_MAX_MS, REPLY_BUBBLE_MIN_MS + text.length * 60)
+}
+
+function dreamBubbleMs(text: string, minDurationSeconds: number): number {
+  return (
+    minDurationSeconds * 1000 +
+    countPetDreamCharacters(text) * DREAM_BUBBLE_READING_MS_PER_CHARACTER
+  )
 }
 
 type ViewActivity = PetActivity | 'away'
@@ -163,6 +173,7 @@ export function PetView(): React.JSX.Element | null {
   const { t } = useTranslation('pet')
   const [hydrated, setHydrated] = useState(usePetStore.persist.hasHydrated())
   const [careHydrated, setCareHydrated] = useState(usePetCareStore.persist.hasHydrated())
+  const [dreamHydrated, setDreamHydrated] = useState(usePetDreamStore.persist.hasHydrated())
   const [activity, setActivity] = useState<ViewActivity>('idle')
   const [facing, setFacing] = useState<'left' | 'right'>('right')
   const [bubble, setBubble] = useState<BubbleState | null>(null)
@@ -189,6 +200,8 @@ export function PetView(): React.JSX.Element | null {
   const growth = usePetStore((s) => s.growth)
   const coins = usePetStore((s) => s.coins)
   const sleeping = usePetStore((s) => s.sleeping)
+  const dreamEnabled = usePetDreamStore((s) => s.dreamEnabled)
+  const dreamBubbleMinDurationSeconds = usePetDreamStore((s) => s.bubbleMinDurationSeconds)
   const awayTask = usePetStore((s) => s.awayTask)
   const petName = usePetStore((s) => s.name)
   const totalExp = usePetExpStore((s) => s.totalExp)
@@ -289,12 +302,12 @@ export function PetView(): React.JSX.Element | null {
     (presentation: PetDreamPresentation) =>
       showBubble(
         presentation.text,
-        replyBubbleMs(presentation.text),
+        dreamBubbleMs(presentation.text, dreamBubbleMinDurationSeconds),
         false,
         'dream',
         presentation.imagePath
       ),
-    [showBubble]
+    [dreamBubbleMinDurationSeconds, showBubble]
   )
 
   // A proactive remark becomes a clickable bubble seeded into the rolling
@@ -317,7 +330,7 @@ export function PetView(): React.JSX.Element | null {
 
   // 只有显式睡眠状态会进入梦境；系统空闲触发的 dozing 不属于睡梦模式。
   usePetDream({
-    active: hydrated && sleeping,
+    active: hydrated && dreamHydrated && sleeping && dreamEnabled,
     paused: chatOpen || chatBusy,
     onDream: showDreamBubble,
     onDreamEnd: clearDreamBubble
@@ -579,6 +592,14 @@ export function PetView(): React.JSX.Element | null {
       return
     }
     return usePetCareStore.persist.onFinishHydration(() => setCareHydrated(true))
+  }, [])
+
+  useEffect(() => {
+    if (usePetDreamStore.persist.hasHydrated()) {
+      setDreamHydrated(true)
+      return
+    }
+    return usePetDreamStore.persist.onFinishHydration(() => setDreamHydrated(true))
   }, [])
 
   useEffect(() => {

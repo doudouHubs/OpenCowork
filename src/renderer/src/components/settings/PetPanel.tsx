@@ -7,8 +7,9 @@ import { PetStudioTab } from './pet/PetStudioTab'
 import { PetSkinsTab } from './pet/PetSkinsTab'
 import { PetMemoryTab } from './pet/PetMemoryTab'
 import { PetAgentTab } from './pet/PetAgentTab'
+import { PetSleepTab } from './pet/PetSleepTab'
 
-const PET_TABS = ['overview', 'stats', 'studio', 'skins', 'memory', 'agent'] as const
+const PET_TABS = ['overview', 'stats', 'studio', 'skins', 'memory', 'agent', 'sleep'] as const
 type PetTab = (typeof PET_TABS)[number]
 
 export function PetPanel(): React.JSX.Element {
@@ -57,6 +58,9 @@ export function PetPanel(): React.JSX.Element {
       </div>
       <div className={tab === 'agent' ? 'max-w-2xl' : 'hidden'}>
         <PetAgentTab />
+      </div>
+      <div className={tab === 'sleep' ? 'max-w-2xl' : 'hidden'}>
+        <PetSleepTab />
       </div>
     </div>
   )

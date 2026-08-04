@@ -19,9 +19,10 @@ const URL_PREFIX = `${LOCAL_MEDIA_SCHEME}://local/`
 
 const ALLOWED_ROOTS = [
   // Main-process persistence uses ~/open-cowork/{image,video}; native media
-  // providers persist under ~/.open-cowork/media/{images,video}.
+  // providers persist under ~/.open-cowork/images or ~/.open-cowork/media/{images,video}.
   path.join(homedir(), 'open-cowork', 'image'),
   path.join(homedir(), 'open-cowork', 'video'),
+  path.join(homedir(), '.open-cowork', 'images'),
   path.join(homedir(), '.open-cowork', 'media', 'images'),
   path.join(homedir(), '.open-cowork', 'media', 'video'),
   path.join(homedir(), '.open-cowork', 'media', 'videos')

@@ -6,7 +6,7 @@ import { Button } from '@renderer/components/ui/button'
 import { Switch } from '@renderer/components/ui/switch'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import { IPC } from '@renderer/lib/ipc/channels'
-import { CapybaraSprite } from '@renderer/components/pet/CapybaraSprite'
+import capybaraIdleImage from '@renderer/assets/pet/capy-idle.png'
 import { loadPetImageDataUrl } from '@renderer/components/pet/use-pet-skin-images'
 import { usePetSkinStore, type PetSkin } from '@renderer/stores/pet-skin-store'
 import { usePetWindowOpen } from './use-pet-window-open'
@@ -136,13 +136,11 @@ export function PetSkinsTab(): React.JSX.Element {
 
       <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/60 p-2">
         <div className="flex size-12 items-center justify-center overflow-hidden rounded-lg">
-          <CapybaraSprite
-            activity="idle"
-            facing="right"
-            mood={90}
-            cleanliness={90}
-            width={46}
-            disableSkin
+          <img
+            src={capybaraIdleImage}
+            alt={t('studio.defaultSkin')}
+            draggable={false}
+            className="max-h-full max-w-full object-contain"
           />
         </div>
         <div className="min-w-0 flex-1">

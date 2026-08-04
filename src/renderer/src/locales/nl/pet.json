@@ -20,7 +20,28 @@
     "studio": "Huisdierstudio",
     "skins": "Mijn huisdieren",
     "memory": "Geheugen",
-    "agent": "Agent"
+    "agent": "Agent",
+    "sleep": "Slaap"
+  },
+  "sleep": {
+    "desc": "Stel in wat er gebeurt terwijl het huisdier slaapt. Droomonderwerpen blijven standaard willekeurig.",
+    "dreamTalk": "Praten in de slaap",
+    "dreamTalkDesc": "Tijdens de slaap gebruikt het huisdier zijn eigen Agent om te dromen, emotioneel te reageren, een afbeelding te maken en erover te mompelen. Uitschakelen stopt het volledige proces.",
+    "minLength": "Minimale lengte van droomspraak",
+    "minLengthDesc": "Kortere modeluitvoer wordt één keer opnieuw geprobeerd.",
+    "characters": "{{count}} tekens",
+    "bubbleDuration": "Minimale weergavetijd",
+    "bubbleDurationDesc": "Dit is de basistijd; leestijd wordt toegevoegd op basis van de tekstlengte.",
+    "seconds": "{{count}} sec.",
+    "prompt": "Prompt voor droomcreatie",
+    "promptHint": "Dit bepaalt alleen de inhoud en stijl van de droom. De app dwingt JSON-uitvoer, emotieclassificatie en samenvattingsregels af. Laat leeg om de ingebouwde willekeurige prompt te gebruiken.",
+    "resetPrompt": "Ingebouwde prompt herstellen",
+    "imageModel": "Afbeeldingsmodel voor dromen",
+    "imageModelDesc": "Gebruikt het globale afbeeldingsmodel. Wijzigingen hier gelden ook voor andere afbeeldingsfuncties. Zonder model blijft de droomspraak als tekst beschikbaar.",
+    "selectImageModel": "Selecteer een afbeeldingsmodel",
+    "noImageModels": "Er zijn geen afbeeldingsmodellen beschikbaar. Je kunt nog steeds opslaan en droomspraak als tekst gebruiken.",
+    "save": "Opslaan",
+    "saved": "Slaapinstellingen van het huisdier opgeslagen"
   },
   "memory": {
     "desc": "Het langetermijngeheugen van het huisdier staat in ~/.open-cowork/pets/MEMORY.md, één item per regel. Tijdens het chatten slaat het huisdier stilletjes dingen op die het waard zijn om te onthouden (je naam, voorkeuren, waar je aan werkt) en neemt deze mee in elk later gesprek. Je kunt het bestand hier direct toevoegen, verwijderen of bewerken.",

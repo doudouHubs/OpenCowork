@@ -17,6 +17,11 @@ interface Base64ImageInput {
   mediaType?: string
 }
 
+export interface NativeImageReference {
+  dataUrl: string
+  mediaType?: string
+}
+
 /** Inpaint/outpaint mask: transparent pixels mark the region to regenerate. */
 export interface NativeImageEditRequest {
   maskDataUrl: string
@@ -191,12 +196,13 @@ export async function generateNativeOpenAIImage(args: {
   config: ProviderConfig
   signal?: AbortSignal
   purpose?: GeneratedImagePurpose
+  referenceImage?: NativeImageReference
 }): Promise<ImageBlock> {
   const results = await waitForImageRequest(
     requestNativeImages({
       config: args.config,
       prompt: args.prompt,
-      images: []
+      images: args.referenceImage ? [args.referenceImage] : []
     }),
     args.signal
   )

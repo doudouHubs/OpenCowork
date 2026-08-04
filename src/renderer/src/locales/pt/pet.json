@@ -20,7 +20,28 @@
     "studio": "Estúdio da mascote",
     "skins": "As minhas mascotes",
     "memory": "Memória",
-    "agent": "Agente"
+    "agent": "Agente",
+    "sleep": "Sono"
+  },
+  "sleep": {
+    "desc": "Configure o que acontece enquanto a mascote dorme. Os temas dos sonhos permanecem aleatórios por predefinição.",
+    "dreamTalk": "Falar a dormir",
+    "dreamTalkDesc": "Enquanto dorme, a mascote usa o seu próprio Agent para sonhar, reagir emocionalmente, criar uma imagem e murmurar sobre o sonho. Desativar esta opção interrompe todo o processo.",
+    "minLength": "Comprimento mínimo da fala",
+    "minLengthDesc": "Uma resposta do modelo abaixo deste limite é repetida uma vez.",
+    "characters": "{{count}} caracteres",
+    "bubbleDuration": "Tempo mínimo de apresentação",
+    "bubbleDurationDesc": "Este é o tempo base; é acrescentado tempo de leitura conforme o comprimento do texto.",
+    "seconds": "{{count}} s",
+    "prompt": "Prompt de criação do sonho",
+    "promptHint": "Este campo controla apenas o conteúdo e o estilo do sonho. O formato JSON, a classificação das emoções e as regras de resumo são impostos pela aplicação. Deixe vazio para usar o prompt aleatório incorporado.",
+    "resetPrompt": "Repor o prompt incorporado",
+    "imageModel": "Modelo de imagem do sonho",
+    "imageModelDesc": "Usa o modelo de imagem global. As alterações aqui também afetam outras funcionalidades de imagem. Sem um modelo, a fala durante o sono continua disponível em texto.",
+    "selectImageModel": "Selecionar um modelo de imagem",
+    "noImageModels": "Não há modelos de imagem disponíveis. Ainda pode guardar e usar a fala durante o sono apenas em texto.",
+    "save": "Guardar",
+    "saved": "Definições de sono da mascote guardadas"
   },
   "memory": {
     "desc": "A memória de longo prazo da mascote reside em ~/.open-cowork/pets/MEMORY.md, uma entrada por linha. Enquanto conversa, a mascote guarda discretamente coisas que valem a pena recordar (o seu nome, preferências, aquilo em que está a trabalhar) e leva-as para todas as conversas seguintes. Pode adicionar, apagar ou editar o ficheiro diretamente aqui.",

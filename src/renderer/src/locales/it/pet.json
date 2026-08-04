@@ -20,7 +20,28 @@
     "studio": "Studio animali",
     "skins": "I miei animali",
     "memory": "Memoria",
-    "agent": "Agente"
+    "agent": "Agente",
+    "sleep": "Sonno"
+  },
+  "sleep": {
+    "desc": "Configura cosa accade mentre l'animale dorme. I temi dei sogni restano casuali per impostazione predefinita.",
+    "dreamTalk": "Parlare nel sonno",
+    "dreamTalkDesc": "Durante il sonno, l'animale usa il proprio Agent per sognare, reagire emotivamente, creare un'immagine e mormorare il sogno. Disattivando questa opzione si interrompe l'intero flusso.",
+    "minLength": "Lunghezza minima del parlato",
+    "minLengthDesc": "Se l'output del modello è più corto, viene eseguito un solo nuovo tentativo.",
+    "characters": "{{count}} caratteri",
+    "bubbleDuration": "Durata minima di visualizzazione",
+    "bubbleDurationDesc": "È la durata di base; viene aggiunto tempo di lettura in base alla lunghezza del testo.",
+    "seconds": "{{count}} s",
+    "prompt": "Prompt di creazione del sogno",
+    "promptHint": "Controlla solo contenuto e stile del sogno. Il formato JSON, la classificazione delle emozioni e le regole di sintesi sono imposti dall'app. Lascia vuoto per usare il prompt casuale integrato.",
+    "resetPrompt": "Ripristina predefinito",
+    "imageModel": "Modello immagini dei sogni",
+    "imageModelDesc": "Usa il modello immagini globale. Le modifiche qui influiscono anche sulle altre funzioni di generazione. Senza un modello, il sogno resta solo testuale.",
+    "selectImageModel": "Seleziona un modello immagini",
+    "noImageModels": "Nessun modello immagini disponibile. Puoi comunque salvare e usare i sogni solo testuali.",
+    "save": "Salva",
+    "saved": "Impostazioni del sonno salvate"
   },
   "memory": {
     "desc": "La memoria a lungo termine dell'animale vive in ~/.open-cowork/pets/MEMORY.md, una voce per riga. Mentre chatta, l'animale salva silenziosamente le cose degne di nota (il tuo nome, le preferenze, su cosa stai lavorando) e le porta con sé in ogni conversazione successiva. Puoi aggiungere, eliminare o modificare il file direttamente qui.",

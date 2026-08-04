@@ -20,7 +20,28 @@
     "studio": "Evcil hayvan stüdyosu",
     "skins": "Evcil hayvanlarım",
     "memory": "Hafıza",
-    "agent": "Ajan"
+    "agent": "Ajan",
+    "sleep": "Uyku"
+  },
+  "sleep": {
+    "desc": "Evcil hayvan uyurken ne olacağını ayarlayın. Rüya konuları varsayılan olarak rastgele kalır.",
+    "dreamTalk": "Uykuda konuşma",
+    "dreamTalkDesc": "Evcil hayvan uyurken kendi Agent'ını kullanarak rüya görür, duygusal olarak etkilenir, bir görsel oluşturur ve rüyasını mırıldanır. Bu seçenek kapatıldığında tüm akış durur.",
+    "minLength": "Minimum uykuda konuşma uzunluğu",
+    "minLengthDesc": "Bu sınırdan kısa model çıktısı bir kez yeniden denenir.",
+    "characters": "{{count}} karakter",
+    "bubbleDuration": "Minimum görünme süresi",
+    "bubbleDurationDesc": "Bu temel süredir; metin uzunluğuna göre okuma süresi eklenir.",
+    "seconds": "{{count}} sn",
+    "prompt": "Rüya oluşturma istemi",
+    "promptHint": "Bu alan yalnızca rüyanın içeriğini ve tarzını belirler. JSON çıktısı, duygu sınıflandırması ve uykuda konuşma özeti kuralları uygulama tarafından zorunlu tutulur. Yerleşik rastgele istemi kullanmak için boş bırakın.",
+    "resetPrompt": "Yerleşik istemi geri yükle",
+    "imageModel": "Rüya görseli modeli",
+    "imageModelDesc": "Genel görsel modelini kullanır. Buradaki değişiklikler diğer görsel özelliklerini de etkiler. Model ayarlanmadığında uykuda konuşma metin olarak devam eder.",
+    "selectImageModel": "Bir görsel modeli seçin",
+    "noImageModels": "Kullanılabilir görsel modeli yok. Yine de kaydedebilir ve yalnızca metin uykuda konuşmasını kullanabilirsiniz.",
+    "save": "Kaydet",
+    "saved": "Evcil hayvan uyku ayarları kaydedildi"
   },
   "memory": {
     "desc": "Evcil hayvanın uzun süreli hafızası ~/.open-cowork/pets/MEMORY.md dosyasında, her satırda bir kayıt olacak şekilde tutulur. Sohbet ederken evcil hayvan hatırlanmaya değer şeyleri (adınız, tercihleriniz, üzerinde çalıştığınız şeyler) sessizce kaydeder ve bunları sonraki her konuşmaya taşır. Dosyayı doğrudan buradan ekleyebilir, silebilir veya düzenleyebilirsiniz.",

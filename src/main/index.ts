@@ -74,6 +74,7 @@ import {
   openPetWindowOnStartupIfEnabled,
   installBuiltinPets
 } from './ipc/pet-handlers'
+import { registerPetSpriteNormalizationHandlers } from './ipc/pet-sprite-normalization-handlers'
 import { registerScreenshotHandlers } from './ipc/screenshot-handlers'
 import { registerWebSearchHandlers } from './ipc/web-search-handlers'
 import { registerBrowserHandlers } from './ipc/browser-handlers'
@@ -1583,6 +1584,7 @@ if (gotSingleInstanceLock) {
     registerTeamRuntimeHandlers()
     registerNotifyHandlers()
     registerPetHandlers({ loadRendererWindow, showMainWindow })
+    registerPetSpriteNormalizationHandlers()
     registerWebSearchHandlers()
     registerBrowserHandlers()
     registerOauthHandlers()

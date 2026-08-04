@@ -20,7 +20,28 @@
     "studio": "形象工坊",
     "skins": "我的宠物",
     "memory": "记忆",
-    "agent": "Agent"
+    "agent": "Agent",
+    "sleep": "睡眠"
+  },
+  "sleep": {
+    "desc": "配置宠物睡着后的梦境行为；梦境主题默认随机。",
+    "dreamTalk": "开启梦话",
+    "dreamTalkDesc": "睡着后调用宠物自己的 Agent 做梦，并根据梦境影响心情、生成图片和说出梦话。关闭后整条流程停止。",
+    "minLength": "梦话最小字数",
+    "minLengthDesc": "模型输出低于此长度时会自动重试一次。",
+    "characters": "{{count}} 字",
+    "bubbleDuration": "最短停留时长",
+    "bubbleDurationDesc": "这是基础时长，系统还会按梦话字数增加阅读时间。",
+    "seconds": "{{count}} 秒",
+    "prompt": "梦境创作提示词",
+    "promptHint": "这里只控制梦境内容与风格；JSON 输出、情绪判定和梦话总结规则由程序固定追加。留空即使用内置随机梦境提示词。",
+    "resetPrompt": "恢复内置",
+    "imageModel": "梦境图片模型",
+    "imageModelDesc": "使用全局图片模型；在此修改也会影响其他图片生成功能。未配置时仍会生成纯文字梦话。",
+    "selectImageModel": "选择图片模型",
+    "noImageModels": "没有可用的图片模型。你仍可保存设置并使用纯文字梦话。",
+    "save": "保存",
+    "saved": "宠物睡眠设置已保存"
   },
   "memory": {
     "desc": "宠物的长期记忆保存在 ~/.open-cowork/pets/MEMORY.md，每行一条。和宠物聊天时，它会自己把值得记住的信息（称呼、喜好、正在做的事等）悄悄记下来，之后的对话都会带着这些记忆。你也可以在这里手动添加、删除，或直接编辑文件。",

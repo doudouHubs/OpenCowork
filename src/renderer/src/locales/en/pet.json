@@ -20,7 +20,28 @@
     "studio": "Pet studio",
     "skins": "My pets",
     "memory": "Memory",
-    "agent": "Agent"
+    "agent": "Agent",
+    "sleep": "Sleep"
+  },
+  "sleep": {
+    "desc": "Configure what happens while the pet sleeps. Dream topics remain random by default.",
+    "dreamTalk": "Dream talk",
+    "dreamTalkDesc": "While asleep, the pet uses its own Agent to dream, react emotionally, create an image, and murmur about it. Turning this off stops the entire flow.",
+    "minLength": "Minimum dream-talk length",
+    "minLengthDesc": "Model output below this length is retried once.",
+    "characters": "{{count}} chars",
+    "bubbleDuration": "Minimum display time",
+    "bubbleDurationDesc": "This is the base duration; reading time is added based on text length.",
+    "seconds": "{{count}} sec",
+    "prompt": "Dream creation prompt",
+    "promptHint": "This controls only dream content and style. JSON output, emotion classification, and sleep-talk summary rules are enforced by the app. Leave it blank to use the built-in random prompt.",
+    "resetPrompt": "Reset to built-in",
+    "imageModel": "Dream image model",
+    "imageModelDesc": "Uses the global image model. Changing it here also affects other image features. Dream talk remains text-only when no model is configured.",
+    "selectImageModel": "Select an image model",
+    "noImageModels": "No image models are available. You can still save and use text-only dream talk.",
+    "save": "Save",
+    "saved": "Pet sleep settings saved"
   },
   "memory": {
     "desc": "The pet's long-term memory lives in ~/.open-cowork/pets/MEMORY.md, one entry per line. While chatting, the pet quietly saves things worth remembering (your name, preferences, what you're working on) and carries them into every later conversation. You can add, delete, or edit the file directly here.",
