@@ -9,7 +9,11 @@ export interface PetSpriteBitmapNormalizationResult {
 
 const VISIBLE_ALPHA_THRESHOLD = 8
 
-function findSubjectBounds(bitmap: Buffer, width: number, height: number): PetSpriteBounds {
+export function findPetSpriteSubjectBounds(
+  bitmap: Buffer,
+  width: number,
+  height: number
+): PetSpriteBounds {
   let minX = width
   let minY = height
   let maxX = -1
@@ -47,7 +51,7 @@ export function normalizePetSpriteBitmap(
     throw new Error('Invalid BGRA bitmap dimensions for pet sprite normalization.')
   }
 
-  const subjectBounds = findSubjectBounds(source, width, height)
+  const subjectBounds = findPetSpriteSubjectBounds(source, width, height)
   const outputWidth = subjectBounds.width
   const outputHeight = subjectBounds.height
   const output = Buffer.alloc(outputWidth * outputHeight * 4)

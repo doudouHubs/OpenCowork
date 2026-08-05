@@ -190,7 +190,18 @@
     "poseCount": "{{count}} poses",
     "openFolder": "Ouvrir le dossier",
     "refresh": "Actualiser",
-    "dropHint": "Chaque sous-dossier de ~/.open-cowork/pets correspond à un animal. Déposez un dossier contenant des images de pose nommées idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (n'importe quel sous-ensemble fonctionne — les poses manquantes utilisent le capybara par défaut). Un fichier pet.json facultatif peut définir le nom affiché."
+    "idleRequired": "La pose idle est requise avant d'enregistrer cette apparence",
+    "dropHint": "Chaque sous-dossier de ~/.open-cowork/pets correspond à un animal et doit contenir atlas.png et pet.json. Le manifeste doit définir l'animation idle ; chaque action accepte jusqu'à 8 images et les actions absentes utilisent l'animation idle de cet animal.",
+    "editor": {
+      "addFrame": "Ajouter des images par IA",
+      "addFramesTitle": "Ajouter des images d'animation",
+      "addFramesSummary": "{{pose}} · Ajouter jusqu'à {{max}} images",
+      "actionDescription": "Description de l'action",
+      "actionDescriptionPlaceholder": "Par exemple : trotter avec un léger rebond et former une boucle fluide",
+      "addFrameCount": "Images à ajouter",
+      "generateFrames": "Générer {{count}} images",
+      "invalidFrameCount": "Le nombre d'images doit être compris entre 1 et {{max}}"
+    }
   },
   "poses": {
     "idle": "Repos",

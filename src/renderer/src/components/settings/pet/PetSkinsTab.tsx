@@ -6,8 +6,11 @@ import { Button } from '@renderer/components/ui/button'
 import { Switch } from '@renderer/components/ui/switch'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import { IPC } from '@renderer/lib/ipc/channels'
-import capybaraIdleImage from '@renderer/assets/pet/capy-idle.png'
-import { loadPetImageDataUrl } from '@renderer/components/pet/use-pet-skin-images'
+import {
+  DEFAULT_PET_ATLAS,
+  extractPetAtlasFrameDataUrl,
+  resolvePetSkinAtlas
+} from '@renderer/lib/pet/pet-atlas-runtime'
 import { usePetSkinStore, type PetSkin } from '@renderer/stores/pet-skin-store'
 import { usePetWindowOpen } from './use-pet-window-open'
 
@@ -15,10 +18,9 @@ function SkinThumb({ skin }: { skin: PetSkin }): React.JSX.Element {
   const [src, setSrc] = useState<string | null>(null)
 
   useEffect(() => {
-    const idlePath = skin.poses.idle ?? Object.values(skin.poses)[0]
-    if (!idlePath) return
     let disposed = false
-    void loadPetImageDataUrl(idlePath).then((url) => {
+    void resolvePetSkinAtlas(skin).then(async (atlas) => {
+      const url = atlas ? await extractPetAtlasFrameDataUrl(atlas, 'idle') : null
       if (!disposed) setSrc(url)
     })
     return () => {
@@ -32,6 +34,24 @@ function SkinThumb({ skin }: { skin: PetSkin }): React.JSX.Element {
     <div className="flex size-12 items-center justify-center rounded-lg bg-muted">
       <PawPrint className="size-4 text-muted-foreground" />
     </div>
+  )
+}
+
+function DefaultSkinThumb(): React.JSX.Element {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    let disposed = false
+    void extractPetAtlasFrameDataUrl(DEFAULT_PET_ATLAS, 'idle').then((url) => {
+      if (!disposed) setSrc(url)
+    })
+    return () => {
+      disposed = true
+    }
+  }, [])
+  return src ? (
+    <img src={src} alt="" draggable={false} className="max-h-full max-w-full object-contain" />
+  ) : (
+    <PawPrint className="size-4 text-muted-foreground" />
   )
 }
 
@@ -136,12 +156,7 @@ export function PetSkinsTab(): React.JSX.Element {
 
       <div className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/60 p-2">
         <div className="flex size-12 items-center justify-center overflow-hidden rounded-lg">
-          <img
-            src={capybaraIdleImage}
-            alt={t('studio.defaultSkin')}
-            draggable={false}
-            className="max-h-full max-w-full object-contain"
-          />
+          <DefaultSkinThumb />
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm">{t('studio.defaultSkin')}</p>
@@ -174,7 +189,7 @@ export function PetSkinsTab(): React.JSX.Element {
             <p className="truncate text-[11px] text-muted-foreground">
               {skin.id}
               {skin.modelId ? ` · ${skin.modelId}` : ''} ·{' '}
-              {t('studio.poseCount', { count: Object.keys(skin.poses).length })}
+              {t('studio.poseCount', { count: Object.keys(skin.manifest.animations).length })}
             </p>
           </div>
           {activeSkinId === skin.id ? (

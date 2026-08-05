@@ -58,6 +58,7 @@ interface PetStore extends PetData {
   toggleSleep: () => void
   startWork: () => PetActionResult
   startStudy: () => PetActionResult
+  endWorkEarly: () => boolean
   resolveAwayTask: (now?: number) => PetAwayReward | null
   petted: () => void
   markMilestone: (days: number) => void
@@ -325,6 +326,18 @@ export const usePetStore = create<PetStore>()(
           awayTask: { kind: 'study', startedAt: now, endsAt: now + STUDY_DURATION_MS }
         })
         return { ok: true }
+      },
+
+      endWorkEarly: () => {
+        const state = get()
+        const task = state.awayTask
+        if (!task || task.kind !== 'work' || Date.now() >= task.endsAt) return false
+
+        // 提前收工只结束任务：先按打工中的衰减系数结算已过去的时间，但绝不能领取未完成的报酬。
+        state.tick()
+        if (get().awayTask?.kind !== 'work') return false
+        set({ awayTask: null })
+        return true
       },
 
       resolveAwayTask: (now = Date.now()) => {

@@ -190,7 +190,18 @@
     "poseCount": "{{count}} pose",
     "openFolder": "Apri cartella",
     "refresh": "Aggiorna",
-    "dropHint": "Ogni sottocartella di ~/.open-cowork/pets è un animale. Trascina una cartella contenente immagini di pose chiamate idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (funziona qualsiasi sottoinsieme — le pose mancanti tornano al capibara predefinito). Un pet.json opzionale può impostare il nome visualizzato."
+    "idleRequired": "La posa idle è necessaria prima di salvare questo aspetto",
+    "dropHint": "Ogni sottocartella di ~/.open-cowork/pets è un animale e deve contenere atlas.png e pet.json. Il manifest deve definire l'animazione idle; ogni azione supporta fino a 8 fotogrammi e le azioni mancanti usano l'idle dello stesso animale.",
+    "editor": {
+      "addFrame": "Aggiungi fotogrammi con IA",
+      "addFramesTitle": "Aggiungi fotogrammi animati",
+      "addFramesSummary": "{{pose}} · Aggiungi fino a {{max}} fotogrammi",
+      "actionDescription": "Descrizione dell'azione",
+      "actionDescriptionPlaceholder": "Ad esempio: trottare in avanti con un lieve rimbalzo e un ciclo fluido",
+      "addFrameCount": "Fotogrammi da aggiungere",
+      "generateFrames": "Genera {{count}} fotogrammi",
+      "invalidFrameCount": "Il numero deve essere compreso tra 1 e {{max}}"
+    }
   },
   "poses": {
     "idle": "Inattivo",

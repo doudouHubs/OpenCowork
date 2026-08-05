@@ -190,7 +190,18 @@
     "poseCount": "{{count}} pose",
     "openFolder": "Buka folder",
     "refresh": "Segarkan",
-    "dropHint": "Setiap subfolder di ~/.open-cowork/pets adalah satu peliharaan. Jatuhkan folder yang berisi gambar pose bernama idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (subset apa pun berfungsi — pose yang hilang memakai kapibara baku). Sebuah pet.json opsional dapat mengatur nama tampilan."
+    "idleRequired": "Pose idle wajib dibuat sebelum menyimpan tampilan ini",
+    "dropHint": "Setiap subfolder di ~/.open-cowork/pets adalah satu peliharaan dan wajib berisi atlas.png serta pet.json. Manifest harus mendefinisikan animasi idle; setiap aksi mendukung hingga 8 frame dan aksi yang tidak ada memakai idle peliharaan tersebut.",
+    "editor": {
+      "addFrame": "Tambah frame dengan AI",
+      "addFramesTitle": "Tambah frame animasi",
+      "addFramesSummary": "{{pose}} · Tambahkan hingga {{max}} frame",
+      "actionDescription": "Deskripsi aksi",
+      "actionDescriptionPlaceholder": "Contoh: berlari kecil ke depan dengan pantulan lembut dan loop mulus",
+      "addFrameCount": "Jumlah frame",
+      "generateFrames": "Buat {{count}} frame",
+      "invalidFrameCount": "Jumlah frame harus antara 1 dan {{max}}"
+    }
   },
   "poses": {
     "idle": "Diam",

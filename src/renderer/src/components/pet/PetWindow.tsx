@@ -73,7 +73,7 @@ export function PetWindow(): React.JSX.Element {
       if (event?.kind === 'skin') {
         // Prefer the id carried in the broadcast: re-reading storage here
         // races with the sender's async persist write and lags one change
-        // behind. scan() then refreshes the pose file list from disk.
+        // behind. scan() then refreshes the atlas manifest from disk.
         const detail = event.payload as { activeSkinId?: string | null } | undefined
         if (detail && 'activeSkinId' in detail) {
           usePetSkinStore.setState({ activeSkinId: detail.activeSkinId ?? null })

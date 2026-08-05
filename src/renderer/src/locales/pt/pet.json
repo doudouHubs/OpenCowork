@@ -190,7 +190,18 @@
     "poseCount": "{{count}} poses",
     "openFolder": "Abrir pasta",
     "refresh": "Atualizar",
-    "dropHint": "Cada subpasta de ~/.open-cowork/pets corresponde a uma mascote. Solte uma pasta que contenha imagens de poses chamadas idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (qualquer subconjunto funciona — as poses em falta usam a capivara predefinida). Um pet.json opcional pode definir o nome de exibição."
+    "idleRequired": "A pose idle é obrigatória antes de guardar este visual",
+    "dropHint": "Cada subpasta de ~/.open-cowork/pets corresponde a uma mascote e deve conter atlas.png e pet.json. O manifesto deve definir uma animação idle; cada ação aceita até 8 fotogramas e as ações em falta usam o idle da própria mascote.",
+    "editor": {
+      "addFrame": "Adicionar fotogramas com IA",
+      "addFramesTitle": "Adicionar fotogramas de animação",
+      "addFramesSummary": "{{pose}} · Adicione até {{max}} fotogramas",
+      "actionDescription": "Descrição da ação",
+      "actionDescriptionPlaceholder": "Por exemplo: trotar para a frente com um leve balanço e um ciclo fluido",
+      "addFrameCount": "Fotogramas a adicionar",
+      "generateFrames": "Gerar {{count}} fotogramas",
+      "invalidFrameCount": "O número deve estar entre 1 e {{max}}"
+    }
   },
   "poses": {
     "idle": "Parada",

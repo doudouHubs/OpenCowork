@@ -190,7 +190,18 @@
     "poseCount": "{{count}} поз",
     "openFolder": "Открыть папку",
     "refresh": "освежить",
-    "dropHint": "Каждая подпапка в ~/.open-cowork/pets — это один питомец. Перетащите папку с изображениями поз с именами idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (подойдёт любое подмножество — для отсутствующих поз используется капибара по умолчанию). Необязательный файл pet.json может задать отображаемое имя."
+    "idleRequired": "Перед сохранением облика необходимо создать позу idle",
+    "dropHint": "Каждая подпапка в ~/.open-cowork/pets — это один питомец; она должна содержать atlas.png и pet.json. Манифест обязан задавать анимацию idle; каждое действие поддерживает до 8 кадров, а отсутствующие действия используют idle этого питомца.",
+    "editor": {
+      "addFrame": "Добавить кадры с ИИ",
+      "addFramesTitle": "Добавить кадры анимации",
+      "addFramesSummary": "{{pose}} · Можно добавить до {{max}} кадров",
+      "actionDescription": "Описание действия",
+      "actionDescriptionPlaceholder": "Например: бежать вперёд лёгкой рысью, плавно покачиваясь и замыкая цикл",
+      "addFrameCount": "Количество кадров",
+      "generateFrames": "Создать {{count}} кадров",
+      "invalidFrameCount": "Количество кадров должно быть от 1 до {{max}}"
+    }
   },
   "poses": {
     "idle": "Простой",

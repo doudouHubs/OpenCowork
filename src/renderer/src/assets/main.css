@@ -2990,14 +2990,48 @@
   padding-inline: 0.75rem;
 }
 
-/* 主页项目上下文属于 Composer 的控制带，和输入区共用一套容器边界。 */
+/*
+ * Codex 的上下文条比输入框窄，并被输入框轻微覆盖。两层仍由 InputArea 的同一宽度
+ * 容器编排，避免外部页面分别控制尺寸后产生漂移。
+ */
+.workspace-composer-root .composer-shell-stack--context {
+  position: relative;
+}
+
+.workspace-composer-root .composer-shell-stack--context > .composer-shell {
+  z-index: 1;
+  margin-top: -0.25rem;
+}
+
 .workspace-composer-root .composer-home-context {
-  border-color: var(--workspace-thread-hairline);
-  color: var(--workspace-thread-secondary);
+  position: relative;
+  z-index: 0;
+  width: calc(100% - 1.5rem);
+  min-height: 2.5rem;
+  margin-inline: auto;
+  padding-inline: 0.75rem;
+  flex: none;
+  border: 0;
+  border-radius: var(--workspace-thread-composer-radius)
+    var(--workspace-thread-composer-radius) 0 0;
+  background: var(--muted);
+  color: var(--workspace-thread-primary);
+  font-family: var(--app-ui-font-family);
+  letter-spacing: 0;
 }
 
 .workspace-composer-root .composer-home-context__project:hover:not(:focus-visible) {
   background: var(--workspace-thread-hover);
+}
+
+.workspace-composer-root .composer-home-context__project:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ring) 72%, transparent);
+  outline-offset: 1px;
+}
+
+.workspace-composer-root .composer-home-context__status {
+  max-width: min(12rem, 30%);
+  flex: 0 1 auto;
 }
 
 .workspace-composer-root .composer-control {
@@ -3038,6 +3072,209 @@
   font-size: 0.6875rem;
   letter-spacing: 0;
   line-height: 1rem;
+}
+
+/* 首页标题栏是覆盖在内容上的窗口控制层，不参与首页的纵向排版。 */
+.workspace-main-titlebar--home {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 30;
+  border-bottom: 0;
+  background: transparent;
+}
+
+/*
+ * Codex 首页依靠等分上下区形成稳定重心。尺寸按参考实现固定，字体和颜色仍分别由
+ * OpenCowork 的外观设置与主题 token 驱动，避免复刻样式时绕过用户偏好。
+ */
+.workspace-chat-home {
+  --workspace-chat-home-content-width: 48rem;
+  background: var(--workspace-main-surface-bg);
+  color: var(--workspace-thread-primary);
+  font-family: var(--app-ui-font-family);
+  font-size: var(--app-ui-font-size);
+}
+
+.workspace-chat-home__scroller {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.workspace-chat-home__layout {
+  display: grid;
+  width: min(100%, var(--workspace-chat-home-content-width));
+  min-height: max(100%, 40rem);
+  margin-inline: auto;
+  padding: calc(2.875rem + 1.5rem) 0.5rem 1rem;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.workspace-chat-home__hero {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 6rem;
+}
+
+.workspace-chat-home__hero-content {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 7rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.5rem;
+}
+
+.workspace-chat-home__logo {
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+  object-fit: contain;
+  opacity: 0.3;
+  user-select: none;
+}
+
+.workspace-chat-home__title {
+  max-width: 100%;
+  color: var(--workspace-thread-primary);
+  font-size: calc(var(--app-ui-font-size) * 1.75);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+  user-select: none;
+  white-space: pre-wrap;
+}
+
+.workspace-chat-home__interaction {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  margin-top: -4rem;
+}
+
+.workspace-chat-home__actions {
+  display: grid;
+  width: calc(100% - 2rem);
+  margin-inline: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.workspace-chat-home__action {
+  display: flex;
+  min-width: 0;
+  min-height: 6.5rem;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--workspace-thread-hairline);
+  border-radius: 0.5rem;
+  background: color-mix(
+    in srgb,
+    var(--muted) 72%,
+    var(--workspace-main-surface-bg) 28%
+  );
+  color: var(--workspace-thread-primary);
+  text-align: left;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.workspace-chat-home__action:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+  background: color-mix(in srgb, var(--muted) 94%, var(--foreground) 6%);
+}
+
+.workspace-chat-home__action:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ring) 72%, transparent);
+  outline-offset: 2px;
+}
+
+.workspace-chat-home__action:active:not(:disabled) {
+  background: color-mix(in srgb, var(--muted) 91%, var(--foreground) 9%);
+}
+
+.workspace-chat-home__action-icon {
+  display: flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.workspace-chat-home__action-label {
+  display: flex;
+  min-height: 2.5rem;
+  width: 100%;
+  margin-top: auto;
+  align-items: flex-end;
+  font-size: calc(var(--app-ui-font-size) * 0.875);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-chat-home__composer {
+  position: relative;
+  z-index: 20;
+  min-width: 0;
+}
+
+.workspace-chat-home__composer .workspace-composer-root {
+  padding: 0.375rem 1rem 1rem;
+}
+
+/* Codex 的首页输入框聚焦后仍保持轻边界，不能用会话区的高对比焦点描边切断两层。 */
+.workspace-chat-home__composer .composer-shell:focus-within {
+  border-color: color-mix(in srgb, var(--foreground) 18%, var(--workspace-thread-hairline));
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+@media (max-width: 47.999rem) {
+  .workspace-chat-home__layout {
+    min-height: max(100%, 44rem);
+    padding-inline: 0;
+  }
+
+  .workspace-chat-home__hero {
+    padding-inline: 1rem;
+    padding-bottom: 4.5rem;
+  }
+
+  .workspace-chat-home__interaction {
+    margin-top: -3rem;
+  }
+
+  .workspace-chat-home__actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .workspace-composer-root .composer-home-context {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+
+  .workspace-composer-root .composer-home-context__project {
+    max-width: 48%;
+  }
+
+  .workspace-composer-root .composer-home-context__status {
+    max-width: 26%;
+  }
 }
 
 /*

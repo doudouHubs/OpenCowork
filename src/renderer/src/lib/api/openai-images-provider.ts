@@ -134,7 +134,8 @@ function waitForImageRequest<T>(request: Promise<T>, signal?: AbortSignal): Prom
 
 async function persistGeneratedImage(
   image: GeneratedImage,
-  purpose?: GeneratedImagePurpose
+  purpose?: GeneratedImagePurpose,
+  dreamText?: string
 ): Promise<ImageBlock> {
   const fallback: ImageBlock = {
     type: 'image',
@@ -147,13 +148,17 @@ async function persistGeneratedImage(
   }
 
   try {
+    if (purpose === 'pet-dream' && !dreamText?.trim()) {
+      throw new Error('Pet dream persistence requires non-empty dream text')
+    }
     const result = (await ipcClient.invoke(IPC.IMAGE_PERSIST_GENERATED, {
       ...(image.sourceType === 'base64'
         ? { data: image.data, mediaType: image.mediaType }
         : image.sourceType === 'url'
           ? { url: image.data }
           : { filePath: image.data, mediaType: image.mediaType }),
-      ...(purpose ? { purpose } : {})
+      ...(purpose ? { purpose } : {}),
+      ...(purpose === 'pet-dream' ? { dreamText } : {})
     })) as {
       filePath?: string
       mediaType?: string
@@ -196,6 +201,8 @@ export async function generateNativeOpenAIImage(args: {
   config: ProviderConfig
   signal?: AbortSignal
   purpose?: GeneratedImagePurpose
+  /** Full dream text persisted beside a pet-dream image under the same file name. */
+  dreamText?: string
   referenceImage?: NativeImageReference
 }): Promise<ImageBlock> {
   const results = await waitForImageRequest(
@@ -207,7 +214,7 @@ export async function generateNativeOpenAIImage(args: {
     args.signal
   )
   if (args.signal?.aborted) throw new Error('Image request was cancelled')
-  const image = await persistGeneratedImage(results[0], args.purpose)
+  const image = await persistGeneratedImage(results[0], args.purpose, args.dreamText)
   if (args.purpose && !image.source.filePath) {
     throw new Error('Generated image was not persisted to a local file')
   }

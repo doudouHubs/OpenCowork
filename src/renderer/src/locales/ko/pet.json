@@ -190,7 +190,18 @@
     "poseCount": "포즈 {{count}}개",
     "openFolder": "폴더 열기",
     "refresh": "새로고침",
-    "dropHint": "~/.open-cowork/pets의 각 하위 폴더가 하나의 펫입니다. idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png라는 이름의 포즈 이미지가 담긴 폴더를 놓으세요 (일부만 있어도 되며, 누락된 포즈는 기본 카피바라로 대체됩니다). 선택적으로 pet.json을 통해 표시 이름을 지정할 수 있습니다."
+    "idleRequired": "이 스킨을 저장하려면 idle 포즈가 필요합니다",
+    "dropHint": "~/.open-cowork/pets의 각 하위 폴더가 하나의 펫이며 atlas.png와 pet.json을 포함해야 합니다. manifest에는 idle 애니메이션이 필요하고 각 동작은 최대 8프레임을 지원하며 누락된 동작은 같은 펫의 idle을 사용합니다.",
+    "editor": {
+      "addFrame": "AI로 프레임 추가",
+      "addFramesTitle": "애니메이션 프레임 추가",
+      "addFramesSummary": "{{pose}} · 최대 {{max}}프레임 추가",
+      "actionDescription": "동작 설명",
+      "actionDescriptionPlaceholder": "예: 몸을 살짝 위아래로 움직이며 앞으로 종종걸음하고 자연스럽게 반복",
+      "addFrameCount": "추가할 프레임 수",
+      "generateFrames": "{{count}}프레임 생성",
+      "invalidFrameCount": "프레임 수는 1에서 {{max}} 사이여야 합니다"
+    }
   },
   "poses": {
     "idle": "대기",

@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { Bug, Hammer, ScanSearch, Telescope } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import { InputArea } from '@renderer/components/chat/InputArea'
@@ -15,6 +16,8 @@ import {
 } from './NewSessionProjectSelector'
 
 type HomeProjectSnapshot = NewSessionProjectOption
+
+const STARTUP_LOGO_URL = './startup-logo.png'
 
 function toHomeProjectSnapshot(project: Project): HomeProjectSnapshot {
   return {
@@ -213,26 +216,79 @@ export function ChatHomePage(): React.JSX.Element {
 
   const quickPrompts =
     mode === 'chat'
-      ? [t('messageList.explainAsync'), t('messageList.compareRest'), t('messageList.writeRegex')]
+      ? [
+          {
+            prompt: t('messageList.explainAsync'),
+            icon: Telescope,
+            toneClassName: 'text-[var(--chart-1)]'
+          },
+          {
+            prompt: t('messageList.compareRest'),
+            icon: Hammer,
+            toneClassName: 'text-[var(--chart-4)]'
+          },
+          {
+            prompt: t('messageList.writeRegex'),
+            icon: ScanSearch,
+            toneClassName: 'text-[var(--chart-2)]'
+          },
+          {
+            prompt: t('messageList.clarifyIdea'),
+            icon: Bug,
+            toneClassName: 'text-[var(--chart-3)]'
+          }
+        ]
       : homeWorkingFolder
         ? [
-            t('messageList.summarizeProject'),
-            t('messageList.findBugs'),
-            t('messageList.addErrorHandling')
+            {
+              prompt: t('messageList.summarizeProject'),
+              icon: Telescope,
+              toneClassName: 'text-[var(--chart-1)]'
+            },
+            {
+              prompt: t('messageList.addFeature'),
+              icon: Hammer,
+              toneClassName: 'text-[var(--chart-4)]'
+            },
+            {
+              prompt: t('messageList.addErrorHandling'),
+              icon: ScanSearch,
+              toneClassName: 'text-[var(--chart-2)]'
+            },
+            {
+              prompt: t('messageList.findBugs'),
+              icon: Bug,
+              toneClassName: 'text-[var(--chart-3)]'
+            }
           ]
         : [
-            t('messageList.reviewCodebase'),
-            t('messageList.addTests'),
-            t('messageList.refactorError')
+            {
+              prompt: t('messageList.reviewCodebase'),
+              icon: Telescope,
+              toneClassName: 'text-[var(--chart-1)]'
+            },
+            {
+              prompt: t('messageList.addFeature'),
+              icon: Hammer,
+              toneClassName: 'text-[var(--chart-4)]'
+            },
+            {
+              prompt: t('messageList.addTests'),
+              icon: ScanSearch,
+              toneClassName: 'text-[var(--chart-2)]'
+            },
+            {
+              prompt: t('messageList.refactorError'),
+              icon: Bug,
+              toneClassName: 'text-[var(--chart-3)]'
+            }
           ]
 
   const title =
     mode === 'chat'
       ? t('messageList.homeTitleChatQuestion')
-      : homeWorkingFolder
-        ? t('messageList.homeTitleBuildQuestion', {
-            name: homeProject?.name ?? t('messageList.thisWorkspace')
-          })
+      : homeProject
+        ? t('messageList.homeTitleBuildQuestion', { name: homeProject.name })
         : t('messageList.startCoding')
 
   const description =
@@ -243,69 +299,65 @@ export function ChatHomePage(): React.JSX.Element {
         : t('input.noWorkingFolder', { mode })
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
-      <div className="flex flex-1 flex-col overflow-auto px-6 pb-14 pt-8 sm:pt-10">
-        <div className="flex flex-1 items-start justify-center pt-8 lg:items-center lg:pt-0">
-          <div className="w-full max-w-[760px]">
-            <div className="mx-auto mb-4 flex max-w-[40rem] flex-col items-center gap-2 text-center sm:mb-5">
-              <p className="type-title-2 text-foreground/92 sm:type-title-1">
-                {title}
-              </p>
-              <p className="type-body max-w-[34rem] text-muted-foreground/72">{description}</p>
+    <div className="workspace-chat-home flex min-h-0 flex-1 flex-col overflow-hidden">
+      <main className="workspace-chat-home__scroller">
+        <div className="workspace-chat-home__layout">
+          <section className="workspace-chat-home__hero">
+            <div className="workspace-chat-home__hero-content">
+              <img
+                className="workspace-chat-home__logo"
+                src={STARTUP_LOGO_URL}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+              />
 
-              {mode !== 'chat' && homeProject ? (
-                <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 text-muted-foreground">
-                  <span className="type-control max-w-[min(18rem,70vw)] truncate text-foreground/78">
-                    {homeProject.name}
-                  </span>
-                  {homeWorkingFolder ? (
-                    <span className="type-meta max-w-[min(20rem,78vw)] truncate text-muted-foreground/72">
-                      {homeWorkingFolder}
-                    </span>
-                  ) : null}
-                  {homeSshConnectionId ? (
-                    <span className="type-meta text-muted-foreground/72">
-                      SSH
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
+              <h1 className="workspace-chat-home__title">{title}</h1>
+              <p className="sr-only">{description}</p>
             </div>
+          </section>
 
-            <InputArea
-              sessionId={null}
-              onSend={handleSend}
-              onSelectFolder={mode !== 'chat' ? () => setFolderDialogOpen(true) : undefined}
-              workingFolder={homeWorkingFolder}
-              hideWorkingFolderIndicator
-              hideWorkingFolderPicker
-              isStreaming={false}
-              footerSlot={
-                <NewSessionProjectSelector
-                  projects={selectableProjects}
-                  selectedProjectId={selectedProjectId}
-                  allowNoProject={mode === 'chat'}
-                  onSelectProject={handleSelectHomeProject}
-                  onCreateProject={() => setCreateProjectDialogOpen(true)}
-                />
-              }
-            />
-
-            <div className="mx-auto mt-1 flex w-full max-w-[42rem] flex-wrap gap-1.5 px-4 sm:mt-2">
-              {quickPrompts.map((prompt) => (
+          <section className="workspace-chat-home__interaction">
+            <div className="workspace-chat-home__actions">
+              {quickPrompts.map(({ prompt, icon: PromptIcon, toneClassName }) => (
                 <button
                   key={prompt}
                   type="button"
-                  className="type-meta rounded-[4px] px-2 py-1 text-muted-foreground/72 transition-colors hover:bg-muted/40 hover:text-foreground"
+                  className="workspace-chat-home__action"
                   onClick={() => applySuggestedPrompt(prompt)}
                 >
-                  {prompt}
+                  <span className={`workspace-chat-home__action-icon ${toneClassName}`}>
+                    <PromptIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="workspace-chat-home__action-label">{prompt}</span>
                 </button>
               ))}
             </div>
-          </div>
+
+            <div className="workspace-chat-home__composer">
+              <InputArea
+                sessionId={null}
+                onSend={handleSend}
+                onSelectFolder={mode !== 'chat' ? () => setFolderDialogOpen(true) : undefined}
+                workingFolder={homeWorkingFolder}
+                hideWorkingFolderIndicator
+                hideWorkingFolderPicker
+                isStreaming={false}
+                fullWidth
+                contextSlot={
+                  <NewSessionProjectSelector
+                    projects={selectableProjects}
+                    selectedProjectId={selectedProjectId ?? defaultSelectedProjectId}
+                    allowNoProject={mode === 'chat'}
+                    onSelectProject={handleSelectHomeProject}
+                    onCreateProject={() => setCreateProjectDialogOpen(true)}
+                  />
+                }
+              />
+            </div>
+          </section>
         </div>
-      </div>
+      </main>
 
       {homeProject?.id && terminalDockOpen && (homeWorkingFolder || homeSshConnectionId) && (
         <ProjectTerminalDock

@@ -1,11 +1,10 @@
 import * as React from 'react'
 import {
   Check,
-  ChevronDown,
   ChevronRight,
-  FolderOpen,
   FolderPlus,
-  Monitor,
+  GitBranch,
+  Laptop,
   Search,
   Server,
   X
@@ -13,6 +12,8 @@ import {
 import { useTranslation } from 'react-i18next'
 import { Input } from '@renderer/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@renderer/components/ui/popover'
+import { CodexFolderClosedIcon } from '@renderer/components/layout/CodexSidebarIcons'
+import { useProjectGitBranch } from '@renderer/hooks/use-project-git-branch'
 import { cn } from '@renderer/lib/utils'
 import type { Project } from '@renderer/stores/chat-store'
 
@@ -54,10 +55,13 @@ export function NewSessionProjectSelector({
   const projectLabel = selectedProject?.name ?? t('input.noProject', { defaultValue: 'No project' })
   const transportLabel = selectedProject
     ? selectedProject.sshConnectionId
-      ? t('input.sshMode', { defaultValue: 'SSH mode' })
-      : t('input.localMode', { defaultValue: 'Local mode' })
+      ? t('fileChange.transport.ssh', { defaultValue: 'SSH' })
+      : t('fileChange.transport.local', { defaultValue: 'Local' })
     : t('input.globalSession', { defaultValue: 'Global session' })
-  const SelectedProjectIcon = selectedProject?.sshConnectionId ? Server : FolderOpen
+  const branch = useProjectGitBranch(
+    selectedProject?.workingFolder,
+    selectedProject?.sshConnectionId
+  )
 
   const selectProject = React.useCallback(
     (projectId: string | null): void => {
@@ -75,9 +79,9 @@ export function NewSessionProjectSelector({
   }, [onCreateProject])
 
   return (
-    <div
+    <span
       className={cn(
-        'composer-home-context type-control flex min-h-9 items-center gap-1.5 border-t px-2 py-1',
+        'composer-home-context type-control flex min-h-10 w-full min-w-0 items-center gap-3 px-4',
         className
       )}
     >
@@ -85,19 +89,18 @@ export function NewSessionProjectSelector({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="composer-home-context__project inline-flex h-7 max-w-[min(15rem,58vw)] min-w-0 items-center gap-1.5 rounded-[4px] px-1.5 text-muted-foreground transition-colors hover:text-foreground"
+            className="composer-home-context__project inline-flex h-7 max-w-[min(22rem,55%)] min-w-0 items-center gap-1.5 rounded-[4px] px-1 text-foreground transition-colors"
             aria-label={t('input.selectProject', { defaultValue: 'Select project' })}
             title={selectedProject?.workingFolder ?? projectLabel}
           >
-            <SelectedProjectIcon className="size-3.5 shrink-0" />
+            <CodexFolderClosedIcon className="size-3.5 shrink-0" />
             <span className="min-w-0 truncate">{projectLabel}</span>
-            <ChevronDown className="size-3 shrink-0 opacity-70" />
           </button>
         </PopoverTrigger>
         <PopoverContent
           align="start"
           side="top"
-          sideOffset={8}
+          sideOffset={10}
           className="w-72 overflow-hidden rounded-xl p-1.5"
         >
           <div className="relative mb-1">
@@ -131,7 +134,7 @@ export function NewSessionProjectSelector({
                     {project.sshConnectionId ? (
                       <Server className="size-3.5 shrink-0 text-muted-foreground" />
                     ) : (
-                      <FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
+                      <CodexFolderClosedIcon className="size-3.5 shrink-0 text-muted-foreground" />
                     )}
                     <span className="min-w-0 flex-1 truncate">{project.name}</span>
                     {selected ? <Check className="size-3.5 shrink-0" /> : null}
@@ -174,15 +177,24 @@ export function NewSessionProjectSelector({
         </PopoverContent>
       </Popover>
 
-      <span className="h-3.5 w-px shrink-0 bg-border/60" />
-      <span className="inline-flex h-7 min-w-0 items-center gap-1.5 px-1 text-muted-foreground">
+      <span className="composer-home-context__status inline-flex h-7 min-w-0 items-center gap-1.5 text-foreground">
         {selectedProject?.sshConnectionId ? (
           <Server className="size-3.5 shrink-0" />
         ) : (
-          <Monitor className="size-3.5 shrink-0" />
+          <Laptop className="size-3.5 shrink-0" />
         )}
         <span className="truncate">{transportLabel}</span>
       </span>
-    </div>
+
+      {branch ? (
+        <span
+          className="composer-home-context__status inline-flex h-7 min-w-0 items-center gap-1.5 text-foreground"
+          title={branch}
+        >
+          <GitBranch className="size-3.5 shrink-0" />
+          <span className="truncate">{branch}</span>
+        </span>
+      ) : null}
+    </span>
   )
 }

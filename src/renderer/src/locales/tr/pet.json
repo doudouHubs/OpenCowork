@@ -190,7 +190,18 @@
     "poseCount": "{{count}} poz",
     "openFolder": "Klasörü aç",
     "refresh": "Yenile",
-    "dropHint": "~/.open-cowork/pets içindeki her alt klasör bir evcil hayvandır. idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png adlı poz görsellerini içeren bir klasörü bırakın (herhangi bir alt küme çalışır — eksik pozlar varsayılan kapibaraya geri döner). İsteğe bağlı bir pet.json görünen adı belirleyebilir."
+    "idleRequired": "Bu görünümü kaydetmeden önce idle pozu gereklidir",
+    "dropHint": "~/.open-cowork/pets içindeki her alt klasör bir evcil hayvandır ve atlas.png ile pet.json içermelidir. Manifest bir idle animasyonu tanımlamalıdır; her eylem en fazla 8 kare destekler ve eksik eylemler bu evcil hayvanın idle animasyonunu kullanır.",
+    "editor": {
+      "addFrame": "Yapay zekâ ile kare ekle",
+      "addFramesTitle": "Animasyon kareleri ekle",
+      "addFramesSummary": "{{pose}} · En fazla {{max}} kare ekle",
+      "actionDescription": "Eylem açıklaması",
+      "actionDescriptionPlaceholder": "Örneğin: hafifçe sekerek ileri doğru koş ve kusursuz bir döngü oluştur",
+      "addFrameCount": "Eklenecek kare sayısı",
+      "generateFrames": "{{count}} kare oluştur",
+      "invalidFrameCount": "Kare sayısı 1 ile {{max}} arasında olmalıdır"
+    }
   },
   "poses": {
     "idle": "Boşta",

@@ -41,6 +41,7 @@ import { reattachActiveRuns } from './lib/agent/runtime-reattach'
 import { nanoid } from 'nanoid'
 import type { UnifiedMessage } from './lib/api/types'
 import { NotifyToastContainer } from './components/notify/NotifyWindow'
+import { StartupSplash } from './components/StartupSplash'
 import {
   installAgentRuntimeSyncListener,
   withAgentRuntimeSyncSuppressed,
@@ -113,11 +114,7 @@ const RENDERER_OOM_RECOVERY_PARAM = 'ocRecoverRendererOom'
 const globalMemoryVersionBySession = new Map<string, number>()
 
 function AppSurfaceFallback(): React.JSX.Element {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
-      <Loader2 className="size-5 animate-spin text-muted-foreground" />
-    </div>
-  )
+  return <StartupSplash />
 }
 
 function syncWebSearchToolRegistration(enabled: boolean): void {
@@ -1042,9 +1039,7 @@ function App(): React.JSX.Element {
       <ErrorBoundary>
         <ThemeProvider defaultTheme={theme}>
           <ThemeRuntimeSync />
-          <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-          </div>
+          <StartupSplash />
         </ThemeProvider>
       </ErrorBoundary>
     )

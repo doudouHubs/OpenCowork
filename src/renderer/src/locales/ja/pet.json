@@ -190,7 +190,18 @@
     "poseCount": "{{count}} 種類のポーズ",
     "openFolder": "フォルダを開く",
     "refresh": "更新",
-    "dropHint": "~/.open-cowork/pets 内の各サブフォルダが1匹のペットになります。idle.png、walk.png、sleep.png、beg.png、eat.png、munch.png、bathe.png、soak.png、swim.png、zen.png、play.png、held.png という名前のポーズ画像を含むフォルダをドロップしてください（一部だけでも構いません — 不足しているポーズはデフォルトのカピバラで代用されます）。任意で pet.json を用意すると表示名を設定できます。"
+    "idleRequired": "このスキンを保存するには idle ポーズが必要です",
+    "dropHint": "~/.open-cowork/pets 内の各サブフォルダが1匹のペットです。atlas.png と pet.json が必要で、manifest には idle アニメーションを定義してください。各アクションは最大8フレームで、不足するアクションは同じペットの idle を使用します。",
+    "editor": {
+      "addFrame": "AIでフレームを追加",
+      "addFramesTitle": "アニメーションフレームを追加",
+      "addFramesSummary": "{{pose}} · 最大{{max}}フレーム追加できます",
+      "actionDescription": "アクションの説明",
+      "actionDescriptionPlaceholder": "例：軽く上下しながら前へ小走りし、滑らかにループする",
+      "addFrameCount": "追加フレーム数",
+      "generateFrames": "{{count}}フレーム生成",
+      "invalidFrameCount": "フレーム数は1から{{max}}の範囲で指定してください"
+    }
   },
   "poses": {
     "idle": "待機",

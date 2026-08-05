@@ -323,6 +323,9 @@ export const IPC = {
   IMAGE_PERSIST_GENERATED: 'image:persist-generated',
   IMAGE_PET_CHROMA_KEY: 'image:pet-chroma-key',
   IMAGE_PET_SPRITE_NORMALIZE: 'image:pet-sprite-normalize',
+  IMAGE_PET_ACTION_SHEET_SPLIT: 'image:pet-action-sheet-split',
+  IMAGE_PET_ATLAS_PACK: 'image:pet-atlas-pack',
+  PET_STUDIO_SET_DIRTY: 'pet-studio:set-dirty',
   IMAGE_CREATE_GIF_FROM_GRID: 'image:create-gif-from-grid',
 
   // Video

@@ -73,7 +73,11 @@ import {
 } from '@renderer/lib/pet/pet-voice'
 import { nanoid } from 'nanoid'
 import type { UnifiedMessage } from '@renderer/lib/api/types'
-import { CapybaraSprite, type PetActivity } from './CapybaraSprite'
+import {
+  CapybaraSprite,
+  type PetActivity,
+  type PetSpriteMetrics
+} from './CapybaraSprite'
 import { usePetDream, type PetDreamPresentation } from './use-pet-dream'
 
 const PET_WIDTH = 132
@@ -193,6 +197,12 @@ export function PetView(): React.JSX.Element | null {
   const [squashing, setSquashing] = useState(false)
   const [awayRemaining, setAwayRemaining] = useState(0)
   const [dozing, setDozing] = useState(false)
+  const [spriteMetrics, setSpriteMetrics] = useState<PetSpriteMetrics>({
+    width: PET_WIDTH,
+    height: SPRITE_HEIGHT,
+    visibleWidth: PET_WIDTH,
+    visibleHeight: SPRITE_HEIGHT
+  })
 
   const hunger = usePetStore((s) => s.hunger)
   const cleanliness = usePetStore((s) => s.cleanliness)
@@ -212,6 +222,24 @@ export function PetView(): React.JSX.Element | null {
 
   const x = useMotionValue(Math.max(EDGE_MARGIN, window.innerWidth / 2 - PET_WIDTH / 2))
   const lift = useMotionValue(0)
+  const spriteMetricsRef = useRef(spriteMetrics)
+
+  const handleSpriteMetricsChange = useCallback(
+    (metrics: PetSpriteMetrics): void => {
+      spriteMetricsRef.current = metrics
+      setSpriteMetrics((current) =>
+        current.width === metrics.width &&
+        current.height === metrics.height &&
+        current.visibleWidth === metrics.visibleWidth &&
+        current.visibleHeight === metrics.visibleHeight
+          ? current
+          : metrics
+      )
+      // 皮肤切换可能扩大命中区；立即收回屏幕内，避免角色右侧变成点不到的透明窗外区域。
+      x.set(Math.min(x.get(), Math.max(0, window.innerWidth - metrics.width)))
+    },
+    [x]
+  )
 
   const walkAnimRef = useRef<AnimationPlaybackControls | null>(null)
   const chatInputRef = useRef<HTMLInputElement | null>(null)
@@ -452,7 +480,10 @@ export function PetView(): React.JSX.Element | null {
   const startWalk = useCallback(
     (swim = false) => {
       const minX = EDGE_MARGIN
-      const maxX = Math.max(minX, window.innerWidth - EDGE_MARGIN - PET_WIDTH)
+      const maxX = Math.max(
+        minX,
+        window.innerWidth - EDGE_MARGIN - spriteMetricsRef.current.width
+      )
       const target = minX + Math.random() * (maxX - minX)
       const from = x.get()
       if (Math.abs(target - from) < 48) return
@@ -473,7 +504,10 @@ export function PetView(): React.JSX.Element | null {
   // A sudden burst of zoomies: the same walk cycle, much faster.
   const startDash = useCallback(() => {
     const minX = EDGE_MARGIN
-    const maxX = Math.max(minX, window.innerWidth - EDGE_MARGIN - PET_WIDTH)
+    const maxX = Math.max(
+      minX,
+      window.innerWidth - EDGE_MARGIN - spriteMetricsRef.current.width
+    )
     const target = minX + Math.random() * (maxX - minX)
     const from = x.get()
     if (Math.abs(target - from) < 160) {
@@ -497,7 +531,7 @@ export function PetView(): React.JSX.Element | null {
     const onMove = (e: MouseEvent): void => {
       if (dozingRef.current) return
       if (activityRef.current !== 'idle' && activityRef.current !== 'zen') return
-      const center = x.get() + PET_WIDTH / 2
+      const center = x.get() + spriteMetricsRef.current.width / 2
       const dx = e.clientX - center
       if (Math.abs(dx) > 60 && Math.abs(dx) < 280) setFacing(dx > 0 ? 'right' : 'left')
     }
@@ -856,8 +890,9 @@ export function PetView(): React.JSX.Element | null {
     // Place the menu beside the pet, anchored to the ground, so it always
     // fits inside the short pet window instead of clipping at the top.
     const petLeft = x.get()
-    const preferRight = petLeft + PET_WIDTH + 16 + MENU_WIDTH <= window.innerWidth
-    const left = preferRight ? petLeft + PET_WIDTH + 12 : petLeft - MENU_WIDTH - 12
+    const spriteWidth = spriteMetricsRef.current.width
+    const preferRight = petLeft + spriteWidth + 16 + MENU_WIDTH <= window.innerWidth
+    const left = preferRight ? petLeft + spriteWidth + 12 : petLeft - MENU_WIDTH - 12
     setMenuLeft(Math.min(Math.max(left, 8), window.innerWidth - MENU_WIDTH - 8))
     setMenuOpen(true)
   }, [stopWalk, x])
@@ -872,8 +907,9 @@ export function PetView(): React.JSX.Element | null {
     transientTokenRef.current += 1
     if (activityRef.current === 'walk' || activityRef.current === 'swim') setActivity('idle')
     const petLeft = x.get()
-    const preferRight = petLeft + PET_WIDTH + 16 + CHAT_WIDTH <= window.innerWidth
-    const left = preferRight ? petLeft + PET_WIDTH + 12 : petLeft - CHAT_WIDTH - 12
+    const spriteWidth = spriteMetricsRef.current.width
+    const preferRight = petLeft + spriteWidth + 16 + CHAT_WIDTH <= window.innerWidth
+    const left = preferRight ? petLeft + spriteWidth + 12 : petLeft - CHAT_WIDTH - 12
     setChatLeft(Math.min(Math.max(left, 8), window.innerWidth - CHAT_WIDTH - 8))
     setMenuOpen(false)
     setChatError(null)
@@ -1148,9 +1184,13 @@ export function PetView(): React.JSX.Element | null {
       }
       if (!drag.moved) return
       const minX = 0
-      const maxX = window.innerWidth - PET_WIDTH
+      const maxX = window.innerWidth - spriteMetricsRef.current.width
       x.set(Math.min(maxX, Math.max(minX, drag.petX + dx)))
-      const minLift = -(window.innerHeight - GROUND_PADDING - SPRITE_HEIGHT)
+      const minLift = -(
+        window.innerHeight -
+        GROUND_PADDING -
+        spriteMetricsRef.current.height
+      )
       lift.set(Math.min(0, Math.max(minLift, dy)))
     },
     [lift, stopWalk, x]
@@ -1202,8 +1242,11 @@ export function PetView(): React.JSX.Element | null {
   if (!hydrated) return null
 
   const away = !!awayTask
+  const canEndWorkEarly = awayTask?.kind === 'work'
   const spriteActivity: PetActivity = activity === 'away' ? 'idle' : activity
   const menuBottom = GROUND_PADDING
+  // 最大容器负责拖拽和动作切换稳定性；视觉主体高度只用于将气泡贴到实际角色上方。
+  const bubbleAnchorBottom = spriteMetrics.visibleHeight + 8
 
   const menuItems: Array<{
     kind: 'feed' | 'bathe' | 'soak' | 'play' | 'sleep' | 'work' | 'study'
@@ -1258,7 +1301,16 @@ export function PetView(): React.JSX.Element | null {
         <div
           onMouseEnter={() => setHoveringUi(true)}
           onMouseLeave={() => setHoveringUi(false)}
-          className="pointer-events-auto absolute bottom-4 right-5 flex items-center gap-2 rounded-full border border-border bg-popover/95 px-3.5 py-2 text-xs text-popover-foreground shadow-lg backdrop-blur"
+          onDoubleClick={
+            canEndWorkEarly
+              ? () => {
+                  usePetStore.getState().endWorkEarly()
+                }
+              : undefined
+          }
+          className={`pointer-events-auto absolute bottom-4 right-5 flex items-center gap-2 rounded-full border border-border bg-popover/95 px-3.5 py-2 text-xs text-popover-foreground shadow-lg backdrop-blur ${
+            canEndWorkEarly ? 'cursor-pointer' : ''
+          }`}
         >
           {awayTask?.kind === 'work' ? (
             <Briefcase className="size-3.5 text-amber-500" />
@@ -1274,7 +1326,7 @@ export function PetView(): React.JSX.Element | null {
       ) : (
         <motion.div
           className="absolute left-0"
-          style={{ x, y: lift, bottom: GROUND_PADDING, width: PET_WIDTH }}
+          style={{ x, y: lift, bottom: GROUND_PADDING, width: spriteMetrics.width }}
         >
           {bubble ? (
             <motion.div
@@ -1295,7 +1347,8 @@ export function PetView(): React.JSX.Element | null {
                     }
                   : undefined
               }
-              className={`absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-2xl border border-border bg-popover/95 px-3 py-1.5 text-center text-xs text-popover-foreground shadow-lg backdrop-blur ${
+              style={{ bottom: bubbleAnchorBottom }}
+              className={`absolute left-1/2 -translate-x-1/2 rounded-2xl border border-border bg-popover/95 px-3 py-1.5 text-center text-xs text-popover-foreground shadow-lg backdrop-blur ${
                 bubble.imagePath ? 'w-52' : 'w-max max-w-52'
               } ${
                 bubble.interactive || bubble.imagePath
@@ -1328,7 +1381,10 @@ export function PetView(): React.JSX.Element | null {
               <div className="break-words">{bubble.text}</div>
             </motion.div>
           ) : hoveringPet && !menuOpen ? (
-            <div className="pointer-events-none absolute bottom-full left-1/2 mb-2 w-40 -translate-x-1/2 space-y-1 rounded-xl border border-border bg-popover/95 p-2 shadow-lg backdrop-blur">
+            <div
+              style={{ bottom: bubbleAnchorBottom }}
+              className="pointer-events-none absolute left-1/2 w-40 -translate-x-1/2 space-y-1 rounded-xl border border-border bg-popover/95 p-2 shadow-lg backdrop-blur"
+            >
               <div className="flex items-center justify-between text-[11px] font-medium text-popover-foreground">
                 <span>
                   {petName} · {t('hud.level', { level })}
@@ -1372,6 +1428,7 @@ export function PetView(): React.JSX.Element | null {
                 mood={mood}
                 cleanliness={cleanliness}
                 width={PET_WIDTH}
+                onMetricsChange={handleSpriteMetricsChange}
               />
             </div>
           </motion.div>

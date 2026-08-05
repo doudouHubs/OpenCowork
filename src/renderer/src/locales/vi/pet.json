@@ -190,7 +190,18 @@
     "poseCount": "{{count}} tư thế",
     "openFolder": "Mở thư mục",
     "refresh": "Làm mới",
-    "dropHint": "Mỗi thư mục con trong ~/.open-cowork/pets là một thú cưng. Thả vào một thư mục chứa các ảnh tư thế đặt tên idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (chỉ cần một tập con cũng được — các tư thế còn thiếu sẽ dùng lại capybara mặc định). Có thể thêm tập tin pet.json tuỳ chọn để đặt tên hiển thị."
+    "idleRequired": "Cần có tư thế idle trước khi lưu giao diện này",
+    "dropHint": "Mỗi thư mục con trong ~/.open-cowork/pets là một thú cưng và phải chứa atlas.png cùng pet.json. Manifest phải định nghĩa hoạt ảnh idle; mỗi hành động hỗ trợ tối đa 8 khung hình và hành động còn thiếu dùng idle của chính thú cưng đó.",
+    "editor": {
+      "addFrame": "Thêm khung hình bằng AI",
+      "addFramesTitle": "Thêm khung hình hoạt ảnh",
+      "addFramesSummary": "{{pose}} · Thêm tối đa {{max}} khung hình",
+      "actionDescription": "Mô tả hành động",
+      "actionDescriptionPlaceholder": "Ví dụ: chạy bước nhỏ về phía trước, nhún nhẹ và lặp liền mạch",
+      "addFrameCount": "Số khung hình cần thêm",
+      "generateFrames": "Tạo {{count}} khung hình",
+      "invalidFrameCount": "Số khung hình phải từ 1 đến {{max}}"
+    }
   },
   "poses": {
     "idle": "Đứng yên",

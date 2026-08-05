@@ -2,10 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { nanoid } from 'nanoid'
 import { toast } from 'sonner'
-import { Check, ImagePlus, Loader2, PawPrint, RotateCcw, Wand2, X } from 'lucide-react'
-import { Input } from '@renderer/components/ui/input'
-import { Textarea } from '@renderer/components/ui/textarea'
+import {
+  Check,
+  Copy,
+  ImagePlus,
+  Loader2,
+  PawPrint,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Wand2,
+  X
+} from 'lucide-react'
 import { Button } from '@renderer/components/ui/button'
+import { confirm } from '@renderer/components/ui/confirm-dialog'
+import { Input } from '@renderer/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -15,107 +26,36 @@ import {
   SelectTrigger,
   SelectValue
 } from '@renderer/components/ui/select'
+import { Textarea } from '@renderer/components/ui/textarea'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import { IPC } from '@renderer/lib/ipc/channels'
-import { getPetsDir, usePetSkinStore } from '@renderer/stores/pet-skin-store'
-import {
-  PET_POSE_KEYS,
-  buildPetPosePrompt,
-  buildPetPosePromptFromReference,
-  type PetPoseKey
-} from '@renderer/lib/pet/pet-pose-prompts'
+import { DEFAULT_PET_ATLAS, resolvePetSkinAtlas } from '@renderer/lib/pet/pet-atlas-runtime'
+import { PET_POSE_KEYS, type PetPoseKey } from '@renderer/lib/pet/pet-pose-prompts'
 import { useProviderStore } from '@renderer/stores/provider-store'
-import { ensureProviderAuthReady } from '@renderer/lib/auth/provider-auth'
-import { streamNativeOpenAIImages } from '@renderer/lib/api/openai-images-provider'
-import type { PetSpriteNormalizationResponse } from '../../../../../shared/pet-sprite-normalization'
+import { getPetsDir, usePetSkinStore } from '@renderer/stores/pet-skin-store'
+import { PetActionTimeline } from './PetActionTimeline'
+import {
+  createBlankPetStudioProject,
+  createImportedPetStudioProject,
+  fingerprintPetStudioProject,
+  toPetAtlasPackAnimations,
+  type PetStudioProject,
+  type PetStudioProjectAction
+} from './pet-studio-model'
+import {
+  usePetStudioSessionStore,
+  type PetStudioImageQuality
+} from './pet-studio-session-store'
+import {
+  parsePetStudioReference,
+  toPetStudioModelSelection,
+  usePetStudioGeneration,
+  type PetStudioGenerationTask
+} from './use-pet-studio-generation'
 import type {
-  ContentBlock,
-  ImageBlock,
-  ProviderConfig,
-  UnifiedMessage
-} from '@renderer/lib/api/types'
-
-interface ReferenceImage {
-  data: string
-  mediaType: string
-  preview: string
-}
-
-interface PoseResult {
-  filePath?: string
-  dataUrl?: string
-  ms?: number
-}
-
-interface GenerationState {
-  running: boolean
-  current: PetPoseKey | null
-  selected: PetPoseKey[]
-  results: Partial<Record<PetPoseKey, PoseResult>>
-  errors: Partial<Record<PetPoseKey, string>>
-  startedAt: number
-}
-
-interface PetChromaKeyResponse {
-  filePath?: string
-  mediaType?: string
-  data?: string
-  error?: string
-}
-
-async function normalizeGeneratedPose(
-  result: PoseResult,
-  startedAt: number
-): Promise<PoseResult> {
-  if (!result.filePath) throw new Error('Generated pet pose is missing its local PNG file.')
-
-  const normalized = (await ipcClient.invoke(IPC.IMAGE_PET_SPRITE_NORMALIZE, {
-    paths: [result.filePath],
-    includeData: true
-  })) as PetSpriteNormalizationResponse | null
-  const file = normalized?.files?.[0]
-  if (normalized?.error || !file?.data) {
-    throw new Error(normalized?.error ?? 'Pet pose normalization did not return PNG data.')
-  }
-
-  return {
-    filePath: file.path,
-    dataUrl: `data:image/png;base64,${file.data}`,
-    ms: Date.now() - startedAt
-  }
-}
-
-async function prepareGeneratedPose(
-  source: ImageBlock['source'],
-  useChromaKey: boolean,
-  startedAt: number
-): Promise<PoseResult> {
-  if (!useChromaKey) {
-    return normalizeGeneratedPose({ filePath: source.filePath }, startedAt)
-  }
-
-  // 第三方兼容 Provider 不保证原生 Alpha；绿幕图必须先完成色键验收才能进入宠物素材集。
-  const result = (await ipcClient.invoke(IPC.IMAGE_PET_CHROMA_KEY, {
-    filePath: source.filePath,
-    data: source.filePath ? undefined : source.data
-  })) as PetChromaKeyResponse | null
-  if (!result?.filePath || !result.data || result.error) {
-    throw new Error(result?.error ?? 'Green-screen removal did not produce a PNG image.')
-  }
-
-  return normalizeGeneratedPose({ filePath: result.filePath }, startedAt)
-}
-
-type ImageQuality = 'auto' | 'high' | 'medium' | 'low'
-
-function toOptionValue(providerId: string, modelId: string): string {
-  return `${providerId}::${modelId}`
-}
-
-function fromOptionValue(value: string): [string, string] {
-  const index = value.indexOf('::')
-  return index < 0 ? [value, ''] : [value.slice(0, index), value.slice(index + 2)]
-}
+  PetAtlasPackResponse,
+  PetAtlasSourceAtlas
+} from '../../../../../shared/pet-atlas'
 
 function formatElapsed(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -124,49 +64,97 @@ function formatElapsed(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
+function createSkinDirName(name: string): string {
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24) || 'pet'
+  return `${slug}-${Date.now().toString(36)}-${nanoid(6)}`
+}
+
 export function PetStudioTab(): React.JSX.Element {
   const { t } = useTranslation('pet')
-  const providers = useProviderStore((s) => s.providers)
+  const providers = useProviderStore((state) => state.providers)
+  const skins = usePetSkinStore((state) => state.skins)
+  const {
+    project,
+    baselineProject,
+    baselineFingerprint,
+    sourceSelection,
+    selection,
+    quality,
+    appearanceInstruction,
+    selectedPoses,
+    selectedPose,
+    selectedFrameId,
+    referenceImage,
+    saving,
+    setSession,
+    dispatchProject: dispatchSessionProject,
+    loadProject,
+    beginSave,
+    finishSave,
+    commitSavedProject
+  } = usePetStudioSessionStore()
+  const projectRef = useRef(project)
+  const [loadingSource, setLoadingSource] = useState(false)
+  const referenceFileRef = useRef<HTMLInputElement | null>(null)
+  const sourceLoadRevisionRef = useRef(0)
 
-  const [selection, setSelection] = useState('')
-  const [quality, setQuality] = useState<ImageQuality>('auto')
-  const [subject, setSubject] = useState('')
-  const [selectedPoses, setSelectedPoses] = useState<Set<PetPoseKey>>(new Set(PET_POSE_KEYS))
-  const [skinNameDraft, setSkinNameDraft] = useState('')
-  const [savingSkin, setSavingSkin] = useState(false)
-  const [refImage, setRefImage] = useState<ReferenceImage | null>(null)
-  const [gen, setGen] = useState<GenerationState | null>(null)
-  const [, setNowTick] = useState(0)
-  const abortRef = useRef<AbortController | null>(null)
-  const refFileRef = useRef<HTMLInputElement | null>(null)
-  const poseStartedAtRef = useRef(0)
-
-  const attachReferenceFile = (file: File | null | undefined): void => {
-    if (!file || !file.type.startsWith('image/')) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      const dataUrl = String(reader.result ?? '')
-      const comma = dataUrl.indexOf(',')
-      if (comma < 0) return
-      setRefImage({
-        data: dataUrl.slice(comma + 1),
-        mediaType: file.type || 'image/png',
-        preview: dataUrl
-      })
-    }
-    reader.readAsDataURL(file)
+  const dispatchProject = (action: PetStudioProjectAction): void => {
+    projectRef.current = dispatchSessionProject(action)
   }
 
+  const {
+    generation,
+    modelId,
+    isGptImage,
+    runGenerationTasks,
+    runAppendFrames,
+    runRegenerateAction,
+    retryGeneration,
+    cancelGeneration,
+    clearGeneration
+  } = usePetStudioGeneration({
+    projectRef,
+    dispatchProject,
+    selection,
+    quality,
+    referenceImage,
+    selectedPose,
+    onSelectFrame: (selectedFrameId) => setSession({ selectedFrameId })
+  })
+
   useEffect(() => {
-    return () => abortRef.current?.abort()
+    projectRef.current = project
+  }, [project])
+
+  useEffect(() => {
+    void usePetSkinStore.getState().scan()
   }, [])
 
-  // 1s ticker for live elapsed feedback while generating
+  const fingerprint = fingerprintPetStudioProject(project)
+  const dirty = fingerprint !== baselineFingerprint
+
   useEffect(() => {
-    if (!gen?.running) return
-    const timer = window.setInterval(() => setNowTick((n) => n + 1), 1000)
-    return () => window.clearInterval(timer)
-  }, [gen?.running])
+    void ipcClient.invoke(IPC.PET_STUDIO_SET_DIRTY, { dirty })
+  }, [dirty])
+
+  useEffect(() => {
+    return () => {
+      // 离开 Settings 只卸载页面，不代表用户放弃草稿；仅废止尚未提交的来源读取。
+      sourceLoadRevisionRef.current += 1
+    }
+  }, [])
+
+  const currentFrames = project.animations[selectedPose]?.frames
+  useEffect(() => {
+    if (selectedFrameId && currentFrames?.some((frame) => frame.id === selectedFrameId)) return
+    const nextFrameId = currentFrames?.[0]?.id ?? null
+    if (nextFrameId !== selectedFrameId) setSession({ selectedFrameId: nextFrameId })
+  }, [currentFrames, selectedFrameId, setSession])
 
   const imageModelGroups = useMemo(
     () =>
@@ -182,370 +170,477 @@ export function PetStudioTab(): React.JSX.Element {
     [providers]
   )
 
-  const [providerId, modelId] = fromOptionValue(selection)
-  const isGptImage = modelId.includes('gpt-image')
+  const busy = generation?.running === true || saving || loadingSource
 
-  const togglePose = (pose: PetPoseKey): void => {
-    if (gen?.running) return
-    setSelectedPoses((prev) => {
-      const next = new Set(prev)
-      if (next.has(pose)) {
-        if (next.size <= 1) return prev
-        next.delete(pose)
-      } else {
-        next.add(pose)
-      }
-      return next
-    })
+  const attachReferenceFile = (file: File | null | undefined): void => {
+    if (!file || !file.type.startsWith('image/')) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const reference = parsePetStudioReference(String(reader.result ?? ''))
+      if (reference) setSession({ referenceImage: reference })
+    }
+    reader.readAsDataURL(file)
   }
 
-  const buildConfig = (): ProviderConfig | null => {
-    const baseConfig = useProviderStore.getState().getProviderConfigById(providerId, modelId)
-    if (!baseConfig) return null
-    if (!isGptImage) return baseConfig
-    // 透明背景参数不是所有 OpenAI 兼容代理都支持；只有官方 OpenAI 可安全强制开启。
-    // 其他 Provider 仍通过姿势 Prompt 请求透明背景，并尊重其自定义 body override。
-    const body: Record<string, unknown> = {
-      ...baseConfig.requestOverrides?.body
-    }
-    if (baseConfig.providerBuiltinId === 'openai') body.background = 'transparent'
-    if (quality !== 'auto') body.quality = quality
-    return {
-      ...baseConfig,
-      requestOverrides: { ...baseConfig.requestOverrides, body }
-    }
+  const setLoadedProject = (
+    nextProject: PetStudioProject,
+    sourceValue: string,
+    saveRevision?: number
+  ): boolean => {
+    let accepted = true
+    if (saveRevision === undefined) loadProject(nextProject, sourceValue)
+    else accepted = commitSavedProject(saveRevision, nextProject, sourceValue)
+    if (!accepted) return false
+    projectRef.current = nextProject
+    // 保存可能在页面卸载后才结束，直接同步 Main，不能只依赖已卸载组件的 dirty effect。
+    void ipcClient.invoke(IPC.PET_STUDIO_SET_DIRTY, { dirty: false })
+    clearGeneration()
+    return true
   }
 
-  const generatePoses = async (poses: PetPoseKey[]): Promise<void> => {
-    if (!providerId || !modelId) {
-      toast.error(t('studio.selectModelFirst'))
+  const loadSource = async (value: string): Promise<void> => {
+    const currentSession = usePetStudioSessionStore.getState()
+    if (
+      value === currentSession.sourceSelection ||
+      generation?.running === true ||
+      currentSession.saving
+    ) {
       return
     }
-    if (!subject.trim() && !refImage) {
+
+    const revision = ++sourceLoadRevisionRef.current
+    setLoadingSource(true)
+    try {
+      const hasUnsavedChanges =
+        fingerprintPetStudioProject(currentSession.project) !== currentSession.baselineFingerprint
+      if (hasUnsavedChanges) {
+        const accepted = await confirm({
+          title: t('studio.editor.unsavedTitle'),
+          description: t('studio.editor.unsavedSwitch'),
+          confirmLabel: t('studio.editor.discardChanges'),
+          variant: 'destructive'
+        })
+        if (!accepted || revision !== sourceLoadRevisionRef.current) return
+      }
+
+      let nextProject: PetStudioProject
+      let importedModelId = ''
+      if (value === 'new') {
+        nextProject = createBlankPetStudioProject()
+      } else if (value === 'default') {
+        nextProject = createImportedPetStudioProject(DEFAULT_PET_ATLAS)
+      } else {
+        const skinId = value.startsWith('skin:') ? value.slice(5) : ''
+        const skin = skins.find((entry) => entry.id === skinId)
+        if (!skin) throw new Error(t('studio.editor.importFailed'))
+        const atlas = await resolvePetSkinAtlas(skin)
+        if (!atlas) throw new Error(t('studio.editor.importFailed'))
+        nextProject = createImportedPetStudioProject(atlas, skin)
+        importedModelId = skin.modelId ?? ''
+      }
+
+      // 迟到的读取结果只能被丢弃，不能覆盖用户随后选择的新来源。
+      if (revision !== sourceLoadRevisionRef.current) return
+      setLoadedProject(nextProject, value)
+
+      if (importedModelId) {
+        const match = imageModelGroups
+          .flatMap((group) => group.models.map((model) => [group.provider.id, model.id] as const))
+          .find(([, candidateModelId]) => candidateModelId === importedModelId)
+        if (match) {
+          setSession({ selection: toPetStudioModelSelection(match[0], match[1]) })
+        }
+      }
+    } catch (error) {
+      if (revision === sourceLoadRevisionRef.current) {
+        toast.error(error instanceof Error ? error.message : t('studio.editor.importFailed'))
+      }
+    } finally {
+      if (revision === sourceLoadRevisionRef.current) setLoadingSource(false)
+    }
+  }
+
+  const togglePose = (pose: PetPoseKey): void => {
+    if (busy || pose === 'idle') return
+    const next = new Set(usePetStudioSessionStore.getState().selectedPoses)
+    if (next.has(pose)) next.delete(pose)
+    else next.add(pose)
+    setSession({ selectedPoses: next })
+  }
+
+  const generateNewPet = (): void => {
+    if (!project.subject.trim() && !referenceImage) {
       toast.error(t('studio.subjectRequired'))
       return
     }
-
-    try {
-      await ensureProviderAuthReady(providerId)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error))
-      return
-    }
-
-    const config = buildConfig()
-    if (!config) {
-      toast.error(t('studio.selectModelFirst'))
-      return
-    }
-    const useChromaKey = config.providerBuiltinId !== 'openai'
-    const backgroundMode = useChromaKey ? 'green-screen' : 'transparent'
-
-    const controller = new AbortController()
-    abortRef.current = controller
-
-    setGen((prev) => {
-      const keepResults = prev && !prev.running ? prev.results : {}
-      const keepErrors = prev && !prev.running ? { ...prev.errors } : {}
-      for (const pose of poses) delete keepErrors[pose]
-      const selected =
-        prev && !prev.running ? Array.from(new Set([...prev.selected, ...poses])) : [...poses]
-      return {
-        running: true,
-        current: poses[0],
-        selected,
-        results: { ...keepResults },
-        errors: keepErrors,
-        startedAt: Date.now()
-      }
-    })
-
-    for (let poseIndex = 0; poseIndex < poses.length; poseIndex += 1) {
-      const pose = poses[poseIndex]
-      if (controller.signal.aborted) break
-      poseStartedAtRef.current = Date.now()
-      setGen((prev) => (prev ? { ...prev, current: pose } : prev))
-      try {
-        // With a reference image the native worker routes through the image
-        // edit endpoint; the prompt then only changes the pose.
-        const content: string | ContentBlock[] = refImage
-          ? [
-              {
-                type: 'image',
-                source: {
-                  type: 'base64',
-                  mediaType: refImage.mediaType,
-                  data: refImage.data
-                }
-              },
-              {
-                type: 'text',
-                text: buildPetPosePromptFromReference(pose, subject, backgroundMode)
-              }
-            ]
-          : buildPetPosePrompt(pose, subject, backgroundMode)
-        const messages: UnifiedMessage[] = [
-          { id: nanoid(), role: 'user', content, createdAt: Date.now() }
-        ]
-        let got: PoseResult | null = null
-        for await (const event of streamNativeOpenAIImages({
-          messages,
-          config,
-          signal: controller.signal
-        })) {
-          if (event.type === 'image_generated' && event.imageBlock?.source) {
-            got = await prepareGeneratedPose(
-              event.imageBlock.source,
-              useChromaKey,
-              poseStartedAtRef.current
-            )
-          } else if (event.type === 'image_error') {
-            throw new Error(event.imageError?.message ?? t('studio.unknownError'))
-          }
-        }
-        if (got?.filePath) {
-          const result = got
-          setGen((prev) =>
-            prev ? { ...prev, results: { ...prev.results, [pose]: result } } : prev
-          )
-        } else if (!controller.signal.aborted) {
-          setGen((prev) =>
-            prev ? { ...prev, errors: { ...prev.errors, [pose]: t('studio.emptyResult') } } : prev
-          )
-        }
-      } catch (error) {
-        if (controller.signal.aborted) break
-        const message = error instanceof Error ? error.message : String(error)
-        // 同一批次共用 Provider 与协议配置；首个请求失败后继续请求只会重复烧额度和时间。
-        // 将尚未执行的动作统一标记为相同错误，用户修正 Provider 后可一次性重试。
-        const remainingPoses = poses.slice(poseIndex)
-        setGen((prev) => {
-          if (!prev) return prev
-          const errors = { ...prev.errors }
-          for (const remainingPose of remainingPoses) errors[remainingPose] = message
-          return { ...prev, errors }
-        })
-        break
-      }
-    }
-
-    abortRef.current = null
-    setGen((prev) => (prev ? { ...prev, running: false, current: null } : prev))
+    const tasks = PET_POSE_KEYS.filter((pose) => selectedPoses.has(pose)).map(
+      (pose): PetStudioGenerationTask => ({ mode: 'new', pose })
+    )
+    void runGenerationTasks('new', tasks)
   }
 
-  // Persist the generated set as a directory under ~/.open-cowork/pets:
-  // one folder per pet, with <pose>.png files plus a pet.json metadata file.
-  const saveSkin = async (bind: boolean): Promise<void> => {
-    if (!gen || gen.running || savingSkin) return
-    const sources: Array<[PetPoseKey, string]> = []
-    for (const pose of PET_POSE_KEYS) {
-      const filePath = gen.results[pose]?.filePath
-      if (filePath) sources.push([pose, filePath])
+  const addFrames = (request: { count: number; actionDescription: string }): void => {
+    void runAppendFrames({
+      pose: selectedPose,
+      afterId: selectedFrameId ?? undefined,
+      count: request.count,
+      actionDescription: request.actionDescription
+    })
+  }
+
+  const replaceFrame = (): void => {
+    if (!selectedFrameId) return
+    void runGenerationTasks('replace', [
+      { mode: 'replace', pose: selectedPose, frameId: selectedFrameId }
+    ])
+  }
+
+  const regenerateAction = async (): Promise<void> => {
+    const frames = projectRef.current.animations[selectedPose]?.frames ?? []
+    if (frames.length === 0) return
+    const accepted = await confirm({
+      title: t('studio.editor.regenerateActionConfirmTitle'),
+      description: t('studio.editor.generationCallCount', { count: 1 }),
+      confirmLabel: t('studio.editor.startGeneration')
+    })
+    if (!accepted) return
+    void runRegenerateAction(selectedPose)
+  }
+
+  const restyleProject = async (): Promise<void> => {
+    const instruction = appearanceInstruction.trim()
+    if (!instruction) {
+      toast.error(t('studio.editor.appearanceRequired'))
+      return
     }
-    if (sources.length === 0) return
+    const currentProject = projectRef.current
+    const idleFrame = currentProject.animations.idle?.frames[0]
+    if (!idleFrame) {
+      toast.error(t('studio.idleRequired'))
+      return
+    }
+    const orderedFrames = PET_POSE_KEYS.flatMap((pose) =>
+      (currentProject.animations[pose]?.frames ?? []).map((frame) => ({ pose, frame }))
+    )
+    const accepted = await confirm({
+      title: t('studio.editor.restyleConfirmTitle'),
+      description: t('studio.editor.generationCallCount', { count: orderedFrames.length }),
+      confirmLabel: t('studio.editor.startGeneration')
+    })
+    if (!accepted) return
 
-    setSavingSkin(true)
-    try {
-      const name = skinNameDraft.trim() || subject.trim()
-      const slug =
-        name
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N}]+/gu, '-')
-          .replace(/^-+|-+$/g, '')
-          .slice(0, 24) || 'pet'
-      const dirName = `${slug}-${Date.now().toString(36)}`
-      const dirPath = `${await getPetsDir()}/${dirName}`
-      await ipcClient.invoke('fs:mkdir', { path: dirPath })
-
-      for (const [pose, source] of sources) {
-        const read = (await ipcClient.invoke('fs:read-file-binary', { path: source })) as {
-          data?: string
-          error?: string
-        } | null
-        if (!read?.data) throw new Error(read?.error ?? `failed to read ${source}`)
-        const write = (await ipcClient.invoke('fs:write-file-binary', {
-          path: `${dirPath}/${pose}.png`,
-          data: read.data
-        })) as { success?: boolean; error?: string } | null
-        if (write?.error) throw new Error(write.error)
+    const tasks: PetStudioGenerationTask[] = [
+      {
+        mode: 'identity',
+        pose: 'idle',
+        frameId: idleFrame.id,
+        appearanceInstruction: instruction
       }
-
-      await ipcClient.invoke('fs:write-file', {
-        path: `${dirPath}/pet.json`,
-        content: JSON.stringify(
-          { name, subject: subject.trim(), modelId, createdAt: Date.now() },
-          null,
-          2
-        )
+    ]
+    let previousFrameId = idleFrame.id
+    for (const { pose, frame } of orderedFrames) {
+      if (frame.id === idleFrame.id) continue
+      tasks.push({
+        mode: 'restyle',
+        pose,
+        frameId: frame.id,
+        previousFrameId,
+        appearanceInstruction: instruction
       })
+      previousFrameId = frame.id
+    }
+    void runGenerationTasks('restyle', tasks)
+  }
+
+  const discardChanges = async (): Promise<void> => {
+    if (!dirty) return
+    const accepted = await confirm({
+      title: t('studio.editor.unsavedTitle'),
+      description: t('studio.editor.unsavedDiscard'),
+      confirmLabel: t('studio.editor.discardChanges'),
+      variant: 'destructive'
+    })
+    if (accepted) setLoadedProject(baselineProject, sourceSelection)
+  }
+
+  const saveProject = async (mode: 'update' | 'copy', bind: boolean): Promise<void> => {
+    if (busy) return
+    const currentProject = projectRef.current
+    if (!currentProject.animations.idle?.frames.length) {
+      toast.error(t('studio.idleRequired'))
+      return
+    }
+    if (mode === 'update' && !currentProject.source.canUpdate) return
+
+    const saveRevision = beginSave()
+    if (saveRevision === null) return
+    try {
+      const now = Date.now()
+      const name = currentProject.name.trim() || currentProject.subject.trim() || 'Pet'
+      const dirName =
+        mode === 'update' ? currentProject.source.skinId! : createSkinDirName(name)
+      const outputDir =
+        mode === 'update'
+          ? currentProject.source.skinPath!
+          : `${await getPetsDir()}/${dirName}`
+      const animations = toPetAtlasPackAnimations(currentProject)
+      const requiresSourceAtlas = Object.values(animations).some((animation) =>
+        animation?.frames.some((frame) => frame.kind === 'atlas')
+      )
+      let sourceAtlas: PetAtlasSourceAtlas | undefined
+      if (currentProject.source.atlas && requiresSourceAtlas) {
+        // 副本读取工程内已缓存的 atlas，来源目录即使被用户删除也不影响草稿另存。
+        // 原地更新仍优先读取磁盘活动槽，避免通过 IPC 重传整张大图。
+        sourceAtlas =
+          mode === 'update' && currentProject.source.kind === 'skin'
+            ? {
+                kind: 'file',
+                path: currentProject.source.atlasPath!,
+                manifest: currentProject.source.atlas.manifest
+              }
+            : {
+                kind: 'base64',
+                data: currentProject.source.atlas.src,
+                manifest: currentProject.source.atlas.manifest
+              }
+      }
+      const packed = (await ipcClient.invoke(IPC.IMAGE_PET_ATLAS_PACK, {
+        outputDir,
+        metadata: {
+          name,
+          subject: currentProject.subject.trim(),
+          modelId: modelId || currentProject.modelId,
+          createdAt: mode === 'update' ? (currentProject.createdAt ?? now) : now,
+          updatedAt: now,
+          spriteNormalizationVersion: 1
+        },
+        sourceAtlas,
+        animations
+      })) as PetAtlasPackResponse | null
+      if (!packed?.manifest || packed.error) {
+        throw new Error(packed?.error ?? 'Pet atlas packer did not return a manifest.')
+      }
 
       const skinStore = usePetSkinStore.getState()
       await skinStore.scan()
+      const savedSkin = usePetSkinStore.getState().skins.find((skin) => skin.id === dirName)
+      if (!savedSkin) throw new Error('Saved pet atlas was not found after scanning.')
+      const savedAtlas = await resolvePetSkinAtlas(savedSkin)
+      if (!savedAtlas) throw new Error('Saved pet atlas could not be reloaded.')
+      const committed = setLoadedProject(
+        createImportedPetStudioProject(savedAtlas, savedSkin),
+        `skin:${dirName}`,
+        saveRevision
+      )
+      if (!committed) return
       if (bind) skinStore.setActiveSkin(dirName)
       void ipcClient.invoke('pet:sync', {
         kind: 'skin',
         payload: { activeSkinId: usePetSkinStore.getState().activeSkinId }
       })
-      setGen(null)
-      setSkinNameDraft('')
       toast.success(t(bind ? 'studio.savedAndBound' : 'studio.saved'))
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error))
     } finally {
-      setSavingSkin(false)
+      finishSave(saveRevision)
     }
   }
 
-  const doneCount = gen ? Object.keys(gen.results).length : 0
-  const failedPoses = gen ? (Object.keys(gen.errors) as PetPoseKey[]) : []
-  const processedCount = doneCount + failedPoses.length
-  const totalCount = gen?.selected.length ?? 0
-  const progressPct = totalCount > 0 ? Math.round((processedCount / totalCount) * 100) : 0
-
-  // The preview mirrors the pose selection until a run starts, then it
-  // tracks that run's pose set (in canonical pose order either way).
-  const displayPoses = gen
-    ? PET_POSE_KEYS.filter((pose) => gen.selected.includes(pose))
-    : PET_POSE_KEYS.filter((pose) => selectedPoses.has(pose))
+  const existingFrameCount = PET_POSE_KEYS.reduce(
+    (total, pose) => total + (project.animations[pose]?.frames.length ?? 0),
+    0
+  )
+  const progress = generation
+    ? Math.round((generation.completed / Math.max(1, generation.total)) * 100)
+    : 0
 
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">{t('studio.desc')}</p>
 
-      {imageModelGroups.length === 0 ? (
-        <p className="rounded-md border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground">
-          {t('studio.noImageModels')}
-        </p>
-      ) : (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-          {/* Left: generation parameters */}
-          <aside className="w-full space-y-3 lg:w-72 lg:shrink-0">
-            <section className="space-y-2 rounded-lg border border-border/60 bg-muted/30 p-3">
-              <p className="text-xs font-medium">{t('studio.stepModel')}</p>
-              <Select value={selection} onValueChange={setSelection} disabled={gen?.running}>
-                <SelectTrigger className="h-8 w-full text-xs">
-                  <SelectValue placeholder={t('studio.modelPlaceholder')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {imageModelGroups.map((group) => (
-                    <SelectGroup key={group.provider.id}>
-                      <SelectLabel className="text-[11px] font-normal text-muted-foreground">
-                        {group.provider.name}
-                      </SelectLabel>
-                      {group.models.map((model) => (
-                        <SelectItem
-                          key={toOptionValue(group.provider.id, model.id)}
-                          value={toOptionValue(group.provider.id, model.id)}
-                          className="pl-6 text-xs"
-                        >
-                          {model.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  ))}
-                </SelectContent>
-              </Select>
-              {isGptImage ? (
+      <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <aside className="space-y-3">
+          <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+            <p className="text-xs font-medium">{t('studio.editor.source')}</p>
+            <Select
+              value={sourceSelection}
+              onValueChange={(value) => void loadSource(value)}
+              disabled={busy}
+            >
+              <SelectTrigger className="h-8 w-full text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="new" className="text-xs">
+                  {t('studio.editor.newPet')}
+                </SelectItem>
+                <SelectItem value="default" className="text-xs">
+                  {t('studio.defaultSkin')}
+                </SelectItem>
+                {skins.length > 0 ? (
+                  <SelectGroup>
+                    <SelectLabel className="text-[11px] font-normal text-muted-foreground">
+                      {t('studio.skins')}
+                    </SelectLabel>
+                    {skins.map((skin) => (
+                      <SelectItem key={skin.id} value={`skin:${skin.id}`} className="text-xs">
+                        {skin.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ) : null}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              {t(
+                project.source.kind === 'new'
+                  ? 'studio.editor.newPetHint'
+                  : project.source.canUpdate
+                    ? 'studio.editor.customImportHint'
+                    : 'studio.editor.builtinImportHint'
+              )}
+            </p>
+          </section>
+
+          <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+            <p className="text-xs font-medium">{t('studio.stepModel')}</p>
+            {imageModelGroups.length > 0 ? (
+              <>
                 <Select
-                  value={quality}
-                  onValueChange={(v) => setQuality(v as ImageQuality)}
-                  disabled={gen?.running}
+                  value={selection}
+                  onValueChange={(selection) => setSession({ selection })}
+                  disabled={busy}
                 >
                   <SelectTrigger className="h-8 w-full text-xs">
-                    <SelectValue />
+                    <SelectValue placeholder={t('studio.modelPlaceholder')} />
                   </SelectTrigger>
                   <SelectContent>
-                    {(['auto', 'high', 'medium', 'low'] as const).map((q) => (
-                      <SelectItem key={q} value={q} className="text-xs">
-                        {t(`studio.quality.${q}`)}
-                      </SelectItem>
+                    {imageModelGroups.map((group) => (
+                      <SelectGroup key={group.provider.id}>
+                        <SelectLabel className="text-[11px] font-normal text-muted-foreground">
+                          {group.provider.name}
+                        </SelectLabel>
+                        {group.models.map((model) => (
+                          <SelectItem
+                            key={toPetStudioModelSelection(group.provider.id, model.id)}
+                            value={toPetStudioModelSelection(group.provider.id, model.id)}
+                            className="pl-6 text-xs"
+                          >
+                            {model.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     ))}
                   </SelectContent>
                 </Select>
-              ) : null}
-            </section>
+                {isGptImage ? (
+                  <Select
+                    value={quality}
+                    onValueChange={(value) =>
+                      setSession({ quality: value as PetStudioImageQuality })
+                    }
+                    disabled={busy}
+                  >
+                    <SelectTrigger className="h-8 w-full text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(['auto', 'high', 'medium', 'low'] as const).map((value) => (
+                        <SelectItem key={value} value={value} className="text-xs">
+                          {t(`studio.quality.${value}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                {t('studio.noImageModels')}
+              </p>
+            )}
+          </section>
 
-            <section className="space-y-2 rounded-lg border border-border/60 bg-muted/30 p-3">
-              <p className="text-xs font-medium">{t('studio.stepSubject')}</p>
-              <Textarea
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder={t('studio.subjectPlaceholder')}
-                disabled={gen?.running}
-                rows={3}
-                className="resize-none text-sm"
-              />
+          <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+            <p className="text-xs font-medium">{t('studio.editor.metadata')}</p>
+            <Input
+              value={project.name}
+              onChange={(event) => dispatchProject({ type: 'set-name', name: event.target.value })}
+              placeholder={t('studio.skinNamePlaceholder')}
+              maxLength={30}
+              disabled={busy}
+              className="h-8 text-sm"
+            />
+            <Textarea
+              value={project.subject}
+              onChange={(event) =>
+                dispatchProject({ type: 'set-subject', subject: event.target.value })
+              }
+              placeholder={t('studio.subjectPlaceholder')}
+              rows={3}
+              disabled={busy}
+              className="resize-none text-sm"
+            />
+          </section>
+
+          {project.source.kind === 'new' ? (
+            <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
               <input
-                ref={refFileRef}
+                ref={referenceFileRef}
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={(e) => {
-                  attachReferenceFile(e.target.files?.[0])
-                  e.target.value = ''
+                onChange={(event) => {
+                  attachReferenceFile(event.target.files?.[0])
+                  event.target.value = ''
                 }}
               />
-              {refImage ? (
-                <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-background/60 p-1.5">
+              {referenceImage ? (
+                <div className="flex items-center gap-2">
                   <img
-                    src={refImage.preview}
+                    src={referenceImage.preview}
                     alt=""
                     className="size-12 rounded-md object-contain"
                   />
                   <span className="min-w-0 flex-1 text-[11px] text-muted-foreground">
                     {t('studio.referenceActive')}
                   </span>
-                  <button
+                  <Button
                     type="button"
-                    disabled={gen?.running}
-                    onClick={() => setRefImage(null)}
-                    className="rounded-md p-1 text-muted-foreground hover:text-foreground"
+                    size="icon-xs"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => setSession({ referenceImage: null })}
                   >
-                    <X className="size-3.5" />
-                  </button>
+                    <X />
+                  </Button>
                 </div>
               ) : (
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs"
-                  disabled={gen?.running}
-                  onClick={() => refFileRef.current?.click()}
+                  className="w-full"
+                  disabled={busy}
+                  onClick={() => referenceFileRef.current?.click()}
                 >
-                  <ImagePlus className="mr-1 size-3" />
+                  <ImagePlus className="size-3.5" />
                   {t('studio.uploadReference')}
                 </Button>
               )}
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                {refImage ? t('studio.referenceHint') : t('studio.subjectHint')}
-              </p>
-            </section>
-
-            <section className="space-y-2 rounded-lg border border-border/60 bg-muted/30 p-3">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium">{t('studio.stepPoses')}</p>
-                <button
-                  type="button"
-                  disabled={gen?.running}
-                  onClick={() => setSelectedPoses(new Set(PET_POSE_KEYS))}
-                  className="text-[11px] text-primary hover:underline"
-                >
-                  {t('studio.selectAll')}
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1">
                 {PET_POSE_KEYS.map((pose) => {
                   const active = selectedPoses.has(pose)
                   return (
                     <button
                       key={pose}
                       type="button"
-                      disabled={gen?.running}
+                      disabled={busy || pose === 'idle'}
                       onClick={() => togglePose(pose)}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                      className={`rounded-full border px-2 py-1 text-[10px] transition-colors ${
                         active
-                          ? 'border-primary/50 bg-primary/15 text-primary'
-                          : 'border-border/70 text-muted-foreground hover:bg-accent'
+                          ? 'border-primary/50 bg-primary/10 text-primary'
+                          : 'border-border/70 text-muted-foreground'
                       }`}
                     >
                       {t(`poses.${pose}`)}
@@ -553,204 +648,214 @@ export function PetStudioTab(): React.JSX.Element {
                   )
                 })}
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                {t('studio.posesSelected', {
-                  count: selectedPoses.size,
-                  total: PET_POSE_KEYS.length
-                })}
-              </p>
+              <Button
+                type="button"
+                size="sm"
+                className="w-full"
+                disabled={busy}
+                onClick={generateNewPet}
+              >
+                <Wand2 className="size-3.5" />
+                {t('studio.generate')}
+              </Button>
             </section>
+          ) : null}
 
-            <div className="space-y-2">
-              {gen?.running ? (
-                <>
-                  <Button size="sm" variant="secondary" className="h-8 w-full" disabled>
-                    <Loader2 className="mr-1 size-3.5 animate-spin" />
-                    {t('studio.generating', { done: processedCount, total: totalCount })}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-8 w-full"
-                    onClick={() => abortRef.current?.abort()}
-                  >
-                    {t('studio.cancel')}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    size="sm"
-                    className="h-8 w-full"
-                    onClick={() => void generatePoses(Array.from(selectedPoses))}
-                  >
-                    <Wand2 className="mr-1 size-3.5" />
-                    {t('studio.generate')}
-                  </Button>
-                  {failedPoses.length > 0 ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="h-8 w-full"
-                      onClick={() => void generatePoses(failedPoses)}
-                    >
-                      <RotateCcw className="mr-1 size-3.5" />
-                      {t('studio.retryFailed', { count: failedPoses.length })}
-                    </Button>
-                  ) : null}
-                </>
-              )}
-            </div>
-          </aside>
+          {project.source.kind !== 'new' || existingFrameCount > 0 ? (
+            <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+              <p className="text-xs font-medium">{t('studio.editor.appearanceChange')}</p>
+              <Textarea
+                value={appearanceInstruction}
+                onChange={(event) =>
+                  setSession({ appearanceInstruction: event.target.value })
+                }
+                placeholder={t('studio.editor.appearancePlaceholder')}
+                rows={3}
+                disabled={busy}
+                className="resize-none text-sm"
+              />
+              <Button
+                type="button"
+                size="sm"
+                className="w-full"
+                disabled={busy || existingFrameCount === 0}
+                onClick={() => void restyleProject()}
+              >
+                <Sparkles className="size-3.5" />
+                {t('studio.editor.restyleAll')}
+              </Button>
+            </section>
+          ) : null}
 
-          {/* Right: live generation preview */}
-          <section className="min-w-0 flex-1 space-y-3 rounded-lg border border-border/60 bg-muted/30 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">{t('studio.previewTitle')}</p>
-              <span className="text-[11px] tabular-nums text-muted-foreground">
-                {gen?.running
-                  ? `${t('studio.generating', { done: processedCount, total: totalCount })} · ` +
-                    t('studio.elapsed', { time: formatElapsed(Date.now() - gen.startedAt) })
-                  : gen
-                    ? t('studio.previewDone', { done: doneCount, total: totalCount })
-                    : t('studio.posesSelected', {
-                        count: selectedPoses.size,
-                        total: PET_POSE_KEYS.length
-                      })}
-              </span>
-            </div>
-
-            {gen ? (
+          {generation ? (
+            <section className="space-y-2 rounded-md border border-border/60 p-3">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="truncate text-muted-foreground">
+                  {generation.running
+                    ? t('studio.generatingPose', {
+                        pose: t(`poses.${generation.currentPose ?? selectedPose}`)
+                      })
+                    : generation.error
+                      ? t('studio.editor.generationStopped')
+                      : t('studio.previewDone', {
+                          done: generation.completed,
+                          total: generation.total
+                        })}
+                </span>
+                <span className="shrink-0 tabular-nums text-muted-foreground">
+                  {generation.completed}/{generation.total}
+                  {generation.running
+                    ? ` · ${formatElapsed(Date.now() - generation.startedAt)}`
+                    : ''}
+                </span>
+              </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full bg-primary transition-all"
-                  style={{ width: `${progressPct}%` }}
+                  className="h-full bg-primary transition-[width]"
+                  style={{ width: `${progress}%` }}
                 />
               </div>
-            ) : (
-              <p className="text-[11px] text-muted-foreground">{t('studio.previewEmpty')}</p>
-            )}
+              {generation.error ? (
+                <p className="line-clamp-3 text-[11px] text-destructive" title={generation.error}>
+                  {generation.error}
+                </p>
+              ) : null}
+              {generation.running ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={cancelGeneration}
+                >
+                  {t('studio.cancel')}
+                </Button>
+              ) : generation.retry ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => void retryGeneration()}
+                >
+                  <RotateCcw className="size-3.5" />
+                  {t('studio.editor.retryRemaining', {
+                    count:
+                      generation.retry.type === 'tasks'
+                        ? generation.retry.tasks.length
+                        : generation.retry.request.frameCount
+                  })}
+                </Button>
+              ) : null}
+            </section>
+          ) : null}
+        </aside>
 
-            {/* The pose grid scrolls on its own so the header, progress bar
-                and save controls stay visible. */}
-            <div className="max-h-[56vh] overflow-y-auto pr-1">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-4">
-                {displayPoses.map((pose) => {
-                  const result = gen?.results[pose]
-                  const error = gen?.errors[pose]
-                  const isCurrent = gen?.running && gen.current === pose
-                  return (
-                    <div
-                      key={pose}
-                      className={`group relative flex flex-col rounded-lg border p-2 ${
-                        error
-                          ? 'border-red-400/40 bg-red-400/5'
-                          : 'border-border/60 bg-background/60'
-                      }`}
-                    >
-                      <div className="flex aspect-square w-full items-center justify-center overflow-hidden">
-                        {result?.dataUrl ? (
-                          <img
-                            src={result.dataUrl}
-                            alt={pose}
-                            className="max-h-full max-w-full object-contain"
-                          />
-                        ) : isCurrent ? (
-                          <div className="flex flex-col items-center gap-1">
-                            <Loader2 className="size-5 animate-spin text-muted-foreground" />
-                            <span className="text-[10px] tabular-nums text-muted-foreground">
-                              {formatElapsed(Date.now() - poseStartedAtRef.current)}
-                            </span>
-                          </div>
-                        ) : error ? (
-                          <X className="size-5 text-red-400" />
-                        ) : (
-                          <PawPrint className="size-5 text-muted-foreground/30" />
-                        )}
-                      </div>
-                      <div className="mt-1 flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
-                        <span>{t(`poses.${pose}`)}</span>
-                        {result?.ms ? (
-                          <span className="tabular-nums">{Math.round(result.ms / 1000)}s</span>
-                        ) : null}
-                      </div>
-                      {error ? (
-                        <span
-                          className="line-clamp-2 w-full text-center text-[10px] leading-tight text-red-400"
-                          title={error}
-                        >
-                          {error}
-                        </span>
-                      ) : null}
-                      {gen && !gen.running && (result || error) ? (
-                        <button
-                          type="button"
-                          title={t('studio.retryPose')}
-                          onClick={() => void generatePoses([pose])}
-                          className="absolute right-1.5 top-1.5 hidden rounded-md bg-background/90 p-1 text-muted-foreground shadow group-hover:block hover:text-foreground"
-                        >
-                          <RotateCcw className="size-3" />
-                        </button>
-                      ) : null}
-                    </div>
-                  )
-                })}
-              </div>
+        <section className="min-w-0 space-y-4">
+          <div className="flex gap-1 overflow-x-auto border-b border-border/60 pb-2">
+            {PET_POSE_KEYS.map((pose) => {
+              const count = project.animations[pose]?.frames.length ?? 0
+              const active = pose === selectedPose
+              return (
+                <button
+                  key={pose}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setSession({
+                      selectedPose: pose,
+                      selectedFrameId: project.animations[pose]?.frames[0]?.id ?? null
+                    })
+                  }}
+                  className={`flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors ${
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                  }`}
+                >
+                  {t(`poses.${pose}`)}
+                  <span className="tabular-nums opacity-70">{count}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <PetActionTimeline
+            project={project}
+            pose={selectedPose}
+            selectedFrameId={selectedFrameId}
+            busy={busy}
+            activeFrameId={generation?.running ? generation.currentFrameId : null}
+            dispatch={dispatchProject}
+            onSelectFrame={(selectedFrameId) => setSession({ selectedFrameId })}
+            onAddFrames={addFrames}
+            onReplaceFrame={replaceFrame}
+            onRegenerateAction={() => void regenerateAction()}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              {dirty ? (
+                <span>{t('studio.editor.unsaved')}</span>
+              ) : (
+                <span className="flex items-center gap-1 text-emerald-500">
+                  <Check className="size-3.5" />
+                  {t('studio.editor.savedState')}
+                </span>
+              )}
+              <span>{t('studio.editor.totalFrames', { count: existingFrameCount })}</span>
             </div>
-
-            {gen && !gen.running ? (
-              <div className="space-y-2 border-t border-border/60 pt-3">
-                {failedPoses.length > 0 ? (
-                  <p className="text-xs text-amber-500">{t('studio.partialWarning')}</p>
-                ) : null}
-                {doneCount > 0 ? (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <Input
-                      value={skinNameDraft}
-                      onChange={(e) => setSkinNameDraft(e.target.value)}
-                      placeholder={t('studio.skinNamePlaceholder')}
-                      maxLength={30}
-                      className="h-8 max-w-52 text-sm"
-                    />
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        className="h-8"
-                        disabled={savingSkin}
-                        onClick={() => void saveSkin(true)}
-                      >
-                        <Check className="mr-1 size-3.5" />
-                        {t('studio.saveBind')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="h-8"
-                        disabled={savingSkin}
-                        onClick={() => void saveSkin(false)}
-                      >
-                        {t('studio.saveOnly')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-8"
-                        onClick={() => setGen(null)}
-                      >
-                        {t('studio.discard')}
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button size="sm" variant="ghost" className="h-8" onClick={() => setGen(null)}>
-                    {t('studio.discard')}
-                  </Button>
-                )}
-              </div>
-            ) : null}
-          </section>
-        </div>
-      )}
+            <div className="flex flex-wrap items-center gap-2">
+              {dirty ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => void discardChanges()}
+                >
+                  {t('studio.discard')}
+                </Button>
+              ) : null}
+              {project.source.canUpdate ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy || !project.animations.idle?.frames.length}
+                  onClick={() => void saveProject('update', false)}
+                >
+                  {saving ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Save className="size-3.5" />
+                  )}
+                  {t('studio.editor.updateOriginal')}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant={project.source.canUpdate ? 'secondary' : 'default'}
+                disabled={busy || !project.animations.idle?.frames.length}
+                onClick={() => void saveProject('copy', false)}
+              >
+                <Copy className="size-3.5" />
+                {t('studio.editor.saveCopy')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={busy || !project.animations.idle?.frames.length}
+                onClick={() => void saveProject('copy', true)}
+              >
+                <PawPrint className="size-3.5" />
+                {t('studio.editor.saveCopyAndUse')}
+              </Button>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

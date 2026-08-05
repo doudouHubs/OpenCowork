@@ -131,6 +131,7 @@ export function TitleBar({
     !drawPageOpen &&
     !translatePageOpen &&
     !tasksPageOpen
+  const isHomeSurface = chatSurfaceActive && chatView === 'home'
   const showInspectorToggle = chatSurfaceActive && chatView === 'session'
   const showSessionHeaderContext =
     chatSurfaceActive && chatView === 'session' && activeSessionId !== null
@@ -165,6 +166,7 @@ export function TitleBar({
     <header
       className={cn(
         'workspace-titlebar-surface workspace-main-titlebar titlebar-drag relative flex h-12 w-full shrink-0 items-center gap-3 overflow-hidden px-3',
+        isHomeSurface && 'workspace-main-titlebar--home',
         isMac && insetForMacTrafficLights ? 'pl-[104px]' : '',
         !isMac && showWindowControls ? 'pr-[132px]' : ''
       )}

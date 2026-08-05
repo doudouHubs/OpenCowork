@@ -1,9 +1,12 @@
-import defaultPetIdleReference from '@renderer/assets/pet/capy-idle.png?inline'
 import {
   generateNativeOpenAIImage,
   type NativeImageReference
 } from '@renderer/lib/api/openai-images-provider'
-import { ipcClient } from '@renderer/lib/ipc/ipc-client'
+import {
+  DEFAULT_PET_ATLAS,
+  extractPetAtlasFrameDataUrl,
+  resolvePetSkinAtlas
+} from './pet-atlas-runtime'
 import { usePetSkinStore } from '@renderer/stores/pet-skin-store'
 import { useProviderStore } from '@renderer/stores/provider-store'
 import type { PetDreamResult } from './pet-proactive'
@@ -14,33 +17,15 @@ async function resolveCurrentPetReference(): Promise<NativeImageReference | null
   // 未水合时无法判断 null 是“默认皮肤”还是“配置尚未回来”，严格模式只能暂缓绘图。
   if (!usePetSkinStore.persist.hasHydrated()) return null
   const { activeSkinId, skins } = usePetSkinStore.getState()
-  if (!activeSkinId) {
-    // ?inline 保证开发与打包环境都能把内置形象直接交给 Native Worker，不依赖 file:// 读取。
-    return defaultPetIdleReference.startsWith('data:')
-      ? { dataUrl: defaultPetIdleReference, mediaType: 'image/png' }
-      : null
-  }
+  const skin = activeSkinId
+    ? skins.find((candidate) => candidate.id === activeSkinId)
+    : undefined
+  const atlas = activeSkinId ? (skin ? await resolvePetSkinAtlas(skin) : null) : DEFAULT_PET_ATLAS
+  if (!atlas) return null
 
-  const skin = skins.find((candidate) => candidate.id === activeSkinId)
-  if (!skin) return null
-  // idle 最适合识别完整外形；不完整皮肤依次退到 sleep 和其他真实姿势，绝不换成默认角色。
-  const referencePath =
-    skin.poses.idle ?? skin.poses.sleep ?? Object.values(skin.poses).find(Boolean)
-  if (!referencePath) return null
-
-  try {
-    const result = (await ipcClient.invoke('fs:read-file-binary', {
-      path: referencePath
-    })) as { data?: string; error?: string } | null
-    if (!result?.data) return null
-    const reference = {
-      dataUrl: `data:image/png;base64,${result.data}`,
-      mediaType: 'image/png'
-    } satisfies NativeImageReference
-    return reference
-  } catch {
-    return null
-  }
+  // 图片模型只接收 idle 单帧，整张 atlas 既浪费上下文，也会把其他动作误当成角色设定。
+  const dataUrl = await extractPetAtlasFrameDataUrl(atlas, 'idle')
+  return dataUrl ? ({ dataUrl, mediaType: 'image/png' } satisfies NativeImageReference) : null
 }
 
 function buildPetDreamImagePrompt(dream: PetDreamResult): string {
@@ -90,6 +75,7 @@ export async function drawPetDream(
       config,
       signal: controller.signal,
       purpose: 'pet-dream',
+      dreamText: dream.dream,
       ...(referenceImage ? { referenceImage } : {})
     })
     return image.source.filePath ?? null

@@ -190,7 +190,18 @@
     "poseCount": "{{count}} Posen",
     "openFolder": "Ordner öffnen",
     "refresh": "Aktualisieren",
-    "dropHint": "Jeder Unterordner von ~/.open-cowork/pets ist ein Haustier. Lege einen Ordner mit Posenbildern namens idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png ab (jede Teilmenge funktioniert — fehlende Posen fallen auf das Standard-Capybara zurück). Eine optionale pet.json kann den Anzeigenamen festlegen."
+    "idleRequired": "Die idle-Pose muss vor dem Speichern erstellt werden",
+    "dropHint": "Jeder Unterordner von ~/.open-cowork/pets ist ein Haustier und muss atlas.png sowie pet.json enthalten. Das Manifest muss eine idle-Animation definieren; jede Aktion unterstützt bis zu 8 Frames, fehlende Aktionen verwenden die idle-Animation dieses Haustiers.",
+    "editor": {
+      "addFrame": "KI-Frames hinzufügen",
+      "addFramesTitle": "Animationsframes hinzufügen",
+      "addFramesSummary": "{{pose}} · Bis zu {{max}} Frames hinzufügen",
+      "actionDescription": "Aktionsbeschreibung",
+      "actionDescriptionPlaceholder": "Zum Beispiel: mit leichtem Wippen vorwärtstraben und nahtlos loopen",
+      "addFrameCount": "Anzahl neuer Frames",
+      "generateFrames": "{{count}} Frames erzeugen",
+      "invalidFrameCount": "Die Frame-Anzahl muss zwischen 1 und {{max}} liegen"
+    }
   },
   "poses": {
     "idle": "Ruhen",

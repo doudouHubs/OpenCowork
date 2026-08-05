@@ -1,7 +1,8 @@
 import { app, BrowserWindow, powerMonitor, screen } from 'electron'
 import { join } from 'path'
 import { homedir } from 'os'
-import { cp, mkdir, readdir, stat } from 'fs/promises'
+import { cp, mkdir, readFile, readdir, rm, stat } from 'fs/promises'
+import { PET_POSE_KEYS } from '../../shared/pet-atlas'
 import { registerMessagePackHandler } from './messagepack-handler'
 import { safeSendMessagePackToAllWindows } from '../window-ipc'
 import { recordPetChatDiagnostic } from '../pet-chat-diagnostics'
@@ -125,6 +126,15 @@ async function streamChatTts(
 let petWindow: BrowserWindow | null = null
 let deps: PetWindowDeps | null = null
 let opening = false
+let petStudioDirty = false
+
+export function isPetStudioDirty(): boolean {
+  return petStudioDirty
+}
+
+export function clearPetStudioDirty(): void {
+  petStudioDirty = false
+}
 
 export function isPetWindowOpen(): boolean {
   return !!petWindow && !petWindow.isDestroyed()
@@ -258,12 +268,19 @@ function getBundledPetDirCandidates(): string[] {
   ]
 }
 
+async function readPetAssetVersion(path: string): Promise<number> {
+  try {
+    const raw = (await readFile(path, 'utf8')).replace(/^\uFEFF/, '')
+    const parsed = JSON.parse(raw) as { assetVersion?: unknown }
+    return typeof parsed.assetVersion === 'number' ? parsed.assetVersion : 0
+  } catch {
+    return 0
+  }
+}
+
 /**
- * Install/repair bundled pets into ~/.open-cowork/pets. File-level
- * fill-missing semantics: files the user already has are never overwritten,
- * but files absent from an installed pet (older app version, interrupted
- * install) are copied in. (The default capybara ships in renderer assets and
- * is not part of this.)
+ * 安装或修复内置皮肤。只有资源版本升级时才整体替换内置 atlas；普通启动仍保持补缺语义，
+ * 不会对用户生成的皮肤执行扫描、裁剪或重新打包。
  */
 export async function installBuiltinPets(): Promise<void> {
   try {
@@ -287,8 +304,18 @@ export async function installBuiltinPets(): Promise<void> {
         const targetDir = join(targetRoot, entry)
         await mkdir(targetDir, { recursive: true })
 
+        const sourceVersion = await readPetAssetVersion(join(source, 'pet.json'))
+        const targetVersion = await readPetAssetVersion(join(targetDir, 'pet.json'))
+        const upgradingAtlas = sourceVersion > targetVersion
+
         let installed = 0
-        for (const file of await readdir(source)) {
+        const files = (await readdir(source)).sort((left, right) => {
+          // atlas 必须先落盘，pet.json 最后提交，避免扫描器短暂读到一个缺图 manifest。
+          if (left === 'pet.json') return 1
+          if (right === 'pet.json') return -1
+          return left.localeCompare(right)
+        })
+        for (const file of files) {
           const sourceFile = join(source, file)
           try {
             if (!(await stat(sourceFile)).isFile()) continue
@@ -296,14 +323,24 @@ export async function installBuiltinPets(): Promise<void> {
             continue
           }
           const targetFile = join(targetDir, file)
-          try {
-            await stat(targetFile)
-            continue // user's copy wins
-          } catch {
-            // missing: fill in
+          if (!upgradingAtlas) {
+            try {
+              await stat(targetFile)
+              continue
+            } catch {
+              // 缺失文件按内置资源补齐。
+            }
           }
-          await cp(sourceFile, targetFile)
+          await cp(sourceFile, targetFile, { force: upgradingAtlas })
           installed++
+        }
+        if (upgradingAtlas) {
+          // 内置 atlas 升级成功后清理旧版独立动作图；自定义皮肤不经过这条路径。
+          await Promise.all(
+            PET_POSE_KEYS.map((pose) =>
+              rm(join(targetDir, `${pose}.png`), { force: true }).catch(() => undefined)
+            )
+          )
         }
         if (installed > 0) {
           console.log(`[Pet] Installed built-in pet files: ${entry} (+${installed})`)
@@ -416,6 +453,11 @@ export function registerPetHandlers(petDeps: PetWindowDeps): void {
   registerMessagePackHandler<void>('pet:open-studio', () => {
     deps?.showMainWindow()
     safeSendMessagePackToAllWindows('pet:sync-event', { kind: 'open-studio' })
+  })
+
+  registerMessagePackHandler<{ dirty?: boolean }>('pet-studio:set-dirty', (args) => {
+    petStudioDirty = args?.dirty === true
+    return { dirty: petStudioDirty }
   })
 
   // Pet experience ledger. The main process is the single writer so that

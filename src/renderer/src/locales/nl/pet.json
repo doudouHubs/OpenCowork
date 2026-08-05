@@ -190,7 +190,18 @@
     "poseCount": "{{count}} poses",
     "openFolder": "Map openen",
     "refresh": "Verversen",
-    "dropHint": "Elke submap van ~/.open-cowork/pets is één huisdier. Sleep een map naartoe met poseafbeeldingen genaamd idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (elke subset werkt — ontbrekende poses vallen terug op de standaardcapibara). Een optioneel pet.json-bestand kan de weergavenaam instellen."
+    "idleRequired": "De idle-houding is vereist voordat je deze skin kunt opslaan",
+    "dropHint": "Elke submap van ~/.open-cowork/pets is één huisdier en moet atlas.png plus pet.json bevatten. Het manifest moet een idle-animatie definiëren; elke actie ondersteunt maximaal 8 frames en ontbrekende acties gebruiken de idle van dit huisdier.",
+    "editor": {
+      "addFrame": "AI-frames toevoegen",
+      "addFramesTitle": "Animatieframes toevoegen",
+      "addFramesSummary": "{{pose}} · Voeg maximaal {{max}} frames toe",
+      "actionDescription": "Actiebeschrijving",
+      "actionDescriptionPlaceholder": "Bijvoorbeeld: vooruit draven met een lichte vering en een vloeiende lus",
+      "addFrameCount": "Aantal nieuwe frames",
+      "generateFrames": "{{count}} frames genereren",
+      "invalidFrameCount": "Het aantal frames moet tussen 1 en {{max}} liggen"
+    }
   },
   "poses": {
     "idle": "Niets doen",

@@ -72,9 +72,13 @@ import {
   registerPetHandlers,
   togglePetWindow,
   openPetWindowOnStartupIfEnabled,
-  installBuiltinPets
+  installBuiltinPets,
+  isPetStudioDirty,
+  clearPetStudioDirty
 } from './ipc/pet-handlers'
 import { registerPetSpriteNormalizationHandlers } from './ipc/pet-sprite-normalization-handlers'
+import { registerPetAtlasHandlers } from './ipc/pet-atlas-handlers'
+import { registerPetActionSheetHandlers } from './ipc/pet-action-sheet-handlers'
 import { registerScreenshotHandlers } from './ipc/screenshot-handlers'
 import { registerWebSearchHandlers } from './ipc/web-search-handlers'
 import { registerBrowserHandlers } from './ipc/browser-handlers'
@@ -142,8 +146,9 @@ function ensureGlobalMemoryHome(): string {
 
 const GENERATED_IMAGES_DIR = 'open-cowork'
 const GENERATED_IMAGES_SUBDIR = 'image'
-const PET_DREAM_IMAGES_SUBDIR = 'pet-dreams'
+const PET_DREAM_ARCHIVE_SUBDIR = 'pet-dreams'
 const PET_DREAM_IMAGE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
+const PET_DREAM_TEXT_MAX_BYTES = 64 * 1024
 const MACOS_SHELL_ENV_TIMEOUT_MS = 4000
 const USAGE_EVENTS_STARTUP_CLEANUP_DELAY_MS = 5000
 const USAGE_EVENTS_CLEANUP_INTERVAL_MS = 30 * 60 * 1000
@@ -284,12 +289,11 @@ async function syncMacOSShellEnvironment(): Promise<void> {
 type GeneratedImagePurpose = 'pet-dream'
 
 function getGeneratedImagesDir(purpose?: GeneratedImagePurpose): string {
-  const dir = join(
-    homedir(),
-    GENERATED_IMAGES_DIR,
-    GENERATED_IMAGES_SUBDIR,
-    ...(purpose === 'pet-dream' ? [PET_DREAM_IMAGES_SUBDIR] : [])
-  )
+  // 梦境是用户可回看的成对档案，直接落在数据根目录下的单层目录，不能按日期再拆文件夹。
+  const dir =
+    purpose === 'pet-dream'
+      ? join(homedir(), '.open-cowork', PET_DREAM_ARCHIVE_SUBDIR)
+      : join(homedir(), GENERATED_IMAGES_DIR, GENERATED_IMAGES_SUBDIR)
   mkdirSync(dir, { recursive: true })
   return dir
 }
@@ -300,7 +304,24 @@ function parseGeneratedImagePurpose(value: unknown): GeneratedImagePurpose | und
   throw new Error('Unsupported generated image purpose')
 }
 
-function cleanupExpiredPetDreamImages(directory: string, now = Date.now()): void {
+function resolvePetDreamArchiveText(
+  purpose: GeneratedImagePurpose | undefined,
+  value: unknown
+): string | undefined {
+  if (purpose !== 'pet-dream') {
+    if (value !== undefined) throw new Error('Dream text is only supported for pet-dream images')
+    return undefined
+  }
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error('Pet dream archive requires non-empty dream text')
+  }
+  if (Buffer.byteLength(value, 'utf8') > PET_DREAM_TEXT_MAX_BYTES) {
+    throw new Error('Pet dream text exceeds the 64 KiB archive limit')
+  }
+  return value
+}
+
+function cleanupExpiredPetDreamArchive(directory: string, now = Date.now()): void {
   try {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (!entry.isFile()) continue
@@ -310,7 +331,7 @@ function cleanupExpiredPetDreamImages(directory: string, now = Date.now()): void
     }
   } catch (error) {
     // 清理属于存储维护，失败不能反向破坏刚完成的梦境图片生成。
-    console.warn('[Main] Failed to clean up expired pet dream images:', error)
+    console.warn('[Main] Failed to clean up expired pet dream archive:', error)
   }
 }
 
@@ -362,6 +383,7 @@ function persistGeneratedImageFile(args: {
   mediaType?: string
   sourceUrl?: string
   purpose?: GeneratedImagePurpose
+  dreamText?: string
 }): { filePath: string; mediaType: string; data: string } {
   const urlExt = args.sourceUrl ? extname(args.sourceUrl.split('?')[0]) : ''
   const mediaType =
@@ -370,9 +392,27 @@ function persistGeneratedImageFile(args: {
       : guessMimeTypeFromExtension(urlExt || '.png')
   const fileExt = urlExt || guessExtensionFromMimeType(mediaType)
   const directory = getGeneratedImagesDir(args.purpose)
-  const filePath = join(directory, `${Date.now()}-${randomUUID()}${fileExt}`)
+  const fileStem = `${Date.now()}-${randomUUID()}`
+  const filePath = join(directory, `${fileStem}${fileExt}`)
   writeFileSync(filePath, args.buffer)
-  if (args.purpose === 'pet-dream') cleanupExpiredPetDreamImages(directory)
+  if (args.purpose === 'pet-dream') {
+    if (!args.dreamText) {
+      unlinkSync(filePath)
+      throw new Error('Pet dream archive requires non-empty dream text')
+    }
+    try {
+      // 图片与完整梦文本必须共用文件名主干；文本失败时回滚图片，不能留下无法关联的梦图。
+      writeFileSync(join(directory, `${fileStem}.txt`), args.dreamText, 'utf8')
+    } catch (error) {
+      try {
+        unlinkSync(filePath)
+      } catch {
+        // 归档失败已由外层返回；清理失败只避免掩盖原始写入错误。
+      }
+      throw error
+    }
+    cleanupExpiredPetDreamArchive(directory)
+  }
   return {
     filePath,
     mediaType,
@@ -387,6 +427,7 @@ type ImagePersistGeneratedArgs = {
   url?: string
   filePath?: string
   purpose?: GeneratedImagePurpose
+  dreamText?: string
 }
 type ImageFetchBase64Args = { url: string }
 
@@ -420,6 +461,7 @@ async function handleImagePersistGenerated(
 ): Promise<{ filePath?: string; mediaType?: string; data?: string; error?: string }> {
   try {
     const purpose = parseGeneratedImagePurpose(args.purpose)
+    const dreamText = resolvePetDreamArchiveText(purpose, args.dreamText)
     let buffer: Buffer
     let mediaType = args.mediaType
     let generatedSourcePath: string | undefined
@@ -458,7 +500,8 @@ async function handleImagePersistGenerated(
       buffer,
       mediaType,
       sourceUrl: args.url,
-      purpose
+      purpose,
+      dreamText
     })
     if (generatedSourcePath) {
       try {
@@ -1401,7 +1444,32 @@ app.on('child-process-gone', (_event, details) => {
   recordCrash('app_child_process_gone', { details })
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if (isPetStudioDirty()) {
+    const useChinese = app.getLocale().toLowerCase().startsWith('zh')
+    const options = {
+      type: 'warning' as const,
+      buttons: useChinese ? ['不保存并退出', '取消'] : ['Exit without saving', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+      title: useChinese ? '宠物形象尚未保存' : 'Unsaved pet appearance',
+      message: useChinese ? '形象工坊存在未保存的修改。' : 'Pet Studio has unsaved changes.',
+      detail: useChinese
+        ? '现在退出将放弃当前形象草稿，确定继续吗？'
+        : 'Exit now and discard the current appearance draft?'
+    }
+    const response =
+      mainWindow && !mainWindow.isDestroyed()
+        ? dialog.showMessageBoxSync(mainWindow, options)
+        : dialog.showMessageBoxSync(options)
+    if (response !== 0) {
+      event.preventDefault()
+      isQuiting = false
+      return
+    }
+    // 用户已经明确放弃草稿，防止退出过程中其他窗口关闭再次触发相同确认。
+    clearPetStudioDirty()
+  }
   isQuiting = true
   // Permanently block worker respawns first: a straggler request racing this
   // handler could otherwise re-arm supervision and spawn a leaked process.
@@ -1585,6 +1653,8 @@ if (gotSingleInstanceLock) {
     registerNotifyHandlers()
     registerPetHandlers({ loadRendererWindow, showMainWindow })
     registerPetSpriteNormalizationHandlers()
+    registerPetActionSheetHandlers()
+    registerPetAtlasHandlers()
     registerWebSearchHandlers()
     registerBrowserHandlers()
     registerOauthHandlers()

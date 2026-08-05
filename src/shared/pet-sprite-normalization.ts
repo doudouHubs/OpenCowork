@@ -10,6 +10,13 @@ export interface PetSpriteBounds {
 export interface PetSpriteNormalizationArgs {
   paths: string[]
   includeData?: boolean
+  targets?: Array<PetSpriteNormalizationTarget | null>
+}
+
+export interface PetSpriteNormalizationTarget {
+  width: number
+  height: number
+  subjectBounds: PetSpriteBounds
 }
 
 export interface PetSpriteNormalizationFileResult {

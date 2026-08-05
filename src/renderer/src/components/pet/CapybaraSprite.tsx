@@ -1,19 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { usePetSkinImages } from './use-pet-skin-images'
+import { usePetAtlas } from './use-pet-atlas'
+import { PetAtlasFrameCanvas } from './PetAtlasFrameCanvas'
 import type { PetPoseKey } from '@renderer/lib/pet/pet-pose-prompts'
-import idleImg from '@renderer/assets/pet/capy-idle.png'
-import walkImg from '@renderer/assets/pet/capy-walk.png'
-import sleepImg from '@renderer/assets/pet/capy-sleep.png'
-import begImg from '@renderer/assets/pet/capy-beg.png'
-import eatImg from '@renderer/assets/pet/capy-eat.png'
-import munchImg from '@renderer/assets/pet/capy-munch.png'
-import batheImg from '@renderer/assets/pet/capy-bathe.png'
-import soakImg from '@renderer/assets/pet/capy-soak.png'
-import swimImg from '@renderer/assets/pet/capy-swim.png'
-import zenImg from '@renderer/assets/pet/capy-zen.png'
-import playImg from '@renderer/assets/pet/capy-play.png'
-import heldImg from '@renderer/assets/pet/capy-held.png'
+import type { PetAtlasFrame } from '../../../../shared/pet-atlas'
 
 export type PetActivity =
   | 'idle'
@@ -36,25 +26,26 @@ export interface CapybaraSpriteProps {
   width?: number
   /** Always render the bundled capybara, ignoring the active custom skin. */
   disableSkin?: boolean
+  onMetricsChange?: (metrics: PetSpriteMetrics) => void
 }
 
-const ACTIVITY_IMAGE: Record<PetActivity, string> = {
-  idle: idleImg,
-  walk: walkImg,
-  sleep: sleepImg,
-  eat: eatImg,
-  bathe: batheImg,
-  soak: soakImg,
-  swim: swimImg,
-  zen: zenImg,
-  play: playImg,
-  drag: heldImg,
-  beg: begImg
+export interface PetSpriteMetrics {
+  /** 所有动作共用的稳定交互范围，用于拖拽和屏幕边界计算。 */
+  width: number
+  height: number
+  /** 当前帧实际可见主体尺寸，仅用于气泡、特效等视觉附属物定位。 */
+  visibleWidth: number
+  visibleHeight: number
+}
+
+interface PetFrameDisplaySize {
+  width: number
+  height: number
 }
 
 // Poses have different aspect ratios; normalize the on-screen body size by
 // giving each pose its own display height (px) instead of a shared width.
-const POSE_HEIGHT: Record<PetActivity, number> = {
+const ACTIVITY_HEIGHT: Record<PetActivity, number> = {
   idle: 100,
   walk: 98,
   sleep: 74,
@@ -67,8 +58,6 @@ const POSE_HEIGHT: Record<PetActivity, number> = {
   drag: 126,
   beg: 118
 }
-
-const ALL_IMAGES = Array.from(new Set([...Object.values(ACTIVITY_IMAGE), munchImg]))
 
 // Activity -> generated-skin pose key (activities map 1:1 except drag → held).
 const ACTIVITY_POSE: Record<PetActivity, PetPoseKey> = {
@@ -83,6 +72,21 @@ const ACTIVITY_POSE: Record<PetActivity, PetPoseKey> = {
   play: 'play',
   drag: 'held',
   beg: 'beg'
+}
+
+/**
+ * 动作高度约束的是宠物可见主体，不是 atlas 帧的透明画布。
+ * 当自定义素材留白较大时，这个口径可以保证视觉大小与内置宠物一致。
+ */
+function getFrameDisplaySize(
+  frame: PetAtlasFrame,
+  displayHeight: number
+): PetFrameDisplaySize {
+  const scale = displayHeight / frame.subjectBounds.height
+  return {
+    width: frame.subjectBounds.width * scale,
+    height: displayHeight
+  }
 }
 
 const mirror = (duration: number) => ({
@@ -122,48 +126,88 @@ export function CapybaraSprite({
   mood,
   cleanliness,
   width = 132,
-  disableSkin = false
+  disableSkin = false,
+  onMetricsChange
 }: CapybaraSpriteProps): React.JSX.Element {
-  const [walkFrame, setWalkFrame] = useState(0)
-  const [eatVariant, setEatVariant] = useState(0)
-  const activeSkinImages = usePetSkinImages()
-  const skinImages = disableSkin ? null : activeSkinImages
+  const atlas = usePetAtlas(disableSkin)
+  const [eatVariant, setEatVariant] = useState<PetPoseKey>('eat')
+  const [frameIndex, setFrameIndex] = useState(0)
 
-  // Preload all poses once so activity switches never flicker.
+  // 吃饭仍随机选择同功效动作；皮肤缺少其中一个动作时只从实际存在的动作里挑。
   useEffect(() => {
-    for (const src of ALL_IMAGES) {
-      const img = new Image()
-      img.src = src
+    if (activity !== 'eat' || !atlas) return
+    const candidates = (['eat', 'munch'] as const).filter(
+      (pose) => atlas.manifest.animations[pose]
+    )
+    setEatVariant(candidates[Math.floor(Math.random() * candidates.length)] ?? 'idle')
+  }, [activity, atlas])
+
+  const pose: PetPoseKey = activity === 'eat' ? eatVariant : ACTIVITY_POSE[activity]
+  const animation = atlas
+    ? (atlas.manifest.animations[pose] ?? atlas.manifest.animations.idle)
+    : null
+
+  useEffect(() => {
+    setFrameIndex(0)
+  }, [atlas?.key, pose])
+
+  const frame = animation?.frames[Math.min(frameIndex, animation.frames.length - 1)] ?? null
+
+  useEffect(() => {
+    if (!animation || animation.frames.length <= 1 || !frame) return
+    const atLastFrame = frameIndex >= animation.frames.length - 1
+    if (atLastFrame && !animation.loop) return
+    const timer = window.setTimeout(() => {
+      setFrameIndex((current) =>
+        current >= animation.frames.length - 1 ? 0 : current + 1
+      )
+    }, frame.durationMs)
+    return () => window.clearTimeout(timer)
+  }, [animation, frame, frameIndex])
+
+  const targetDisplayHeight = ACTIVITY_HEIGHT[activity]
+  const frameDisplaySize = frame
+    ? getFrameDisplaySize(frame, targetDisplayHeight)
+    : { width, height: targetDisplayHeight }
+
+  const metrics = useMemo<PetSpriteMetrics>(() => {
+    const maxHeight = Math.max(...Object.values(ACTIVITY_HEIGHT))
+    if (!atlas) {
+      return {
+        width,
+        height: maxHeight,
+        visibleWidth: width,
+        visibleHeight: targetDisplayHeight
+      }
     }
-  }, [])
+    let maxWidth = 0
+    const displayedActions: Array<[PetActivity, PetPoseKey]> = Object.entries(
+      ACTIVITY_POSE
+    ) as Array<[PetActivity, PetPoseKey]>
+    displayedActions.push(['eat', 'munch'])
+    for (const [candidateActivity, candidatePose] of displayedActions) {
+      const candidate =
+        atlas.manifest.animations[candidatePose] ?? atlas.manifest.animations.idle
+      const displayHeight = ACTIVITY_HEIGHT[candidateActivity]
+      for (const candidateFrame of candidate.frames) {
+        maxWidth = Math.max(
+          maxWidth,
+          getFrameDisplaySize(candidateFrame, displayHeight).width
+        )
+      }
+    }
+    return {
+      width: Math.ceil(maxWidth),
+      height: maxHeight,
+      // 浮层必须跟随当前主体，而不是最大动作占位盒；睡眠等矮姿势才不会被空白顶高。
+      visibleWidth: Math.ceil(frameDisplaySize.width),
+      visibleHeight: frameDisplaySize.height
+    }
+  }, [atlas, frameDisplaySize.height, frameDisplaySize.width, targetDisplayHeight, width])
 
-  // Two-frame step cycle: alternate the walk pose with the idle pose.
   useEffect(() => {
-    if (activity !== 'walk') return
-    const timer = window.setInterval(() => setWalkFrame((frame) => (frame + 1) % 2), 240)
-    return () => window.clearInterval(timer)
-  }, [activity])
-
-  // Vary the meal: sometimes a leaf, sometimes a watermelon slice.
-  useEffect(() => {
-    if (activity === 'eat') setEatVariant(Math.random() < 0.5 ? 0 : 1)
-  }, [activity])
-
-  // Missing poses fall back to the skin's own idle before the bundled
-  // capybara, so a partial skin never switches characters mid-animation.
-  const resolve = (pose: PetPoseKey, bundled: string): string =>
-    skinImages?.[pose] ?? skinImages?.idle ?? bundled
-
-  const image =
-    activity === 'walk'
-      ? walkFrame === 0
-        ? resolve('walk', walkImg)
-        : resolve('idle', idleImg)
-      : activity === 'eat'
-        ? eatVariant === 0
-          ? resolve('eat', eatImg)
-          : resolve('munch', munchImg)
-        : resolve(ACTIVITY_POSE[activity], ACTIVITY_IMAGE[activity])
+    onMetricsChange?.(metrics)
+  }, [metrics, onMetricsChange])
 
   const dirty = cleanliness < 30
   const gloomy = mood < 30
@@ -171,35 +215,44 @@ export function CapybaraSprite({
   if (dirty) filters.push('saturate(0.65) brightness(0.92)')
   if (gloomy) filters.push('grayscale(0.3)')
 
-  const { animate: bodyAnimation, transition: bodyTransition } = BODY_MOTION[activity]
+  const hasFrameSequence = (animation?.frames.length ?? 0) > 1
+  // 连续帧已经包含动作变化，禁用单帧时代的形变模拟，避免两套动画叠加造成抖动和拉伸。
+  const { animate: bodyAnimation, transition: bodyTransition } = hasFrameSequence
+    ? {
+        animate: { y: 0, rotate: 0, scaleY: 1 },
+        transition: { duration: 0.12 }
+      }
+    : BODY_MOTION[activity]
 
   return (
     <div
       style={{
-        width,
+        width: metrics.width,
+        height: metrics.height,
         position: 'relative',
         transform: facing === 'left' ? 'scaleX(-1)' : undefined,
         pointerEvents: 'none'
       }}
     >
       <motion.div
-        style={{ transformOrigin: 'center bottom' }}
+        style={{
+          transformOrigin: 'center bottom',
+          position: 'relative',
+          width: '100%',
+          height: '100%'
+        }}
         animate={bodyAnimation}
         transition={bodyTransition}
       >
-        <img
-          src={image}
-          alt=""
-          draggable={false}
-          style={{
-            display: 'block',
-            height: POSE_HEIGHT[activity],
-            width: 'auto',
-            margin: '0 auto',
-            filter: filters.length ? filters.join(' ') : undefined,
-            userSelect: 'none'
-          }}
-        />
+        {atlas && frame ? (
+          <PetAtlasFrameCanvas
+            atlas={atlas}
+            frame={frame}
+            displayWidth={frameDisplaySize.width}
+            displayHeight={frameDisplaySize.height}
+            filter={filters.length ? filters.join(' ') : undefined}
+          />
+        ) : null}
 
         {/* grime spots when a bath is overdue */}
         {dirty && activity !== 'bathe' ? (
@@ -293,8 +346,10 @@ export function CapybaraSprite({
         <motion.span
           style={{
             position: 'absolute',
-            right: '12%',
-            top: '-18%',
+            // 精灵容器为动作切换保留最大高度，梦泡若按容器顶部定位会与趴睡主体脱节。
+            // 这里以当前帧右上角为锚点，镜像时仍会自然跟随面朝方向。
+            right: (metrics.width - frameDisplaySize.width) / 2 + 8,
+            bottom: frameDisplaySize.height - 8,
             fontSize: 18,
             fontWeight: 700,
             color: '#8A7358',

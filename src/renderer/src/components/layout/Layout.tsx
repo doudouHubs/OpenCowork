@@ -168,6 +168,7 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
     activeSessionMode
   } = activeSessionView
   const activeSessionId = useChatStore((s) => s.activeSessionId)
+  const hasChatHistory = useChatStore((s) => s.sessions.length > 0)
   const updateSessionMode = useChatStore((s) => s.updateSessionMode)
   const streamingMessageId = useChatStore((s) => s.streamingMessageId)
   const { pendingApproval, pendingApprovalCount: pendingToolCallCount } = useAgentStore(
@@ -378,6 +379,14 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
     if (translatePageOpen) {
       return { title: t('navRail.translate', { defaultValue: 'Translate' }), subtitle: null }
     }
+    if (chatView === 'home') {
+      return {
+        // Codex 首页头部表达“对话列表”上下文；首次使用时没有历史记录，保持标题栏安静。
+        title: hasChatHistory ? t('sidebar.chats', { defaultValue: 'Chats' }) : '',
+        subtitle: null,
+        tooltip: null
+      }
+    }
     if (chatView === 'project') {
       return {
         title: activeProjectName ?? t('sidebar.projects', { defaultValue: 'Projects' }),
@@ -426,6 +435,7 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
     chatView,
     codeGraphPageOpen,
     drawPageOpen,
+    hasChatHistory,
     mode,
     resourcesPageOpen,
     settingsPageOpen,

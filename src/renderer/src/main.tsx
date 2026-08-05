@@ -37,6 +37,11 @@ async function renderWindowSurface(): Promise<void> {
 
 void renderWindowSurface().catch((error) => {
   console.error('[Renderer] Failed to load window surface:', error)
+  if (appView === 'pet') {
+    // 透明桌宠加载失败时不能回退到通用错误页，否则浅色主题会重新铺满一层白底窗口。
+    root.render(<div className="h-screen w-screen bg-transparent" />)
+    return
+  }
   root.render(
     <div className="flex min-h-screen items-center justify-center bg-background px-6 text-center text-sm text-destructive">
       Failed to load this window. Please reopen it or restart OpenCoWork.

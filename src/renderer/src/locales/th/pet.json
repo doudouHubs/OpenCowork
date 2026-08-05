@@ -190,7 +190,18 @@
     "poseCount": "{{count}} ท่าทาง",
     "openFolder": "เปิดโฟลเดอร์",
     "refresh": "รีเฟรช",
-    "dropHint": "แต่ละโฟลเดอร์ย่อยใน ~/.open-cowork/pets คือสัตว์เลี้ยงหนึ่งตัว วางโฟลเดอร์ที่มีภาพท่าทางชื่อ idle.png, walk.png, sleep.png, beg.png, eat.png, munch.png, bathe.png, soak.png, swim.png, zen.png, play.png, held.png (มีเพียงบางส่วนก็ใช้ได้ — ท่าทางที่ขาดหายจะใช้คาปิบาร่าค่าเริ่มต้นแทน) และสามารถมีแฟ้ม pet.json เพื่อกําหนดชื่อที่แสดงผลได้ตามต้องการ"
+    "idleRequired": "ต้องมีท่า idle ก่อนบันทึกรูปลักษณ์นี้",
+    "dropHint": "แต่ละโฟลเดอร์ย่อยใน ~/.open-cowork/pets คือสัตว์เลี้ยงหนึ่งตัวและต้องมี atlas.png กับ pet.json โดย manifest ต้องกำหนดแอนิเมชัน idle แต่ละการกระทำรองรับได้สูงสุด 8 เฟรม และการกระทำที่ไม่มีจะใช้ idle ของสัตว์เลี้ยงตัวนั้น",
+    "editor": {
+      "addFrame": "เพิ่มเฟรมด้วย AI",
+      "addFramesTitle": "เพิ่มเฟรมแอนิเมชัน",
+      "addFramesSummary": "{{pose}} · เพิ่มได้สูงสุด {{max}} เฟรม",
+      "actionDescription": "คำอธิบายการกระทำ",
+      "actionDescriptionPlaceholder": "เช่น วิ่งเหยาะไปข้างหน้าพร้อมเด้งตัวเล็กน้อยและวนซ้ำอย่างลื่นไหล",
+      "addFrameCount": "จำนวนเฟรมที่จะเพิ่ม",
+      "generateFrames": "สร้าง {{count}} เฟรม",
+      "invalidFrameCount": "จำนวนเฟรมต้องอยู่ระหว่าง 1 ถึง {{max}}"
+    }
   },
   "poses": {
     "idle": "ยืนเฉย",

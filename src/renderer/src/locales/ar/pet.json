@@ -190,7 +190,18 @@
     "poseCount": "{{count}} وضعية",
     "openFolder": "فتح المجلد",
     "refresh": "تحديث",
-    "dropHint": "كل مجلد فرعي داخل ~/.open-cowork/pets يمثل حيوانًا أليفًا واحدًا. أفلت مجلدًا يحتوي صور وضعيات باسم idle.png وwalk.png وsleep.png وbeg.png وeat.png وmunch.png وbathe.png وsoak.png وswim.png وzen.png وplay.png وheld.png (تعمل أي مجموعة جزئية — تعود الوضعيات المفقودة إلى الكابيبارا الافتراضية). يمكن لملف pet.json اختياري تحديد اسم العرض."
+    "idleRequired": "وضعية idle مطلوبة قبل حفظ هذا المظهر",
+    "dropHint": "يمثل كل مجلد فرعي داخل ~/.open-cowork/pets حيوانًا أليفًا ويجب أن يحتوي atlas.png وpet.json. يجب أن يعرّف البيان حركة idle؛ تدعم كل حركة حتى 8 إطارات وتستخدم الحركات المفقودة idle للحيوان نفسه.",
+    "editor": {
+      "addFrame": "إضافة إطارات بالذكاء الاصطناعي",
+      "addFramesTitle": "إضافة إطارات حركة",
+      "addFramesSummary": "{{pose}} · يمكن إضافة حتى {{max}} إطارات",
+      "actionDescription": "وصف الحركة",
+      "actionDescriptionPlaceholder": "مثال: هرولة للأمام مع تمايل خفيف وحركة دائرية سلسة",
+      "addFrameCount": "عدد الإطارات",
+      "generateFrames": "إنشاء {{count}} إطارات",
+      "invalidFrameCount": "يجب أن يكون عدد الإطارات بين 1 و{{max}}"
+    }
   },
   "poses": {
     "idle": "خمول",
