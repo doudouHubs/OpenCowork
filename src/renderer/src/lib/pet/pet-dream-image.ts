@@ -11,7 +11,7 @@ import { usePetSkinStore } from '@renderer/stores/pet-skin-store'
 import { useProviderStore } from '@renderer/stores/provider-store'
 import type { PetDreamResult } from './pet-proactive'
 
-export const PET_DREAM_IMAGE_TIMEOUT_MS = 90_000
+export const PET_DREAM_IMAGE_TIMEOUT_MS = 120_000
 
 async function resolveCurrentPetReference(): Promise<NativeImageReference | null> {
   // 未水合时无法判断 null 是“默认皮肤”还是“配置尚未回来”，严格模式只能暂缓绘图。
