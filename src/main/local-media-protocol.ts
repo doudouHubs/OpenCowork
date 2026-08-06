@@ -19,10 +19,12 @@ const URL_PREFIX = `${LOCAL_MEDIA_SCHEME}://local/`
 
 const ALLOWED_ROOTS = [
   // Main-process persistence uses ~/open-cowork/{image,video}; native media
-  // providers persist under ~/.open-cowork/images or ~/.open-cowork/media/{images,video}.
+  // providers and pet dream archives use the explicit ~/.open-cowork subdirectories below.
   path.join(homedir(), 'open-cowork', 'image'),
   path.join(homedir(), 'open-cowork', 'video'),
   path.join(homedir(), '.open-cowork', 'images'),
+  // 梦图归档按功能单独存放；气泡展示仍必须经过同一受限媒体协议，不能退回 file://。
+  path.join(homedir(), '.open-cowork', 'pet-dreams'),
   path.join(homedir(), '.open-cowork', 'media', 'images'),
   path.join(homedir(), '.open-cowork', 'media', 'video'),
   path.join(homedir(), '.open-cowork', 'media', 'videos')
