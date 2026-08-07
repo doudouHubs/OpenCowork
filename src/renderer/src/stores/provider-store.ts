@@ -17,6 +17,7 @@ import {
   normalizeResponsesImageGenerationConfig
 } from '../lib/api/responses-image-generation'
 import { resolveProviderUserAgent } from '../lib/api/api-user-agent'
+import { resolvePromptCacheProtocol } from '../lib/agent/prompt-cache-key'
 import { aiProviderStorage } from '../lib/ipc/ai-provider-storage'
 import { useSettingsStore } from './settings-store'
 
@@ -1436,6 +1437,7 @@ export const useProviderStore = create<ProviderStore>()(
           responseSummary: activeModel?.responseSummary,
           ...(responsesImageGeneration ? { responsesImageGeneration } : {}),
           enablePromptCache: activeModel?.enablePromptCache,
+          promptCacheProtocol: resolvePromptCacheProtocol(activeModel, provider),
           enableSystemPromptCache: activeModel?.enableSystemPromptCache,
           cacheTtl: activeModel?.cacheTtl ?? provider.cacheTtl,
           userAgent: resolveProviderUserAgent(provider.userAgent),
@@ -1558,6 +1560,7 @@ export const useProviderStore = create<ProviderStore>()(
           responseSummary: model?.responseSummary,
           ...(responsesImageGeneration ? { responsesImageGeneration } : {}),
           enablePromptCache: model?.enablePromptCache,
+          promptCacheProtocol: resolvePromptCacheProtocol(model, provider),
           enableSystemPromptCache: model?.enableSystemPromptCache,
           cacheTtl: model?.cacheTtl ?? provider.cacheTtl,
           userAgent: resolveProviderUserAgent(provider.userAgent),
@@ -1663,6 +1666,7 @@ export const useProviderStore = create<ProviderStore>()(
           responseSummary: fastModel?.responseSummary,
           ...(responsesImageGeneration ? { responsesImageGeneration } : {}),
           enablePromptCache: fastModel?.enablePromptCache,
+          promptCacheProtocol: resolvePromptCacheProtocol(fastModel, provider),
           enableSystemPromptCache: fastModel?.enableSystemPromptCache,
           cacheTtl: fastModel?.cacheTtl ?? provider.cacheTtl,
           userAgent: resolveProviderUserAgent(provider.userAgent),

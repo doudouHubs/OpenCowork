@@ -107,10 +107,32 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
             case "response.failed":
             case "error":
                 await TryEmitTerminalImageErrorAsync(root, parseState, state, context, startedAt);
-                throw new InvalidOperationException($"OpenAI Responses stream error: {root.GetRawText()}");
+                throw new ResponsesStreamErrorException(
+                    root.GetRawText(),
+                    IsRetryableUpstreamStreamError(root));
         }
 
         return false;
+    }
+
+    private static bool IsRetryableUpstreamStreamError(JsonElement root)
+    {
+        if (!root.TryGetProperty("error", out var error) ||
+            error.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        // relay 网关把上游断流包装成 upstream_error；只有明确的 stream_read_error
+        // 才允许无损重试，避免把业务级 response.failed 误判成网络瞬断。
+        return string.Equals(
+                   JsonHelpers.GetString(error, "type"),
+                   "upstream_error",
+                   StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(
+                JsonHelpers.GetString(error, "code"),
+                "stream_read_error",
+                StringComparison.OrdinalIgnoreCase);
     }
 
     private static async Task ProcessOutputItemAddedAsync(

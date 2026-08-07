@@ -37,6 +37,7 @@ import {
 } from '@renderer/lib/agent/system-prompt'
 import {
   type WorkspacePromptCacheScope,
+  resolvePromptCacheProtocolForConfig,
   withWorkspacePromptCacheKey
 } from '@renderer/lib/agent/prompt-cache-key'
 import { subAgentEvents } from '@renderer/lib/agent/sub-agents/events'
@@ -1790,6 +1791,10 @@ async function buildProviderConfigWithRuntimeSettings(
       ? resolveModelResponsesImageGeneration(modelConfig, providerConfig.type)
       : providerConfig.responsesImageGeneration,
     enablePromptCache: modelConfig?.enablePromptCache ?? providerConfig.enablePromptCache,
+    promptCacheProtocol: resolvePromptCacheProtocolForConfig({
+      promptCacheProtocol: modelConfig?.promptCacheProtocol ?? providerConfig.promptCacheProtocol,
+      enablePromptCache: modelConfig?.enablePromptCache ?? providerConfig.enablePromptCache
+    }),
     enableSystemPromptCache:
       modelConfig?.enableSystemPromptCache ?? providerConfig.enableSystemPromptCache,
     cacheTtl: modelConfig?.cacheTtl ?? providerConfig.cacheTtl,

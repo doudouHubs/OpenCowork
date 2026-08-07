@@ -15,24 +15,29 @@ import { Input } from '@renderer/components/ui/input'
 import { extractPetAtlasFrameDataUrl } from '@renderer/lib/pet/pet-atlas-runtime'
 import {
   PET_ATLAS_MAX_BEHAVIOR_ID_LENGTH,
+  getPetAtlasActionKeys,
+  isBuiltinPetAction,
   PET_BEHAVIOR_KEYS,
   PET_POSE_KEYS,
-  type PetPoseKey
+  type PetActionId
 } from '../../../../../shared/pet-atlas'
 import type { PetStudioProject, PetStudioProjectAction } from './pet-studio-model'
+
+// 当前阶段只隐藏自定义行为入口，保留底层数据与运行时分支，避免旧皮肤在再次保存时丢失配置。
+const CUSTOM_BEHAVIOR_UI_ENABLED = false
 
 interface PetBehaviorEditorProps {
   project: PetStudioProject
   busy: boolean
   selectedBehaviorId: string
   onSelectBehavior: (behaviorId: string) => void
-  onRandomPreview: (pose: PetPoseKey) => void
+  onRandomPreview: (pose: PetActionId) => void
   dispatch: (action: PetStudioProjectAction) => void
 }
 
 interface FrameArtworkProps {
   project: PetStudioProject
-  pose: PetPoseKey
+  pose: PetActionId
   className?: string
 }
 
@@ -122,11 +127,20 @@ export function PetBehaviorEditor({
   const customEntries = behaviorEntries.filter(
     ([behaviorId]) => !(PET_BEHAVIOR_KEYS as readonly string[]).includes(behaviorId)
   )
-  const selectedEntry = project.behaviors[selectedBehaviorId]
-    ? ([selectedBehaviorId, project.behaviors[selectedBehaviorId]] as const)
-    : behaviorEntries[0]
+  const selectedEntry = CUSTOM_BEHAVIOR_UI_ENABLED
+    ? project.behaviors[selectedBehaviorId]
+      ? ([selectedBehaviorId, project.behaviors[selectedBehaviorId]] as const)
+      : behaviorEntries[0]
+    : (builtinEntries.find(([behaviorId]) => behaviorId === selectedBehaviorId) ??
+      builtinEntries[0])
   const selectedBehavior = selectedEntry?.[1]
   const selectedId = selectedEntry?.[0] ?? ''
+
+  useEffect(() => {
+    if (!selectedId || selectedBehaviorId === selectedId) return
+    // 旧会话可能残留自定义行为选中项；隐藏入口后必须回到可见的内置行为。
+    onSelectBehavior(selectedId)
+  }, [onSelectBehavior, selectedBehaviorId, selectedId])
 
   const getBehaviorLabel = (behaviorId: string, label?: string): string => {
     if (label?.trim()) return label
@@ -139,7 +153,17 @@ export function PetBehaviorEditor({
     ? selectedBehavior.actions.filter((pose) => (project.animations[pose]?.frames.length ?? 0) > 0)
     : []
 
-  const toggleAction = (pose: PetPoseKey): void => {
+  const actionIds = [
+    ...PET_POSE_KEYS,
+    ...getPetAtlasActionKeys(project.animations).filter((actionId) => !isBuiltinPetAction(actionId))
+  ]
+
+  const getActionLabel = (actionId: PetActionId): string => {
+    if (isBuiltinPetAction(actionId)) return t(`poses.${actionId}`, { defaultValue: actionId })
+    return project.animations[actionId]?.label?.trim() || actionId
+  }
+
+  const toggleAction = (pose: PetActionId): void => {
     if (!selectedBehavior || !selectedId) return
     const active = selectedBehavior.actions.includes(pose)
     // 空动作集无法在运行时播放，最后一个动作必须保留；其余动作可自由切换。
@@ -233,19 +257,21 @@ export function PetBehaviorEditor({
             })}
           </p>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => {
-            setNewBehaviorName('')
-            setAddDialogOpen(true)
-          }}
-        >
-          <Plus className="size-3.5" />
-          {t('studio.editor.addBehavior', { defaultValue: 'Add behavior' })}
-        </Button>
+        {CUSTOM_BEHAVIOR_UI_ENABLED ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              setNewBehaviorName('')
+              setAddDialogOpen(true)
+            }}
+          >
+            <Plus className="size-3.5" />
+            {t('studio.editor.addBehavior', { defaultValue: 'Add behavior' })}
+          </Button>
+        ) : null}
       </div>
 
       {behaviorEntries.length === 0 ? (
@@ -265,24 +291,26 @@ export function PetBehaviorEditor({
                 )}
               </div>
             </div>
-            <div>
-              <p className="px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                {t('studio.editor.customBehavior', { defaultValue: 'Custom' })}
-              </p>
-              <div className="mt-1.5 space-y-1">
-                {customEntries.length > 0 ? (
-                  customEntries.map(([behaviorId, behavior]) =>
-                    renderBehaviorButton(behaviorId, behavior.label, true)
-                  )
-                ) : (
-                  <p className="px-1 py-2 text-[10px] text-muted-foreground">
-                    {t('studio.editor.noCustomBehaviors', {
-                      defaultValue: 'No custom behaviors yet.'
-                    })}
-                  </p>
-                )}
+            {CUSTOM_BEHAVIOR_UI_ENABLED ? (
+              <div>
+                <p className="px-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                  {t('studio.editor.customBehavior', { defaultValue: 'Custom' })}
+                </p>
+                <div className="mt-1.5 space-y-1">
+                  {customEntries.length > 0 ? (
+                    customEntries.map(([behaviorId, behavior]) =>
+                      renderBehaviorButton(behaviorId, behavior.label, true)
+                    )
+                  ) : (
+                    <p className="px-1 py-2 text-[10px] text-muted-foreground">
+                      {t('studio.editor.noCustomBehaviors', {
+                        defaultValue: 'No custom behaviors yet.'
+                      })}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
+            ) : null}
           </aside>
 
           {selectedBehavior && selectedId ? (
@@ -349,7 +377,7 @@ export function PetBehaviorEditor({
               </div>
 
               <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                {PET_POSE_KEYS.map((pose) => {
+                {actionIds.map((pose) => {
                   const animation = project.animations[pose]
                   const frameCount = animation?.frames.length ?? 0
                   const active = selectedBehavior.actions.includes(pose)
@@ -380,7 +408,7 @@ export function PetBehaviorEditor({
                         ) : null}
                       </div>
                       <div className="min-w-0 p-2">
-                        <p className="truncate text-xs font-medium">{t(`poses.${pose}`)}</p>
+                        <p className="truncate text-xs font-medium">{getActionLabel(pose)}</p>
                         <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
                           {frameCount > 0
                             ? t('studio.editor.frameCount', {
@@ -410,52 +438,58 @@ export function PetBehaviorEditor({
         </div>
       )}
 
-      <Dialog
-        open={addDialogOpen}
-        onOpenChange={(open) => {
-          if (!busy) setAddDialogOpen(open)
-        }}
-      >
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>
-              {t('studio.editor.addBehavior', { defaultValue: 'Add behavior' })}
-            </DialogTitle>
-            <DialogDescription>
-              {t('studio.editor.addBehaviorPrompt', {
-                defaultValue: 'Enter a name. The behavior ID is generated automatically.'
+      {CUSTOM_BEHAVIOR_UI_ENABLED ? (
+        <Dialog
+          open={addDialogOpen}
+          onOpenChange={(open) => {
+            if (!busy) setAddDialogOpen(open)
+          }}
+        >
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>
+                {t('studio.editor.addBehavior', { defaultValue: 'Add behavior' })}
+              </DialogTitle>
+              <DialogDescription>
+                {t('studio.editor.addBehaviorPrompt', {
+                  defaultValue: 'Enter a name. The behavior ID is generated automatically.'
+                })}
+              </DialogDescription>
+            </DialogHeader>
+            <Input
+              autoFocus
+              value={newBehaviorName}
+              onChange={(event) => setNewBehaviorName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && newBehaviorName.trim()) addBehavior()
+              }}
+              placeholder={t('studio.editor.behaviorLabelPlaceholder', {
+                defaultValue: 'For example: Feast'
               })}
-            </DialogDescription>
-          </DialogHeader>
-          <Input
-            autoFocus
-            value={newBehaviorName}
-            onChange={(event) => setNewBehaviorName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && newBehaviorName.trim()) addBehavior()
-            }}
-            placeholder={t('studio.editor.behaviorLabelPlaceholder', {
-              defaultValue: 'For example: Feast'
-            })}
-            maxLength={80}
-            disabled={busy}
-          />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
+              maxLength={80}
               disabled={busy}
-              onClick={() => setAddDialogOpen(false)}
-            >
-              {t('common.action.cancel', { defaultValue: 'Cancel' })}
-            </Button>
-            <Button type="button" disabled={busy || !newBehaviorName.trim()} onClick={addBehavior}>
-              <Plus className="size-3.5" />
-              {t('studio.editor.addBehavior', { defaultValue: 'Add behavior' })}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setAddDialogOpen(false)}
+              >
+                {t('common.action.cancel', { defaultValue: 'Cancel' })}
+              </Button>
+              <Button
+                type="button"
+                disabled={busy || !newBehaviorName.trim()}
+                onClick={addBehavior}
+              >
+                <Plus className="size-3.5" />
+                {t('studio.editor.addBehavior', { defaultValue: 'Add behavior' })}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </section>
   )
 }

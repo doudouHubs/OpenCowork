@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { PET_POSE_KEYS, type PetPoseKey } from '../../../../../shared/pet-atlas'
+import { PET_POSE_KEYS, type PetActionId, type PetPoseKey } from '../../../../../shared/pet-atlas'
 import {
   createBlankPetStudioProject,
   fingerprintPetStudioProject,
@@ -27,7 +27,7 @@ interface PetStudioSessionData {
   editorMode: PetStudioEditorMode
   appearanceInstruction: string
   selectedPoses: Set<PetPoseKey>
-  selectedPose: PetPoseKey
+  selectedPose: PetActionId
   selectedFrameId: string | null
   selectedBehaviorId: string
   referenceImage: PetStudioReferenceImage | null

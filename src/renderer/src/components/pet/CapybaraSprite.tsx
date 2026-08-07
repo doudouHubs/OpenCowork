@@ -4,10 +4,9 @@ import { usePetAtlas } from './use-pet-atlas'
 import { PetAtlasFrameCanvas } from './PetAtlasFrameCanvas'
 import {
   getPetAtlasBehaviorActions,
-  pickPetAtlasBehaviorPose
+  pickPetAtlasBehaviorAction
 } from '@renderer/lib/pet/pet-atlas-runtime'
-import type { PetPoseKey } from '@renderer/lib/pet/pet-pose-prompts'
-import type { PetAtlasFrame } from '../../../../shared/pet-atlas'
+import type { PetActionId, PetAtlasFrame, PetPoseKey } from '../../../../shared/pet-atlas'
 
 export type PetActivity =
   'idle' | 'walk' | 'sleep' | 'eat' | 'bathe' | 'soak' | 'swim' | 'zen' | 'play' | 'drag' | 'beg'
@@ -136,26 +135,29 @@ export function CapybaraSprite({
 }: CapybaraSpriteProps): React.JSX.Element {
   const atlas = usePetAtlas(disableSkin)
   const behaviorId = ACTIVITY_BEHAVIOR[activity]
-  const [behaviorPose, setBehaviorPose] = useState<PetPoseKey>(ACTIVITY_FALLBACK_POSE[activity])
+  const [behaviorAction, setBehaviorAction] = useState<PetActionId>(
+    ACTIVITY_FALLBACK_POSE[activity]
+  )
   const [frameIndex, setFrameIndex] = useState(0)
 
   // 行为切换时只抽签一次，避免每次渲染都在动作集之间跳转导致动画抖动。
   useEffect(() => {
     if (!atlas) {
-      setBehaviorPose(ACTIVITY_FALLBACK_POSE[activity])
+      setBehaviorAction(ACTIVITY_FALLBACK_POSE[activity])
       return
     }
-    setBehaviorPose(pickPetAtlasBehaviorPose(atlas, behaviorId))
+    setBehaviorAction(pickPetAtlasBehaviorAction(atlas, behaviorId))
   }, [activity, atlas, behaviorId])
 
-  const pose: PetPoseKey = atlas ? behaviorPose : ACTIVITY_FALLBACK_POSE[activity]
+  // activity 决定附属特效与显示尺寸，实际帧则可由行为绑定的任意自定义动作提供。
+  const actionId: PetActionId = atlas ? behaviorAction : ACTIVITY_FALLBACK_POSE[activity]
   const animation = atlas
-    ? (atlas.manifest.animations[pose] ?? atlas.manifest.animations.idle)
+    ? (atlas.manifest.animations[actionId] ?? atlas.manifest.animations.idle)
     : null
 
   useEffect(() => {
     setFrameIndex(0)
-  }, [atlas?.key, pose])
+  }, [atlas?.key, actionId])
 
   const frame = animation?.frames[Math.min(frameIndex, animation.frames.length - 1)] ?? null
 

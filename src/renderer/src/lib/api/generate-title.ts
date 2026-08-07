@@ -200,6 +200,7 @@ export async function generateSessionTitle(
         systemPrompt: TITLE_SYSTEM_PROMPT,
         responseSummary: useProviderStore.getState().getActiveModelConfig()?.responseSummary,
         enablePromptCache: useProviderStore.getState().getActiveModelConfig()?.enablePromptCache,
+        promptCacheProtocol: fastConfig.promptCacheProtocol,
         enableSystemPromptCache: useProviderStore.getState().getActiveModelConfig()
           ?.enableSystemPromptCache
       }
@@ -214,6 +215,8 @@ export async function generateSessionTitle(
           systemPrompt: TITLE_SYSTEM_PROMPT,
           responseSummary: useProviderStore.getState().getActiveModelConfig()?.responseSummary,
           enablePromptCache: useProviderStore.getState().getActiveModelConfig()?.enablePromptCache,
+          promptCacheProtocol: useProviderStore.getState().getActiveProviderConfig()
+            ?.promptCacheProtocol,
           enableSystemPromptCache: useProviderStore.getState().getActiveModelConfig()
             ?.enableSystemPromptCache
         }

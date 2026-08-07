@@ -93,6 +93,7 @@ import type {
   AIProvider,
   ThinkingConfig,
   ModelCategory,
+  PromptCacheProtocol,
   ReasoningEffortLevel,
   ResponsesImageGenerationAction,
   ResponsesImageGenerationBackground,
@@ -160,6 +161,13 @@ const REASONING_EFFORT_OPTIONS: ReasoningEffortLevel[] = [
 const ALL_PROVIDER_FILTER = '__all__'
 const CUSTOM_PROVIDER_KEY_PREFIX = 'provider:'
 const BUILTIN_PROVIDER_KEY_PREFIX = 'builtin:'
+const PROMPT_CACHE_PROTOCOL_INHERIT = '__provider_default__'
+const PROMPT_CACHE_PROTOCOL_OPTIONS: PromptCacheProtocol[] = [
+  'key-only',
+  'gpt-5.6',
+  'retention',
+  'disabled'
+]
 
 type ManagedModelProviderSource = {
   key: string
@@ -807,6 +815,9 @@ function ModelFormDialog({
     initial?.enableSystemPromptCache ?? true
   )
   const [cacheTtl, setCacheTtl] = useState<'5m' | '1h'>(initial?.cacheTtl ?? '5m')
+  const [promptCacheProtocol, setPromptCacheProtocol] = useState<
+    PromptCacheProtocol | typeof PROMPT_CACHE_PROTOCOL_INHERIT
+  >(initial?.promptCacheProtocol ?? PROMPT_CACHE_PROTOCOL_INHERIT)
   const [responsesImageGenerationEnabled, setResponsesImageGenerationEnabled] = useState(
     initial?.responsesImageGeneration?.enabled ?? true
   )
@@ -865,6 +876,7 @@ function ModelFormDialog({
     setWebsocketMode(model.websocketMode ?? 'disabled')
     setEnableSystemPromptCache(model.enableSystemPromptCache ?? true)
     setCacheTtl(model.cacheTtl ?? '5m')
+    setPromptCacheProtocol(model.promptCacheProtocol ?? PROMPT_CACHE_PROTOCOL_INHERIT)
     setResponsesImageGenerationEnabled(model.responsesImageGeneration?.enabled ?? true)
     setResponsesImageGenerationAction(toOptionalSelectValue(model.responsesImageGeneration?.action))
     setResponsesImageGenerationBackground(
@@ -992,6 +1004,15 @@ function ModelFormDialog({
     else delete model.responseSummary
     model.enableSystemPromptCache = enableSystemPromptCache
     model.cacheTtl = cacheTtl
+    if (isResponsesModel || isOpenAiChatModel) {
+      if (promptCacheProtocol === PROMPT_CACHE_PROTOCOL_INHERIT) {
+        delete model.promptCacheProtocol
+      } else {
+        model.promptCacheProtocol = promptCacheProtocol
+      }
+    } else {
+      delete model.promptCacheProtocol
+    }
     if (isResponsesModel) {
       model.supportsWebsocket = supportsWebsocket
       model.websocketMode = supportsWebsocket ? websocketMode : 'disabled'
@@ -1659,6 +1680,40 @@ function ModelFormDialog({
                   onCheckedChange={setEnableSystemPromptCache}
                 />
               </div>
+              {(isResponsesModel || isOpenAiChatModel) && (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className="text-xs text-muted-foreground">
+                      {t('provider.promptCacheProtocol')}
+                    </span>
+                    <p className="text-[11px] text-muted-foreground">
+                      {t('provider.promptCacheProtocolHint')}
+                    </p>
+                  </div>
+                  <Select
+                    value={promptCacheProtocol}
+                    onValueChange={(value) =>
+                      setPromptCacheProtocol(
+                        value as PromptCacheProtocol | typeof PROMPT_CACHE_PROTOCOL_INHERIT
+                      )
+                    }
+                  >
+                    <SelectTrigger className="w-32 h-7 text-[11px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={PROMPT_CACHE_PROTOCOL_INHERIT} className="text-[11px]">
+                        {t('provider.promptCacheProtocolOption.inherit')}
+                      </SelectItem>
+                      {PROMPT_CACHE_PROTOCOL_OPTIONS.map((protocol) => (
+                        <SelectItem key={protocol} value={protocol} className="text-[11px]">
+                          {t(`provider.promptCacheProtocolOption.${protocol}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               {isAnthropicModel && (
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">{t('provider.cacheTtl')}</span>
@@ -3468,6 +3523,33 @@ function ProviderConfigPanel({ provider }: { provider: AIProvider }): React.JSX.
               </SelectContent>
             </Select>
             <p className="text-[11px] text-muted-foreground">{t('provider.cacheTtlHint')}</p>
+          </section>
+        )}
+
+        {/* OpenAI-compatible prompt-cache protocol default; model settings override it. */}
+        {(provider.type === 'openai-chat' || provider.type === 'openai-responses') && (
+          <section className="space-y-2 mt-5">
+            <label className="text-sm font-medium">{t('provider.promptCacheProtocol')}</label>
+            <Select
+              value={provider.promptCacheProtocol ?? 'key-only'}
+              onValueChange={(value) =>
+                updateProvider(provider.id, { promptCacheProtocol: value as PromptCacheProtocol })
+              }
+            >
+              <SelectTrigger className="w-32 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PROMPT_CACHE_PROTOCOL_OPTIONS.map((protocol) => (
+                  <SelectItem key={protocol} value={protocol} className="text-xs">
+                    {t(`provider.promptCacheProtocolOption.${protocol}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-muted-foreground">
+              {t('provider.promptCacheProtocolProviderHint')}
+            </p>
           </section>
         )}
 

@@ -1256,6 +1256,16 @@
       "1536x1024": "1536 x 1024"
     },
     "promptCache": "Prompt cache (responses)",
+    "promptCacheProtocol": "Prompt cache protocol",
+    "promptCacheProtocolHint": "Model override wins; unknown providers use key-only.",
+    "promptCacheProtocolProviderHint": "Default for this provider. Model settings override it.",
+    "promptCacheProtocolOption": {
+      "inherit": "Provider default",
+      "key-only": "Key only",
+      "gpt-5.6": "GPT-5.6",
+      "retention": "Retention",
+      "disabled": "Disabled"
+    },
     "systemPromptCache": "System prompt cache (anthropic)",
     "cacheTtl": "Cache TTL (anthropic)",
     "cacheTtlHint": "5m (default) or 1h (2x write cost). Model-level overrides provider-level.",

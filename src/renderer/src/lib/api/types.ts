@@ -194,6 +194,8 @@ export interface RequestDebugInfo {
   websocketIncrementalReason?: string
   previousResponseId?: string
   promptCacheKeyHash?: string
+  promptCacheProtocol?: PromptCacheProtocol
+  promptCacheFields?: string[]
   systemHash?: string
   toolsHash?: string
   messagePrefixHash?: string
@@ -419,6 +421,10 @@ export type ProviderType =
   | 'xai-video'
   | 'gemini'
   | 'vertex-ai'
+
+/** OpenAI-compatible prompt-cache wire formats supported by the native worker. */
+export type PromptCacheProtocol = 'key-only' | 'gpt-5.6' | 'retention' | 'disabled'
+
 export type ResponseSummary = 'auto' | 'concise' | 'detailed'
 export type ResponsesImageGenerationAction = 'auto' | 'generate' | 'edit'
 export type ResponsesImageGenerationBackground = 'auto' | 'transparent' | 'opaque'
@@ -619,6 +625,8 @@ export interface AIModelConfig {
   responsesImageGeneration?: ResponsesImageGenerationConfig
   /** OpenAI-compatible endpoints: enable prompt caching with the app-global cache key */
   enablePromptCache?: boolean
+  /** Optional prompt-cache wire protocol; omitted means inherit the provider default. */
+  promptCacheProtocol?: PromptCacheProtocol
   /** Anthropic: enable system prompt caching */
   enableSystemPromptCache?: boolean
   /** Anthropic: cache TTL duration — '5m' (default) or '1h' (requires extended-cache-ttl beta) */
@@ -695,6 +703,8 @@ export interface AIProvider {
   channelConfig?: ChannelConfig
   /** Optional request overrides (headers/body) for this provider */
   requestOverrides?: RequestOverrides
+  /** Default prompt-cache wire protocol for models without a model-level override. */
+  promptCacheProtocol?: PromptCacheProtocol
   /** Optional prompt name to use for Responses instructions */
   instructionsPrompt?: string
   /** Optional UI configuration for this provider */
@@ -748,6 +758,8 @@ export interface ProviderConfig {
   imageGenerationStream?: ImageGenerationStreamConfig
   /** OpenAI-compatible APIs: enable prompt caching with a stable workspace-scoped key */
   enablePromptCache?: boolean
+  /** Resolved prompt-cache wire protocol; old configurations default to `key-only`. */
+  promptCacheProtocol?: PromptCacheProtocol
   /** OpenAI-compatible APIs: explicit prompt cache key for this request */
   promptCacheKey?: string
   /** Whether OpenAI Computer Use should be enabled for this request */

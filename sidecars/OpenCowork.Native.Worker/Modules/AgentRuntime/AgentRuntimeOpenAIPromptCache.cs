@@ -1,28 +1,38 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
 internal sealed class AgentRuntimeOpenAIPromptCacheState
 {
     public AgentRuntimeOpenAIPromptCacheState(
+        string protocol,
         bool enabled,
         bool supportsPromptCacheOptions,
         bool supportsPromptCacheRetention,
-        int explicitBreakpointBudget)
+        int explicitBreakpointBudget,
+        bool supportsExplicitPromptCacheBreakpoints)
     {
+        Protocol = protocol;
         Enabled = enabled;
         SupportsPromptCacheOptions = supportsPromptCacheOptions;
         SupportsPromptCacheRetention = supportsPromptCacheRetention;
         RemainingExplicitBreakpoints = explicitBreakpointBudget;
+        SupportsExplicitPromptCacheBreakpoints = supportsExplicitPromptCacheBreakpoints;
     }
 
+    public string Protocol { get; }
     public bool Enabled { get; }
     public bool SupportsPromptCacheOptions { get; }
     public bool SupportsPromptCacheRetention { get; }
+    public bool SupportsExplicitPromptCacheBreakpoints { get; }
     public int RemainingExplicitBreakpoints { get; private set; }
 
     public bool TryUseExplicitBreakpoint()
     {
-        if (!Enabled || !SupportsPromptCacheOptions || RemainingExplicitBreakpoints <= 0)
+        if (!Enabled ||
+            !SupportsPromptCacheOptions ||
+            !SupportsExplicitPromptCacheBreakpoints ||
+            RemainingExplicitBreakpoints <= 0)
         {
             return false;
         }
@@ -34,8 +44,13 @@ internal sealed class AgentRuntimeOpenAIPromptCacheState
 
 internal static class AgentRuntimeOpenAIPromptCache
 {
+    public const string KeyOnlyProtocol = "key-only";
+    public const string Gpt56Protocol = "gpt-5.6";
+    public const string RetentionProtocol = "retention";
+    public const string DisabledProtocol = "disabled";
+
     private const int PromptCacheKeyMaxLength = 64;
-    private static readonly string[] WireCacheMarkerNames =
+    private static readonly string[] WireCacheFieldNames =
     [
         "prompt_cache_key",
         "prompt_cache_options",
@@ -43,48 +58,49 @@ internal static class AgentRuntimeOpenAIPromptCache
         "prompt_cache_breakpoint"
     ];
 
-    // Temporarily keep cache-specific extensions off OpenAI-compatible Chat and
-    // Responses requests. Some built-in providers reject these fields outright.
-    public static bool WireCacheMarkersEnabled => false;
-
-    public static void SuppressWireCacheMarkers(HashSet<string> omitted)
+    public static AgentRuntimeOpenAIPromptCacheState CreateState(JsonElement provider)
     {
-        if (WireCacheMarkersEnabled)
-        {
-            return;
-        }
-
-        foreach (var propertyName in WireCacheMarkerNames)
-        {
-            omitted.Add(propertyName);
-        }
-    }
-
-    public static AgentRuntimeOpenAIPromptCacheState CreateState(
-        JsonElement provider,
-        bool enabledByDefault)
-    {
-        var enabled =
-            WireCacheMarkersEnabled &&
-            JsonHelpers.GetBool(provider, "enablePromptCache", enabledByDefault);
-        var model = JsonHelpers.GetString(provider, "model") ?? string.Empty;
+        var protocol = ResolveProtocol(provider);
+        // 旧配置没有协议字段时使用 key-only；只有显式 false 或 disabled 才会关闭缓存。
+        var enabled = protocol != DisabledProtocol &&
+            JsonHelpers.GetBool(provider, "enablePromptCache", true);
         var supportsPromptCacheOptions =
             enabled &&
-            SupportsPromptCacheOptions(model);
+            protocol == Gpt56Protocol;
         var supportsPromptCacheRetention =
             enabled &&
-            !supportsPromptCacheOptions &&
-            SupportsPromptCacheRetention(model);
+            protocol == RetentionProtocol;
 
         var mode = ResolvePromptCacheOptionsMode(provider);
         var explicitBreakpointBudget = supportsPromptCacheOptions
-            ? (string.Equals(mode, "explicit", StringComparison.OrdinalIgnoreCase) ? 4 : 3)
+            ? (string.Equals(mode, "explicit", StringComparison.OrdinalIgnoreCase) ? 4 : 0)
             : 0;
+        var omitted = AgentRuntimeProviderSupport.GetOmittedBodyKeys(provider);
+        // breakpoint 写在 input/messages 的内容块内部，通用顶层 body 过滤器无法直接拦截；
+        // 仍使用同一份 omitBodyKeys，让不支持该扩展字段的兼容网关可以精确关闭它。
+        var supportsExplicitPromptCacheBreakpoints =
+            string.Equals(mode, "explicit", StringComparison.OrdinalIgnoreCase) &&
+            !omitted.Contains("prompt_cache_breakpoint");
         return new AgentRuntimeOpenAIPromptCacheState(
+            protocol,
             enabled,
             supportsPromptCacheOptions,
             supportsPromptCacheRetention,
-            explicitBreakpointBudget);
+            explicitBreakpointBudget,
+            supportsExplicitPromptCacheBreakpoints);
+    }
+
+    public static string ResolveProtocol(JsonElement provider)
+    {
+        if (!JsonHelpers.GetBool(provider, "enablePromptCache", true))
+        {
+            return DisabledProtocol;
+        }
+
+        var configured = JsonHelpers.GetString(provider, "promptCacheProtocol")?.Trim().ToLowerInvariant();
+        return configured is KeyOnlyProtocol or Gpt56Protocol or RetentionProtocol or DisabledProtocol
+            ? configured!
+            : KeyOnlyProtocol;
     }
 
     public static void WriteRequestControls(
@@ -122,12 +138,77 @@ internal static class AgentRuntimeOpenAIPromptCache
         }
     }
 
+    public static void ApplyProtocolOmissions(
+        HashSet<string> omitted,
+        AgentRuntimeOpenAIPromptCacheState state)
+    {
+        foreach (var propertyName in WireCacheFieldNames)
+        {
+            var supported = propertyName switch
+            {
+                // prompt_cache_breakpoint 只能嵌在 input/messages 内容块中，不能让通用
+                // body override 把它错误地写成顶层字段。
+                "prompt_cache_breakpoint" => false,
+                "prompt_cache_options" => state.Enabled && state.SupportsPromptCacheOptions,
+                "prompt_cache_retention" => state.Enabled && state.SupportsPromptCacheRetention,
+                "prompt_cache_key" => state.Enabled,
+                _ => false
+            };
+            if (!supported)
+            {
+                omitted.Add(propertyName);
+            }
+        }
+    }
+
     public static void WriteExplicitBreakpoint(Utf8JsonWriter writer)
     {
         writer.WritePropertyName("prompt_cache_breakpoint");
         writer.WriteStartObject();
         writer.WriteString("mode", "explicit");
         writer.WriteEndObject();
+    }
+
+    public static IReadOnlyList<string> GetWireFields(string body)
+    {
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            CollectWireFields(document.RootElement, present);
+        }
+        catch (JsonException)
+        {
+            // Debug metadata must never make a successful provider response fail. An invalid
+            // body is already reported by the request path, so return the fields we can prove.
+        }
+
+        return WireCacheFieldNames.Where(present.Contains).ToArray();
+    }
+
+    public static string? ResolvePromptCacheKeyHash(
+        JsonElement provider,
+        string? body = null)
+    {
+        var actualFields = body is null ? null : GetWireFields(body);
+        if (ResolveProtocol(provider) == DisabledProtocol ||
+            AgentRuntimeProviderSupport.GetOmittedBodyKeys(provider).Contains("prompt_cache_key") ||
+            actualFields is not null && !actualFields.Contains("prompt_cache_key"))
+        {
+            return null;
+        }
+
+        var configured = ReadWirePromptCacheKey(body) ??
+            ResolveBodyOverrideString(provider, "prompt_cache_key") ??
+            JsonHelpers.GetString(provider, "promptCacheKey");
+        var value = ClampPromptCacheKey(configured);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(value));
+        return Convert.ToHexString(hash).ToLowerInvariant()[..16];
     }
 
     public static bool HasBodyOverride(JsonElement provider, string propertyName)
@@ -194,75 +275,49 @@ internal static class AgentRuntimeOpenAIPromptCache
         return modeValue;
     }
 
-    private static bool SupportsPromptCacheOptions(string model)
+    private static void CollectWireFields(JsonElement value, HashSet<string> present)
     {
-        return TryReadGptVersion(model, out var major, out var minor) &&
-            (major > 5 || (major == 5 && minor >= 6));
-    }
-
-    private static bool SupportsPromptCacheRetention(string model)
-    {
-        var normalized = NormalizeModel(model);
-        return StartsWithModel(normalized, "gpt-4.1") ||
-            StartsWithModel(normalized, "gpt-5.1") ||
-            StartsWithModel(normalized, "gpt-5.2") ||
-            StartsWithModel(normalized, "gpt-5.4") ||
-            StartsWithModel(normalized, "gpt-5.5") ||
-            normalized == "gpt-5" ||
-            StartsWithModel(normalized, "gpt-5-codex");
-    }
-
-    private static bool StartsWithModel(string normalizedModel, string prefix)
-    {
-        return normalizedModel == prefix ||
-            normalizedModel.StartsWith($"{prefix}-", StringComparison.Ordinal);
-    }
-
-    private static bool TryReadGptVersion(string model, out int major, out int minor)
-    {
-        major = 0;
-        minor = 0;
-        var normalized = NormalizeModel(model);
-        var marker = "gpt-";
-        var index = normalized.IndexOf(marker, StringComparison.Ordinal);
-        if (index < 0)
+        if (value.ValueKind == JsonValueKind.Object)
         {
-            return false;
+            foreach (var property in value.EnumerateObject())
+            {
+                if (WireCacheFieldNames.Contains(property.Name, StringComparer.Ordinal))
+                {
+                    present.Add(property.Name);
+                }
+                CollectWireFields(property.Value, present);
+            }
+            return;
         }
 
-        var position = index + marker.Length;
-        if (!ReadNumber(normalized, ref position, out major))
+        if (value.ValueKind == JsonValueKind.Array)
         {
-            return false;
+            foreach (var item in value.EnumerateArray())
+            {
+                CollectWireFields(item, present);
+            }
         }
-
-        if (position < normalized.Length && normalized[position] == '.')
-        {
-            position++;
-            _ = ReadNumber(normalized, ref position, out minor);
-        }
-
-        return true;
     }
 
-    private static bool ReadNumber(string value, ref int position, out int number)
+    private static string? ReadWirePromptCacheKey(string? body)
     {
-        number = 0;
-        var start = position;
-        while (position < value.Length && char.IsAsciiDigit(value[position]))
+        if (string.IsNullOrWhiteSpace(body))
         {
-            number = (number * 10) + (value[position] - '0');
-            position++;
+            return null;
         }
-        return position > start;
-    }
 
-    private static string NormalizeModel(string model)
-    {
-        var normalized = model.Trim().ToLowerInvariant();
-        const string openAIPrefix = "openai.";
-        return normalized.StartsWith(openAIPrefix, StringComparison.Ordinal)
-            ? normalized[openAIPrefix.Length..]
-            : normalized;
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("prompt_cache_key", out var key) &&
+                key.ValueKind == JsonValueKind.String
+                    ? key.GetString()
+                    : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }

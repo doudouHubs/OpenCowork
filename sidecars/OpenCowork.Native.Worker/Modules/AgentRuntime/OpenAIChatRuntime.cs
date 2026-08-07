@@ -667,6 +667,7 @@ internal static class OpenAIChatRuntime
         var body = BuildRequestBody(parameters, provider, conversation);
         var debugHeaders = BuildDebugHeaders(provider);
         var debugBody = AgentRuntimeDebugPayload.PrepareBodyFile(body, parameters);
+        var promptCacheFields = AgentRuntimeOpenAIPromptCache.GetWireFields(body);
 
         await AgentRuntimeTools.EmitAsync(
             state,
@@ -682,6 +683,11 @@ internal static class OpenAIChatRuntime
                     JsonHelpers.GetString(provider, "providerId"),
                     JsonHelpers.GetString(provider, "providerBuiltinId"),
                     model,
+                    PromptCacheProtocol: AgentRuntimeOpenAIPromptCache.ResolveProtocol(provider),
+                    PromptCacheFields: promptCacheFields,
+                    PromptCacheKeyHash: AgentRuntimeOpenAIPromptCache.ResolvePromptCacheKeyHash(
+                        provider,
+                        body),
                     BodyRef: debugBody?.Ref,
                     BodyBytes: debugBody?.Bytes)));
 
@@ -1591,13 +1597,11 @@ internal static class OpenAIChatRuntime
         IReadOnlyList<AgentRuntimeChatMessage> conversation)
     {
         var buffer = new ArrayBufferWriter<byte>();
-        var promptCacheState = AgentRuntimeOpenAIPromptCache.CreateState(
-            provider,
-            enabledByDefault: false);
+        var promptCacheState = AgentRuntimeOpenAIPromptCache.CreateState(provider);
         using (var writer = new Utf8JsonWriter(buffer, WriterOptions))
         {
             var omitted = GetOmittedBodyKeys(provider);
-            AgentRuntimeOpenAIPromptCache.SuppressWireCacheMarkers(omitted);
+            AgentRuntimeOpenAIPromptCache.ApplyProtocolOmissions(omitted, promptCacheState);
             writer.WriteStartObject();
             if (!omitted.Contains("model"))
             {
@@ -1646,7 +1650,8 @@ internal static class OpenAIChatRuntime
                 writer.WriteString("service_tier", serviceTier);
             }
 
-            if (!omitted.Contains("prompt_cache_key") &&
+            if (promptCacheState.Enabled &&
+                !omitted.Contains("prompt_cache_key") &&
                 TryWritePromptCacheKey(writer, provider))
             {
                 omitted.Add("prompt_cache_key");

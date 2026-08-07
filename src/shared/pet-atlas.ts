@@ -14,6 +14,8 @@ export const PET_POSE_KEYS = [
 ] as const
 
 export type PetPoseKey = (typeof PET_POSE_KEYS)[number]
+/** 动作 ID 允许扩展；内置动作仍由 PET_POSE_KEYS 提供稳定的默认顺序。 */
+export type PetActionId = string
 
 /**
  * 内置行为只描述产品已有的操作；manifest 还允许使用任意自定义行为 id。
@@ -37,10 +39,38 @@ export type PetBehaviorKey = (typeof PET_BEHAVIOR_KEYS)[number]
 export const PET_ATLAS_MAX_BEHAVIORS = 64
 export const PET_ATLAS_MAX_BEHAVIOR_ID_LENGTH = 64
 export const PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH = 80
+export const PET_ATLAS_MAX_ACTIONS = 64
+export const PET_ATLAS_MAX_ACTION_ID_LENGTH = 64
+export const PET_ATLAS_MAX_ACTION_LABEL_LENGTH = 80
+
+export function isValidPetActionId(actionId: string): boolean {
+  return (
+    actionId.length > 0 &&
+    actionId.length <= PET_ATLAS_MAX_ACTION_ID_LENGTH &&
+    /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(actionId)
+  )
+}
+
+export function isBuiltinPetAction(actionId: string): actionId is PetPoseKey {
+  return (PET_POSE_KEYS as readonly string[]).includes(actionId)
+}
+
+/** 将动作按内置顺序和自定义 ID 排序，保证 atlas 行布局跨保存/加载稳定。 */
+export function getPetAtlasActionKeys<T>(
+  animations: Partial<Record<PetActionId, T>>
+): PetActionId[] {
+  const available = new Set(Object.keys(animations))
+  const builtin = PET_POSE_KEYS.filter((actionId) => available.has(actionId))
+  const custom = Object.keys(animations)
+    .filter((actionId) => !(PET_POSE_KEYS as readonly string[]).includes(actionId))
+    // 使用字节序而不是系统 locale，跨语言/跨机器解析 manifest 时行顺序必须一致。
+    .sort()
+  return [...builtin, ...custom]
+}
 
 export interface PetAtlasBehavior {
   label?: string
-  actions: PetPoseKey[]
+  actions: PetActionId[]
 }
 
 export type PetAtlasBehaviorMap = Record<string, PetAtlasBehavior>
@@ -83,6 +113,7 @@ export interface PetAtlasFrame extends PetAtlasBounds {
 
 export interface PetAtlasAnimation {
   loop: boolean
+  label?: string
   description?: string
   frames: PetAtlasFrame[]
 }
@@ -106,7 +137,7 @@ export interface PetAtlasDocument {
   spriteNormalizationVersion?: number
   atlasVersion: typeof PET_ATLAS_VERSION
   atlas: PetAtlasDescriptor
-  animations: Partial<Record<PetPoseKey, PetAtlasAnimation>> & {
+  animations: Partial<Record<PetActionId, PetAtlasAnimation>> & {
     idle: PetAtlasAnimation
   }
   /** Optional for backward compatibility; runtime merges it with defaults. */
@@ -121,13 +152,14 @@ export type PetAtlasSourceFrame =
     }
   | {
       kind: 'atlas'
-      pose: PetPoseKey
+      pose: PetActionId
       frameIndex: number
       durationMs?: number
     }
 
 export interface PetAtlasPackAnimation {
   loop: boolean
+  label?: string
   description?: string
   frames: PetAtlasSourceFrame[]
 }
@@ -159,7 +191,7 @@ export interface PetAtlasPackArgs {
   outputDir: string
   metadata: PetAtlasPackMetadata
   sourceAtlas?: PetAtlasSourceAtlas
-  animations: Partial<Record<PetPoseKey, PetAtlasPackAnimation>>
+  animations: Partial<Record<PetActionId, PetAtlasPackAnimation>>
   behaviors?: PetAtlasBehaviorMap
 }
 
@@ -240,18 +272,18 @@ export function parsePetAtlasBehaviorMap(value: unknown): PetAtlasBehaviorMap {
     if (!Array.isArray(behavior.actions) || behavior.actions.length < 1) {
       throw new Error(`behaviors.${id}.actions must contain at least one action.`)
     }
-    if (behavior.actions.length > PET_POSE_KEYS.length) {
+    if (behavior.actions.length > PET_ATLAS_MAX_ACTIONS) {
       throw new Error(`behaviors.${id}.actions contains too many actions.`)
     }
-    const actions: PetPoseKey[] = []
+    const actions: PetActionId[] = []
     for (const action of behavior.actions) {
-      if (!(PET_POSE_KEYS as readonly unknown[]).includes(action)) {
-        throw new Error(`Unknown pet atlas action in behaviors.${id}: ${String(action)}`)
+      if (typeof action !== 'string' || !isValidPetActionId(action)) {
+        throw new Error(`Invalid pet atlas action ID in behaviors.${id}: ${String(action)}`)
       }
-      if (actions.includes(action as PetPoseKey)) {
+      if (actions.includes(action)) {
         throw new Error(`behaviors.${id}.actions contains duplicate action: ${String(action)}`)
       }
-      actions.push(action as PetPoseKey)
+      actions.push(action)
     }
     const trimmedLabel = typeof label === 'string' ? label.trim() : ''
     behaviors[id] = {
@@ -305,16 +337,22 @@ export function parsePetAtlasDocument(value: unknown): PetAtlasDocument {
   )
 
   const animationRecord = requireRecord(root.animations, 'animations')
-  for (const pose of Object.keys(animationRecord)) {
-    if (!(PET_POSE_KEYS as readonly string[]).includes(pose)) {
-      throw new Error(`Unknown pet atlas action: ${pose}`)
+  const actionKeys = Object.keys(animationRecord)
+  if (actionKeys.length > PET_ATLAS_MAX_ACTIONS) {
+    throw new Error(`Pet atlas animations must contain at most ${PET_ATLAS_MAX_ACTIONS} actions.`)
+  }
+  for (const actionId of actionKeys) {
+    if (!isValidPetActionId(actionId)) {
+      throw new Error(
+        `Pet atlas action ID must start with a letter and contain only letters, numbers, _ or - (max ${PET_ATLAS_MAX_ACTION_ID_LENGTH}): ${actionId}`
+      )
     }
   }
-  const animations: Partial<Record<PetPoseKey, PetAtlasAnimation>> = {}
-  const occupiedFrames: Array<{ pose: PetPoseKey; frame: PetAtlasFrame }> = []
+  const animations: Partial<Record<PetActionId, PetAtlasAnimation>> = {}
+  const occupiedFrames: Array<{ pose: PetActionId; frame: PetAtlasFrame }> = []
   let previousActionRowBottom = -1
 
-  for (const pose of PET_POSE_KEYS) {
+  for (const pose of getPetAtlasActionKeys(animationRecord)) {
     const rawAnimation = animationRecord[pose]
     if (rawAnimation === undefined) continue
     const animation = requireRecord(rawAnimation, `animations.${pose}`)
@@ -329,6 +367,16 @@ export function parsePetAtlasDocument(value: unknown): PetAtlasDocument {
     if (typeof animation.loop !== 'boolean') {
       throw new Error(`animations.${pose}.loop must be a boolean.`)
     }
+    const label = animation.label
+    if (
+      label !== undefined &&
+      (typeof label !== 'string' || label.trim().length > PET_ATLAS_MAX_ACTION_LABEL_LENGTH)
+    ) {
+      throw new Error(
+        `animations.${pose}.label must be a string up to ${PET_ATLAS_MAX_ACTION_LABEL_LENGTH} characters.`
+      )
+    }
+    const trimmedLabel = typeof label === 'string' ? label.trim() : ''
     if (
       animation.description !== undefined &&
       (typeof animation.description !== 'string' ||
@@ -370,6 +418,7 @@ export function parsePetAtlasDocument(value: unknown): PetAtlasDocument {
     previousActionRowBottom = rowBottom
     animations[pose] = {
       loop: animation.loop,
+      ...(trimmedLabel ? { label: trimmedLabel } : {}),
       ...(description ? { description } : {}),
       frames
     }

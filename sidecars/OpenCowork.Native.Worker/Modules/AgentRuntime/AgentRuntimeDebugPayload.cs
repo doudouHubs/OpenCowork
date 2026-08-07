@@ -33,13 +33,16 @@ internal static class AgentRuntimeDebugPayload
 
         var bodyRef = Guid.NewGuid().ToString("N");
         var filePath = Path.Combine(TempDirectory, $"{bodyRef}.json");
-        var bytes = Encoding.UTF8.GetByteCount(body);
+        // prompt_cache_key 是稳定标识而非调试所需的原文；调试文件保留字段结构但脱敏值，
+        // 避免 key 出现在临时文件、UI 或故障日志中。
+        var debugBody = RedactPromptCacheKeys(body);
+        var bytes = Encoding.UTF8.GetByteCount(debugBody);
         var sessionId = JsonHelpers.GetString(parameters, "sessionId");
 
         lock (Sync)
         {
             Directory.CreateDirectory(TempDirectory);
-            File.WriteAllText(filePath, body, Utf8NoBom);
+            File.WriteAllText(filePath, debugBody, Utf8NoBom);
             BodyFiles[bodyRef] = new DebugBodyEntry(bodyRef, filePath, bytes, sessionId);
             BodyFileOrder.Enqueue(bodyRef);
             TotalBodyBytes += bytes;
@@ -204,6 +207,58 @@ internal static class AgentRuntimeDebugPayload
     private static WorkerResponse ToResponse(JsonObject node)
     {
         return WorkerResponse.RawJson(node.ToJsonString());
+    }
+
+    private static string RedactPromptCacheKeys(string body)
+    {
+        try
+        {
+            var node = JsonNode.Parse(body);
+            if (node is null)
+            {
+                return body;
+            }
+
+            RedactPromptCacheKeys(node);
+            return node.ToJsonString();
+        }
+        catch (JsonException)
+        {
+            // 非 JSON body 交给原有调试链路处理，避免脱敏失败影响请求本身。
+            return body;
+        }
+    }
+
+    private static void RedactPromptCacheKeys(JsonNode node)
+    {
+        if (node is JsonObject jsonObject)
+        {
+            foreach (var propertyName in jsonObject.Select(item => item.Key).ToArray())
+            {
+                if (propertyName is "prompt_cache_key" or "promptCacheKey")
+                {
+                    jsonObject[propertyName] = "[redacted]";
+                    continue;
+                }
+
+                if (jsonObject[propertyName] is { } child)
+                {
+                    RedactPromptCacheKeys(child);
+                }
+            }
+            return;
+        }
+
+        if (node is JsonArray jsonArray)
+        {
+            foreach (var child in jsonArray)
+            {
+                if (child is not null)
+                {
+                    RedactPromptCacheKeys(child);
+                }
+            }
+        }
     }
 
     private sealed record DebugBodyEntry(string Ref, string Path, long Bytes, string? SessionId);

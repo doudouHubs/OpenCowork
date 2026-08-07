@@ -122,6 +122,7 @@ export interface SidecarProviderConfig {
   responsesSessionScope?: string
   serviceTier?: string
   enablePromptCache?: boolean
+  promptCacheProtocol?: ProviderConfig['promptCacheProtocol']
   enableSystemPromptCache?: boolean
   promptCacheKey?: string
   cacheTtl?: ProviderConfig['cacheTtl']
@@ -538,6 +539,7 @@ function mapSidecarProvider(provider: ProviderConfig): SidecarProviderConfig {
     ...(provider.enablePromptCache !== undefined
       ? { enablePromptCache: provider.enablePromptCache }
       : {}),
+    ...(provider.promptCacheProtocol ? { promptCacheProtocol: provider.promptCacheProtocol } : {}),
     ...(provider.enableSystemPromptCache !== undefined
       ? { enableSystemPromptCache: provider.enableSystemPromptCache }
       : {}),

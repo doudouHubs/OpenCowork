@@ -131,6 +131,31 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
             startedAt = Stopwatch.GetTimestamp();
             await ExecuteHttpSseAsync(httpUrl, body, provider, parseState, state, context, startedAt);
         }
+        catch (ResponsesStreamErrorException ex) when (
+            !useWebSocket &&
+            ex.Retryable &&
+            !state.IsCancellationRequested &&
+            !parseState.ReceivedAnyMessage)
+        {
+            // 上游 relay 可能在建立 SSE 后立刻断流；首个事件前没有任何文本或工具副作用，
+            // 因此可以安全重放一次同一请求，避免把瞬时网络故障直接暴露给宠物聊天 UI。
+            WorkerLog.Warn(
+                "responses HTTP stream failed before any event; retrying once " +
+                $"url={httpUrl} error={ex.GetType().Name}: {ex.Message}");
+            parseState = new ResponsesParseState();
+            await EmitRequestDebugAsync(
+                parameters,
+                provider,
+                state,
+                context,
+                httpUrl,
+                useWebSocket: false,
+                body,
+                model,
+                transport);
+            startedAt = Stopwatch.GetTimestamp();
+            await ExecuteHttpSseAsync(httpUrl, body, provider, parseState, state, context, startedAt);
+        }
         catch (OperationCanceledException ex) when (
             !useWebSocket &&
             !state.IsCancellationRequested &&
@@ -207,6 +232,7 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
         string transport)
     {
         var debugBody = AgentRuntimeDebugPayload.PrepareBodyFile(body, parameters);
+        var promptCacheFields = AgentRuntimeOpenAIPromptCache.GetWireFields(body);
 
         await AgentRuntimeTools.EmitAsync(
             state,
@@ -224,7 +250,11 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
                     model,
                     ExecutionPath: "sidecar",
                     Transport: transport,
-                    PromptCacheKeyHash: ResolvePromptCacheKeyHash(provider),
+                    PromptCacheProtocol: AgentRuntimeOpenAIPromptCache.ResolveProtocol(provider),
+                    PromptCacheFields: promptCacheFields,
+                    PromptCacheKeyHash: AgentRuntimeOpenAIPromptCache.ResolvePromptCacheKeyHash(
+                        provider,
+                        body),
                     BodyRef: debugBody?.Ref,
                     BodyBytes: debugBody?.Bytes)));
     }
@@ -245,7 +275,8 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
         {
             return false;
         }
-        return ex is WebSocketException or ResponsesWebSocketUnavailableException;
+        return ex is WebSocketException or ResponsesWebSocketUnavailableException ||
+            ex is ResponsesStreamErrorException { Retryable: true };
     }
 
     private static bool IsMissingToolOutputError(Exception ex)

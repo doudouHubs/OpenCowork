@@ -306,6 +306,8 @@ internal static class AgentStreamMessagePackEmitter
         WriteOptionalString(writer, "executionPath", debugInfo.ExecutionPath);
         WriteOptionalString(writer, "transport", debugInfo.Transport);
         WriteOptionalString(writer, "promptCacheKeyHash", debugInfo.PromptCacheKeyHash);
+        WriteOptionalString(writer, "promptCacheProtocol", debugInfo.PromptCacheProtocol);
+        WriteOptionalStringArray(writer, "promptCacheFields", debugInfo.PromptCacheFields);
         WriteOptionalString(writer, "bodyRef", debugInfo.BodyRef);
         if (debugInfo.BodyBytes.HasValue)
         {
@@ -324,9 +326,25 @@ internal static class AgentStreamMessagePackEmitter
         if (debugInfo.ExecutionPath is not null) count++;
         if (debugInfo.Transport is not null) count++;
         if (debugInfo.PromptCacheKeyHash is not null) count++;
+        if (debugInfo.PromptCacheProtocol is not null) count++;
+        if (debugInfo.PromptCacheFields is not null) count++;
         if (debugInfo.BodyRef is not null) count++;
         if (debugInfo.BodyBytes.HasValue) count++;
         return count;
+    }
+
+    private static void WriteOptionalStringArray(
+        MessagePackWriter writer,
+        string propertyName,
+        IReadOnlyList<string>? values)
+    {
+        if (values is null) return;
+        writer.WriteString(propertyName);
+        writer.WriteArrayHeader(values.Count);
+        foreach (var value in values)
+        {
+            writer.WriteString(value);
+        }
     }
 
     private static void WriteOptionalUsage(MessagePackWriter writer, AgentRuntimeTokenUsage? usage)

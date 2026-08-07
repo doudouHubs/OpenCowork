@@ -63,6 +63,9 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
                         break;
                     }
                     await ProcessJsonEventAsync(eventName, data, parseState, state, context, startedAt);
+                    // 解析成功后再标记已收到事件；首个 upstream stream error 需要先交给
+                    // 外层恢复逻辑，否则错误事件本身会阻断一次无损重试。
+                    parseState.ReceivedAnyMessage = true;
                     eventName = null;
                 }
                 continue;
@@ -165,8 +168,9 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
             }
 
             var data = Encoding.UTF8.GetString(message.ToArray());
-            parseState.ReceivedAnyMessage = true;
             var shouldStop = await ProcessJsonEventAsync(null, data, parseState, state, context, startedAt);
+            // 只有事件成功解析后才阻止降级；首个上游错误不能被当成有效响应事件。
+            parseState.ReceivedAnyMessage = true;
             if (shouldStop)
             {
                 await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "completed", CancellationToken.None);

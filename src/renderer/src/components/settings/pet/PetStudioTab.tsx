@@ -43,6 +43,7 @@ import { PetBehaviorEditor } from './PetBehaviorEditor'
 import {
   createBlankPetStudioProject,
   createImportedPetStudioProject,
+  createPetStudioActionId,
   fingerprintPetStudioProject,
   toPetAtlasPackBehaviors,
   toPetAtlasPackAnimations,
@@ -58,9 +59,16 @@ import {
   parsePetStudioReference,
   toPetStudioModelSelection,
   usePetStudioGeneration,
+  type PetStudioCreateActionRequest,
   type PetStudioGenerationTask
 } from './use-pet-studio-generation'
-import type { PetAtlasPackResponse, PetAtlasSourceAtlas } from '../../../../../shared/pet-atlas'
+import {
+  getPetAtlasActionKeys,
+  isBuiltinPetAction,
+  type PetActionId,
+  type PetAtlasPackResponse,
+  type PetAtlasSourceAtlas
+} from '../../../../../shared/pet-atlas'
 
 function formatElapsed(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -121,6 +129,7 @@ export function PetStudioTab(): React.JSX.Element {
     isGptImage,
     runGenerationTasks,
     runAppendFrames,
+    runCreateAction,
     runRegenerateAction,
     retryGeneration,
     cancelGeneration,
@@ -132,7 +141,8 @@ export function PetStudioTab(): React.JSX.Element {
     quality,
     referenceImage,
     selectedPose,
-    onSelectFrame: (selectedFrameId) => setSession({ selectedFrameId })
+    onSelectFrame: (selectedFrameId) => setSession({ selectedFrameId }),
+    onSelectPose: (selectedPose) => setSession({ selectedPose })
   })
 
   useEffect(() => {
@@ -187,6 +197,11 @@ export function PetStudioTab(): React.JSX.Element {
   )
 
   const busy = generation?.running === true || saving || loadingSource
+
+  const getActionLabel = (actionId: PetActionId): string =>
+    isBuiltinPetAction(actionId)
+      ? t(`poses.${actionId}`, { defaultValue: actionId })
+      : project.animations[actionId]?.label?.trim() || actionId
 
   const setEditorMode = (nextMode: PetStudioEditorMode): void => {
     if (busy || nextMode === editorMode) return
@@ -300,6 +315,16 @@ export function PetStudioTab(): React.JSX.Element {
     void runGenerationTasks('new', tasks)
   }
 
+  const createAction = (request: Omit<PetStudioCreateActionRequest, 'actionId'>): void => {
+    const currentProject = projectRef.current
+    if (!currentProject.animations.idle?.frames.length) {
+      toast.error(t('studio.idleRequired'))
+      return
+    }
+    const actionId = createPetStudioActionId(request.label, Object.keys(currentProject.animations))
+    void runCreateAction({ ...request, actionId })
+  }
+
   const addFrames = (request: { count: number; actionDescription: string }): void => {
     void runAppendFrames({
       pose: selectedPose,
@@ -309,7 +334,49 @@ export function PetStudioTab(): React.JSX.Element {
     })
   }
 
-  const previewBehaviorPose = (pose: PetPoseKey): void => {
+  const deleteAction = async (actionId: PetActionId): Promise<void> => {
+    if (isBuiltinPetAction(actionId)) return
+    const currentProject = projectRef.current
+    // 行为保存的是动作 ID；先阻断引用中的删除，避免导出后运行时静默回退到 idle。
+    const referencedBehaviors = Object.entries(currentProject.behaviors).filter(([, behavior]) =>
+      behavior.actions.includes(actionId)
+    )
+    if (referencedBehaviors.length > 0) {
+      const behaviorNames = referencedBehaviors
+        .map(
+          ([behaviorId, behavior]) =>
+            behavior.label?.trim() || t(`poses.${behaviorId}`, { defaultValue: behaviorId })
+        )
+        .join(', ')
+      toast.error(
+        t('studio.editor.actionReferenceList', {
+          defaultValue: 'Assigned behaviors: {{behaviors}}',
+          behaviors: behaviorNames
+        })
+      )
+      return
+    }
+    const accepted = await confirm({
+      title: t('studio.editor.deleteAction', { defaultValue: 'Delete action' }),
+      description: t('studio.editor.deleteActionConfirm', {
+        defaultValue: 'Delete this action?',
+        action: currentProject.animations[actionId]?.label ?? actionId
+      }),
+      confirmLabel: t('common.action.confirm', { defaultValue: 'Delete' }),
+      variant: 'destructive'
+    })
+    if (!accepted) return
+    dispatchProject({ type: 'delete-action', actionId })
+    if (selectedPose === actionId) {
+      const fallbackPose: PetActionId = 'idle'
+      setSession({
+        selectedPose: fallbackPose,
+        selectedFrameId: projectRef.current.animations[fallbackPose]?.frames[0]?.id ?? null
+      })
+    }
+  }
+
+  const previewBehaviorPose = (pose: PetActionId): void => {
     // 随机预览最终落到动作制作模式，用户可以直接看到完整时间轴而不是一张静态卡片。
     setSession({
       editorMode: 'actions',
@@ -349,7 +416,7 @@ export function PetStudioTab(): React.JSX.Element {
       toast.error(t('studio.idleRequired'))
       return
     }
-    const orderedFrames = PET_POSE_KEYS.flatMap((pose) =>
+    const orderedFrames = getPetAtlasActionKeys(currentProject.animations).flatMap((pose) =>
       (currentProject.animations[pose]?.frames ?? []).map((frame) => ({ pose, frame }))
     )
     const accepted = await confirm({
@@ -475,8 +542,8 @@ export function PetStudioTab(): React.JSX.Element {
     }
   }
 
-  const existingFrameCount = PET_POSE_KEYS.reduce(
-    (total, pose) => total + (project.animations[pose]?.frames.length ?? 0),
+  const existingFrameCount = Object.values(project.animations).reduce(
+    (total, animation) => total + (animation?.frames.length ?? 0),
     0
   )
   const progress = generation
@@ -795,7 +862,7 @@ export function PetStudioTab(): React.JSX.Element {
                     <span className="truncate text-muted-foreground">
                       {generation.running
                         ? t('studio.generatingPose', {
-                            pose: t(`poses.${generation.currentPose ?? selectedPose}`)
+                            pose: getActionLabel(generation.currentPose ?? selectedPose)
                           })
                         : generation.error
                           ? t('studio.editor.generationStopped')
@@ -871,6 +938,8 @@ export function PetStudioTab(): React.JSX.Element {
                     selectedFrameId: project.animations[pose]?.frames[0]?.id ?? null
                   })
                 }
+                onAddAction={createAction}
+                onDeleteAction={(actionId) => void deleteAction(actionId)}
               />
               <PetActionTimeline
                 project={project}
@@ -883,6 +952,7 @@ export function PetStudioTab(): React.JSX.Element {
                 onAddFrames={addFrames}
                 onReplaceFrame={replaceFrame}
                 onRegenerateAction={() => void regenerateAction()}
+                onDeleteAction={() => void deleteAction(selectedPose)}
               />
             </div>
           ) : (

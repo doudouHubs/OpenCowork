@@ -5,13 +5,16 @@ import { nativeImage } from 'electron'
 import {
   PET_ATLAS_ALTERNATE_IMAGE_NAME,
   PET_ATLAS_DEFAULT_FRAME_DURATION_MS,
+  PET_ATLAS_MAX_ACTION_LABEL_LENGTH,
+  PET_ATLAS_MAX_ACTIONS,
   PET_ATLAS_IMAGE_NAME,
   PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH,
   PET_ATLAS_MAX_FRAMES_PER_ACTION,
   PET_ATLAS_MAX_TEXTURE_SIZE,
   PET_ATLAS_PREFERRED_TEXTURE_SIZE,
   PET_ATLAS_VERSION,
-  PET_POSE_KEYS,
+  getPetAtlasActionKeys,
+  isValidPetActionId,
   parsePetAtlasBehaviorMap,
   parsePetAtlasDocument,
   type PetAtlasDocument,
@@ -23,13 +26,13 @@ import {
   type PetAtlasPackMetadata,
   type PetAtlasSourceAtlas,
   type PetAtlasSourceFrame,
-  type PetPoseKey
+  type PetActionId
 } from '../../shared/pet-atlas'
 import { findPetSpriteSubjectBounds } from './pet-sprite-normalizer'
 
 interface DecodedFrame {
   id: string
-  pose: PetPoseKey
+  pose: PetActionId
   index: number
   bitmap: Buffer
   width: number
@@ -89,18 +92,22 @@ function normalizeMetadata(value: unknown): PetAtlasPackMetadata {
 
 function normalizeSourceAnimations(
   value: unknown
-): Partial<Record<PetPoseKey, PetAtlasPackAnimation>> {
+): Partial<Record<PetActionId, PetAtlasPackAnimation>> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Pet atlas animations must be an object.')
   }
   const input = value as Record<string, unknown>
-  for (const pose of Object.keys(input)) {
-    if (!(PET_POSE_KEYS as readonly string[]).includes(pose)) {
-      throw new Error(`Unknown pet atlas action: ${pose}`)
+  const actionIds = Object.keys(input)
+  if (actionIds.length > PET_ATLAS_MAX_ACTIONS) {
+    throw new Error(`Pet atlas animations must contain at most ${PET_ATLAS_MAX_ACTIONS} actions.`)
+  }
+  for (const actionId of actionIds) {
+    if (!isValidPetActionId(actionId)) {
+      throw new Error(`Invalid pet atlas action ID: ${actionId}`)
     }
   }
-  const animations: Partial<Record<PetPoseKey, PetAtlasPackAnimation>> = {}
-  for (const pose of PET_POSE_KEYS) {
+  const animations: Partial<Record<PetActionId, PetAtlasPackAnimation>> = {}
+  for (const pose of getPetAtlasActionKeys(input)) {
     const rawAnimation = input[pose]
     if (rawAnimation === undefined) continue
     if (!rawAnimation || typeof rawAnimation !== 'object' || Array.isArray(rawAnimation)) {
@@ -110,6 +117,16 @@ function normalizeSourceAnimations(
     if (typeof animation.loop !== 'boolean') {
       throw new Error(`Pet atlas ${pose} animation requires a loop flag.`)
     }
+    if (
+      animation.label !== undefined &&
+      (typeof animation.label !== 'string' ||
+        animation.label.trim().length > PET_ATLAS_MAX_ACTION_LABEL_LENGTH)
+    ) {
+      throw new Error(
+        `Pet atlas ${pose} animation label must contain at most ${PET_ATLAS_MAX_ACTION_LABEL_LENGTH} characters.`
+      )
+    }
+    const label = typeof animation.label === 'string' ? animation.label.trim() : ''
     if (
       animation.description !== undefined &&
       (typeof animation.description !== 'string' ||
@@ -154,7 +171,7 @@ function normalizeSourceAnimations(
         return { kind: 'file', path, durationMs }
       }
       if (frame.kind === 'atlas') {
-        if (!(PET_POSE_KEYS as readonly unknown[]).includes(frame.pose)) {
+        if (typeof frame.pose !== 'string' || !isValidPetActionId(frame.pose)) {
           throw new Error(`Pet atlas ${pose} frame ${index} has an invalid source action.`)
         }
         if (!Number.isInteger(frame.frameIndex) || Number(frame.frameIndex) < 0) {
@@ -162,7 +179,7 @@ function normalizeSourceAnimations(
         }
         return {
           kind: 'atlas',
-          pose: frame.pose as PetPoseKey,
+          pose: frame.pose,
           frameIndex: Number(frame.frameIndex),
           durationMs
         }
@@ -171,6 +188,7 @@ function normalizeSourceAnimations(
     })
     animations[pose] = {
       loop: animation.loop,
+      ...(label ? { label } : {}),
       ...(description ? { description } : {}),
       frames
     }
@@ -241,11 +259,11 @@ function extractAtlasFrameBitmap(
 }
 
 async function decodeFrames(
-  animations: Partial<Record<PetPoseKey, PetAtlasPackAnimation>>,
+  animations: Partial<Record<PetActionId, PetAtlasPackAnimation>>,
   sourceAtlas: DecodedSourceAtlas | null
 ): Promise<DecodedFrame[]> {
   const frames: DecodedFrame[] = []
-  for (const pose of PET_POSE_KEYS) {
+  for (const pose of getPetAtlasActionKeys(animations)) {
     const animation = animations[pose]
     if (!animation) continue
     for (let index = 0; index < animation.frames.length; index += 1) {
@@ -293,7 +311,10 @@ function chooseLayout(frames: DecodedFrame[]): AtlasLayout {
   let atlasWidth = 0
   let rowY = 0
 
-  for (const pose of PET_POSE_KEYS) {
+  const actionKeys = getPetAtlasActionKeys(
+    Object.fromEntries(frames.map((frame) => [frame.pose, true]))
+  )
+  for (const pose of actionKeys) {
     const actionFrames = frames
       .filter((frame) => frame.pose === pose)
       .sort((left, right) => left.index - right.index)
@@ -350,12 +371,12 @@ function renderAtlas(layout: AtlasLayout): Buffer {
 function buildManifest(
   metadata: PetAtlasPackMetadata,
   layout: AtlasLayout,
-  sourceAnimations: Partial<Record<PetPoseKey, PetAtlasPackAnimation>>,
+  sourceAnimations: Partial<Record<PetActionId, PetAtlasPackAnimation>>,
   imageName: PetAtlasImageName,
   behaviors?: PetAtlasBehaviorMap
 ): PetAtlasDocument {
-  const animations: Partial<Record<PetPoseKey, PetAtlasAnimation>> = {}
-  for (const pose of PET_POSE_KEYS) {
+  const animations: Partial<Record<PetActionId, PetAtlasAnimation>> = {}
+  for (const pose of getPetAtlasActionKeys(sourceAnimations)) {
     const frames = layout.frames
       .filter((frame) => frame.pose === pose)
       .sort((left, right) => left.index - right.index)
@@ -368,9 +389,11 @@ function buildManifest(
         subjectBounds: frame.subjectBounds
       }))
     if (frames.length > 0) {
+      const label = sourceAnimations[pose]?.label?.trim()
       const description = sourceAnimations[pose]?.description?.trim()
       animations[pose] = {
         loop: sourceAnimations[pose]?.loop ?? true,
+        ...(label ? { label } : {}),
         ...(description ? { description } : {}),
         frames
       }

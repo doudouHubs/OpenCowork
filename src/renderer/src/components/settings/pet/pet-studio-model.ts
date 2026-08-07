@@ -2,19 +2,24 @@ import type { ResolvedPetAtlas } from '@renderer/lib/pet/pet-atlas-runtime'
 import type { PetSkin } from '@renderer/stores/pet-skin-store'
 import {
   getDefaultPetAtlasBehaviors,
+  getPetAtlasActionKeys,
+  isBuiltinPetAction,
+  PET_ATLAS_MAX_ACTION_ID_LENGTH,
+  isValidPetActionId,
+  PET_ATLAS_MAX_ACTION_LABEL_LENGTH,
+  PET_ATLAS_MAX_ACTIONS,
   PET_ATLAS_MAX_BEHAVIORS,
   PET_ATLAS_MAX_BEHAVIOR_ID_LENGTH,
   PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH,
   PET_ATLAS_DEFAULT_FRAME_DURATION_MS,
   PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH,
   PET_ATLAS_MAX_FRAMES_PER_ACTION,
-  PET_POSE_KEYS,
   type PetAtlasBounds,
   type PetAtlasBehavior,
   type PetAtlasBehaviorMap,
   type PetAtlasPackAnimation,
   type PetAtlasSourceFrame,
-  type PetPoseKey
+  type PetActionId
 } from '../../../../../shared/pet-atlas'
 
 export interface PetStudioFrameGeometry {
@@ -26,7 +31,7 @@ export interface PetStudioFrameGeometry {
 export type PetStudioFrameSource =
   | {
       kind: 'atlas'
-      pose: PetPoseKey
+      pose: PetActionId
       frameIndex: number
     }
   | {
@@ -44,6 +49,7 @@ export interface PetStudioFrame {
 
 export interface PetStudioAnimation {
   loop: boolean
+  label?: string
   description?: string
   frames: PetStudioFrame[]
 }
@@ -63,7 +69,7 @@ export interface PetStudioProject {
   subject: string
   modelId: string
   createdAt?: number
-  animations: Partial<Record<PetPoseKey, PetStudioAnimation>>
+  animations: Partial<Record<PetActionId, PetStudioAnimation>>
   /** 行为是皮肤工程的一部分；旧 manifest 缺失时由默认映射补齐。 */
   behaviors: PetAtlasBehaviorMap
 }
@@ -74,18 +80,21 @@ export type PetStudioProjectAction =
   | { type: 'set-subject'; subject: string }
   | { type: 'set-model'; modelId: string }
   | { type: 'set-behavior-label'; behaviorId: string; label: string }
-  | { type: 'set-behavior-actions'; behaviorId: string; actions: PetPoseKey[] }
+  | { type: 'set-behavior-actions'; behaviorId: string; actions: PetActionId[] }
   | { type: 'add-behavior'; behaviorId: string; behavior: PetAtlasBehavior }
   | { type: 'delete-behavior'; behaviorId: string }
-  | { type: 'set-animation'; pose: PetPoseKey; animation: PetStudioAnimation }
-  | { type: 'set-animation-description'; pose: PetPoseKey; description: string }
-  | { type: 'append-frame'; pose: PetPoseKey; frame: PetStudioFrame; afterId?: string }
-  | { type: 'append-frames'; pose: PetPoseKey; frames: PetStudioFrame[]; afterId?: string }
-  | { type: 'replace-frame'; pose: PetPoseKey; frameId: string; frame: PetStudioFrame }
-  | { type: 'replace-animation-frames'; pose: PetPoseKey; frames: PetStudioFrame[] }
-  | { type: 'delete-frame'; pose: PetPoseKey; frameId: string }
-  | { type: 'move-frame'; pose: PetPoseKey; frameId: string; direction: -1 | 1 }
-  | { type: 'set-duration'; pose: PetPoseKey; frameId: string; durationMs: number }
+  | { type: 'set-animation'; pose: PetActionId; animation: PetStudioAnimation }
+  | { type: 'add-action'; actionId: PetActionId; animation: PetStudioAnimation }
+  | { type: 'set-animation-label'; pose: PetActionId; label: string }
+  | { type: 'set-animation-description'; pose: PetActionId; description: string }
+  | { type: 'append-frame'; pose: PetActionId; frame: PetStudioFrame; afterId?: string }
+  | { type: 'append-frames'; pose: PetActionId; frames: PetStudioFrame[]; afterId?: string }
+  | { type: 'replace-frame'; pose: PetActionId; frameId: string; frame: PetStudioFrame }
+  | { type: 'replace-animation-frames'; pose: PetActionId; frames: PetStudioFrame[] }
+  | { type: 'delete-frame'; pose: PetActionId; frameId: string }
+  | { type: 'move-frame'; pose: PetActionId; frameId: string; direction: -1 | 1 }
+  | { type: 'set-duration'; pose: PetActionId; frameId: string; durationMs: number }
+  | { type: 'delete-action'; actionId: PetActionId }
 
 export function createBlankPetStudioProject(): PetStudioProject {
   return {
@@ -96,6 +105,24 @@ export function createBlankPetStudioProject(): PetStudioProject {
     animations: {},
     behaviors: getDefaultPetAtlasBehaviors()
   }
+}
+
+export function createPetStudioActionId(name: string, existingIds: Iterable<string>): string {
+  const existing = new Set(existingIds)
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  const base = `action-${slug || 'custom'}`.slice(0, PET_ATLAS_MAX_ACTION_ID_LENGTH)
+  let candidate = base
+  let suffix = 2
+  while (existing.has(candidate)) {
+    const suffixText = `-${suffix}`
+    candidate = `${base.slice(0, PET_ATLAS_MAX_ACTION_ID_LENGTH - suffixText.length)}${suffixText}`
+    suffix += 1
+  }
+  return candidate
 }
 
 function cloneBehavior(behavior: PetAtlasBehavior): PetAtlasBehavior {
@@ -126,12 +153,13 @@ export function createImportedPetStudioProject(
   atlas: ResolvedPetAtlas,
   skin?: PetSkin
 ): PetStudioProject {
-  const animations: Partial<Record<PetPoseKey, PetStudioAnimation>> = {}
-  for (const pose of PET_POSE_KEYS) {
+  const animations: Partial<Record<PetActionId, PetStudioAnimation>> = {}
+  for (const pose of getPetAtlasActionKeys(atlas.manifest.animations)) {
     const animation = atlas.manifest.animations[pose]
     if (!animation) continue
     animations[pose] = {
       loop: animation.loop,
+      ...(animation.label ? { label: animation.label } : {}),
       ...(animation.description ? { description: animation.description } : {}),
       frames: animation.frames.map((frame, frameIndex) => ({
         id: `${atlas.key}:${pose}:${frameIndex}`,
@@ -168,7 +196,7 @@ export function createImportedPetStudioProject(
 
 function updateAnimation(
   project: PetStudioProject,
-  pose: PetPoseKey,
+  pose: PetActionId,
   transform: (animation: PetStudioAnimation | undefined) => PetStudioAnimation | undefined
 ): PetStudioProject {
   const animations = { ...project.animations }
@@ -192,10 +220,10 @@ function updateBehavior(
   return { ...project, behaviors }
 }
 
-function isValidBehaviorActions(actions: PetPoseKey[]): boolean {
-  if (actions.length < 1 || actions.length > PET_POSE_KEYS.length) return false
+function isValidBehaviorActions(actions: PetActionId[]): boolean {
+  if (actions.length < 1 || actions.length > PET_ATLAS_MAX_ACTIONS) return false
   const unique = new Set(actions)
-  return unique.size === actions.length && actions.every((pose) => PET_POSE_KEYS.includes(pose))
+  return unique.size === actions.length && actions.every(isValidPetActionId)
 }
 
 function isValidBehaviorId(behaviorId: string): boolean {
@@ -267,12 +295,46 @@ export function petStudioProjectReducer(
       return updateBehavior(project, action.behaviorId, () => undefined)
     case 'set-animation':
       if (
+        !isValidPetActionId(action.pose) ||
         action.animation.frames.length < 1 ||
-        action.animation.frames.length > PET_ATLAS_MAX_FRAMES_PER_ACTION
+        action.animation.frames.length > PET_ATLAS_MAX_FRAMES_PER_ACTION ||
+        (action.animation.label?.trim().length ?? 0) > PET_ATLAS_MAX_ACTION_LABEL_LENGTH ||
+        (action.animation.description?.length ?? 0) > PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH
       ) {
         return project
       }
       return updateAnimation(project, action.pose, () => action.animation)
+    case 'add-action':
+      if (
+        !isValidPetActionId(action.actionId) ||
+        isBuiltinPetAction(action.actionId) ||
+        project.animations[action.actionId] ||
+        Object.keys(project.animations).length >= PET_ATLAS_MAX_ACTIONS ||
+        action.animation.frames.length < 1 ||
+        action.animation.frames.length > PET_ATLAS_MAX_FRAMES_PER_ACTION ||
+        (action.animation.label?.trim().length ?? 0) > PET_ATLAS_MAX_ACTION_LABEL_LENGTH ||
+        (action.animation.description?.length ?? 0) > PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH
+      ) {
+        return project
+      }
+      return {
+        ...project,
+        animations: { ...project.animations, [action.actionId]: action.animation }
+      }
+    case 'set-animation-label': {
+      if (action.label.length > PET_ATLAS_MAX_ACTION_LABEL_LENGTH) return project
+      const label = action.label.trim()
+      return updateAnimation(project, action.pose, (animation) => {
+        if (!animation) return animation
+        return label
+          ? { ...animation, label }
+          : {
+              loop: animation.loop,
+              ...(animation.description ? { description: animation.description } : {}),
+              frames: animation.frames
+            }
+      })
+    }
     case 'set-animation-description': {
       if (action.description.length > PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH) return project
       const description = action.description.trim()
@@ -281,7 +343,11 @@ export function petStudioProjectReducer(
         const current = animation ?? { loop: true, frames: [] }
         return description
           ? { ...current, description }
-          : { loop: current.loop, frames: current.frames }
+          : {
+              loop: current.loop,
+              ...(current.label ? { label: current.label } : {}),
+              frames: current.frames
+            }
       })
     }
     case 'append-frame':
@@ -345,6 +411,20 @@ export function petStudioProjectReducer(
         const frames = animation.frames.filter((frame) => frame.id !== action.frameId)
         return frames.length > 0 ? { ...animation, frames } : undefined
       })
+    case 'delete-action': {
+      if (isBuiltinPetAction(action.actionId) || action.actionId === 'idle') return project
+      if (!project.animations[action.actionId]) return project
+      if (
+        Object.values(project.behaviors).some((behavior) =>
+          behavior.actions.includes(action.actionId)
+        )
+      ) {
+        return project
+      }
+      const animations = { ...project.animations }
+      delete animations[action.actionId]
+      return { ...project, animations }
+    }
     case 'move-frame':
       return updateAnimation(project, action.pose, (animation) => {
         if (!animation) return animation
@@ -388,13 +468,14 @@ export function createGeneratedStudioFrame(args: {
 
 export function toPetAtlasPackAnimations(
   project: PetStudioProject
-): Partial<Record<PetPoseKey, PetAtlasPackAnimation>> {
-  const animations: Partial<Record<PetPoseKey, PetAtlasPackAnimation>> = {}
-  for (const pose of PET_POSE_KEYS) {
+): Partial<Record<PetActionId, PetAtlasPackAnimation>> {
+  const animations: Partial<Record<PetActionId, PetAtlasPackAnimation>> = {}
+  for (const pose of getPetAtlasActionKeys(project.animations)) {
     const animation = project.animations[pose]
     if (!animation?.frames.length) continue
     animations[pose] = {
       loop: animation.loop,
+      ...(animation.label?.trim() ? { label: animation.label.trim() } : {}),
       ...(animation.description?.trim() ? { description: animation.description.trim() } : {}),
       frames: animation.frames.map((frame): PetAtlasSourceFrame =>
         frame.source.kind === 'file'
@@ -441,12 +522,13 @@ export function fingerprintPetStudioProject(project: PetStudioProject): string {
         const behavior = project.behaviors[behaviorId]
         return [behaviorId, behavior.label?.trim() ?? '', [...behavior.actions]]
       }),
-    animations: PET_POSE_KEYS.map((pose) => {
+    animations: getPetAtlasActionKeys(project.animations).map((pose) => {
       const animation = project.animations[pose]
       return animation
         ? [
             pose,
             animation.loop,
+            animation.label?.trim() ?? '',
             animation.description?.trim() ?? '',
             animation.frames.map((frame) => [
               frame.id,

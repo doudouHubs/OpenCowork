@@ -1256,6 +1256,16 @@
       "1536x1024": "1536 x 1024"
     },
     "promptCache": "Prompt 缓存（Responses）",
+    "promptCacheProtocol": "Prompt 缓存协议",
+    "promptCacheProtocolHint": "模型配置优先；未知厂商默认仅发送 key。",
+    "promptCacheProtocolProviderHint": "当前厂商的默认协议；模型配置会覆盖它。",
+    "promptCacheProtocolOption": {
+      "inherit": "厂商默认",
+      "key-only": "仅 key",
+      "gpt-5.6": "GPT-5.6",
+      "retention": "Retention",
+      "disabled": "禁用"
+    },
     "systemPromptCache": "System 缓存（Anthropic）",
     "cacheTtl": "缓存有效期（Anthropic）",
     "cacheTtlHint": "5m（默认）或 1h（写入费用 2 倍）。模型级覆盖提供商级。",

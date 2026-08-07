@@ -7,8 +7,8 @@ import {
   parsePetAtlasDocument,
   type PetAtlasBehaviorMap,
   type PetAtlasDocument,
-  type PetBehaviorKey,
-  type PetPoseKey
+  type PetActionId,
+  type PetBehaviorKey
 } from '../../../../shared/pet-atlas'
 
 export interface ResolvedPetAtlas {
@@ -41,7 +41,7 @@ export function getPetAtlasBehaviors(manifest: PetAtlasDocument): PetAtlasBehavi
 export function getPetAtlasBehaviorActions(
   atlas: ResolvedPetAtlas,
   behaviorId: string
-): PetPoseKey[] {
+): PetActionId[] {
   const behavior = getPetAtlasBehaviors(atlas.manifest)[behaviorId]
   const configured = behavior?.actions ?? getDefaultPetAtlasBehaviors().idle.actions
   const available = configured.filter((pose) => Boolean(atlas.manifest.animations[pose]))
@@ -49,17 +49,24 @@ export function getPetAtlasBehaviorActions(
   return atlas.manifest.animations.idle ? ['idle'] : []
 }
 
-export function pickPetAtlasBehaviorPose(
+/**
+ * 行为与动作解耦后，返回值不能再收窄为内置姿势；自定义动作同样需要参与随机选择。
+ * 调用方仍应以 atlas 是否包含该动作作为最终真相，避免损坏 manifest 影响渲染。
+ */
+export function pickPetAtlasBehaviorAction(
   atlas: ResolvedPetAtlas,
   behaviorId: PetBehaviorKey | string,
   random = Math.random()
-): PetPoseKey {
+): PetActionId {
   const actions = getPetAtlasBehaviorActions(atlas, behaviorId)
   return (
     actions[Math.min(actions.length - 1, Math.max(0, Math.floor(random * actions.length)))] ??
     'idle'
   )
 }
+
+/** @deprecated 使用 pickPetAtlasBehaviorAction，保留旧导入点以兼容外部扩展。 */
+export const pickPetAtlasBehaviorPose = pickPetAtlasBehaviorAction
 
 export const DEFAULT_PET_ATLAS: ResolvedPetAtlas = {
   key: `builtin:capybara:${getPetAtlasRevision(parsePetAtlasDocument(defaultAtlasManifest))}`,
@@ -119,7 +126,7 @@ export async function resolvePetSkinAtlas(skin: PetSkin): Promise<ResolvedPetAtl
 /** 只裁出指定动作的一帧，缩略图和图片模型都不会拿到整张精灵图。 */
 export async function extractPetAtlasFrameDataUrl(
   atlas: ResolvedPetAtlas,
-  pose: PetPoseKey = 'idle',
+  pose: PetActionId = 'idle',
   frameIndex = 0
 ): Promise<string | null> {
   const animation = atlas.manifest.animations[pose] ?? atlas.manifest.animations.idle

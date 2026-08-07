@@ -1,5 +1,6 @@
 import { nanoid } from 'nanoid'
 import { readPermissionPolicySnapshot, readSettings } from '../ipc/settings-handlers'
+import { buildMainPromptCacheKey } from '../lib/prompt-cache-key'
 import type {
   ToolCallState,
   InteractiveAgentEvent,
@@ -196,6 +197,7 @@ type ReasoningEffortLevel =
   | 'xhigh'
   | 'max'
   | 'ultra'
+type PromptCacheProtocol = 'key-only' | 'gpt-5.6' | 'retention' | 'disabled'
 type ResponsesWebsocketMode = 'auto' | 'disabled'
 
 interface ThinkingConfig {
@@ -216,6 +218,7 @@ interface AIModelConfig {
   requestOverrides?: RequestOverrides
   responseSummary?: 'auto' | 'concise' | 'detailed'
   enablePromptCache?: boolean
+  promptCacheProtocol?: PromptCacheProtocol
   enableSystemPromptCache?: boolean
   cacheTtl?: '5m' | '1h'
   serviceTier?: string
@@ -244,6 +247,7 @@ interface AIProviderConfigRecord {
   sendMaxOutputTokens?: boolean
   userAgent?: string
   requestOverrides?: RequestOverrides
+  promptCacheProtocol?: PromptCacheProtocol
   instructionsPrompt?: string
   defaultModel?: string
   authMode?: string
@@ -280,6 +284,8 @@ interface ProviderConfig {
   allowInsecureTls?: boolean
   responseSummary?: 'auto' | 'concise' | 'detailed'
   enablePromptCache?: boolean
+  promptCacheProtocol?: PromptCacheProtocol
+  promptCacheKey?: string
   enableSystemPromptCache?: boolean
   cacheTtl?: '5m' | '1h'
   userAgent?: string
@@ -570,6 +576,17 @@ function readReasoningEffortByModel(
   return entries.length > 0 ? Object.fromEntries(entries) : undefined
 }
 
+function resolvePromptCacheProtocol(
+  model?: Pick<AIModelConfig, 'promptCacheProtocol' | 'enablePromptCache'>,
+  provider?: Pick<AIProviderConfigRecord, 'promptCacheProtocol'>
+): PromptCacheProtocol {
+  if (model?.enablePromptCache === false) return 'disabled'
+  const configured = model?.promptCacheProtocol ?? provider?.promptCacheProtocol
+  return configured === 'gpt-5.6' || configured === 'retention' || configured === 'disabled'
+    ? configured
+    : 'key-only'
+}
+
 function buildProviderConfigById(
   state: PersistedProvidersState,
   settings: Record<string, unknown>,
@@ -633,6 +650,7 @@ function buildProviderConfigById(
     ...(model?.enablePromptCache !== undefined
       ? { enablePromptCache: model.enablePromptCache }
       : {}),
+    promptCacheProtocol: resolvePromptCacheProtocol(model, provider),
     ...(model?.enableSystemPromptCache !== undefined
       ? { enableSystemPromptCache: model.enableSystemPromptCache }
       : {}),
@@ -1699,11 +1717,11 @@ async function runCronAgentInternal(
 
   const runId = `run-${nanoid(8)}`
   const startedAt = executionState.get(jobId)?.startedAt ?? Date.now()
+  const definition = await resolveCronAgentDefinition(agentId)
   const providerConfig = await resolveCronProviderConfig(
     sourceProviderId ?? null,
-    modelOverride ?? null
+    modelOverride || definition.model || null
   )
-  const definition = await resolveCronAgentDefinition(agentId)
   const availableTools = buildAllowedToolDefinitions(
     definition.allowedTools.length > 0 ? definition.allowedTools : FALLBACK_CRON_AGENT.allowedTools
   )
@@ -1784,6 +1802,27 @@ async function runCronAgentInternal(
       scheduled: getScheduledState?.() ?? false
     })
     return
+  }
+
+  const hasPromptCacheKeyOverride =
+    typeof innerProvider.promptCacheKey === 'string' && innerProvider.promptCacheKey.trim().length > 0
+  const bodyPromptCacheKey = innerProvider.requestOverrides?.body?.prompt_cache_key
+  const hasBodyPromptCacheKeyOverride =
+    typeof bodyPromptCacheKey === 'string' && bodyPromptCacheKey.trim().length > 0
+  const promptCacheEnabled =
+    (innerProvider.type === 'openai-chat' || innerProvider.type === 'openai-responses') &&
+    innerProvider.enablePromptCache !== false &&
+    innerProvider.promptCacheProtocol !== 'disabled'
+  if (promptCacheEnabled && !hasPromptCacheKeyOverride && !hasBodyPromptCacheKeyOverride) {
+    // Cron 绕过 renderer 直接进入 main/native worker，必须在这里补上与 renderer 相同的
+    // 稳定 key；否则 Responses 使用 worker 进程随机 key，重启后缓存分区会整体失效。
+    innerProvider.promptCacheKey = await buildMainPromptCacheKey({
+      providerId: innerProvider.providerId,
+      model: innerProvider.model,
+      workingFolder,
+      sshConnectionId,
+      target: sshConnectionId ? 'ssh' : 'local'
+    })
   }
 
   const channelInfo =

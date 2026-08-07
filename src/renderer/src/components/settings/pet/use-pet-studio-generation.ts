@@ -28,15 +28,19 @@ import {
   type PetStudioProject,
   type PetStudioProjectAction
 } from './pet-studio-model'
-import type {
-  PetStudioImageQuality,
-  PetStudioReferenceImage
-} from './pet-studio-session-store'
+import type { PetStudioImageQuality, PetStudioReferenceImage } from './pet-studio-session-store'
 import type {
   PetSpriteNormalizationResponse,
   PetSpriteNormalizationTarget
 } from '../../../../../shared/pet-sprite-normalization'
-import { PET_ATLAS_MAX_FRAMES_PER_ACTION } from '../../../../../shared/pet-atlas'
+import {
+  isBuiltinPetAction,
+  isValidPetActionId,
+  PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH,
+  PET_ATLAS_MAX_ACTIONS,
+  PET_ATLAS_MAX_FRAMES_PER_ACTION,
+  type PetActionId
+} from '../../../../../shared/pet-atlas'
 import {
   resolvePetActionSheetLayout,
   type PetActionSheetLayout,
@@ -49,12 +53,13 @@ import type {
   UnifiedMessage
 } from '@renderer/lib/api/types'
 
-export type PetStudioGenerationKind = 'new' | 'append' | 'replace' | 'action' | 'restyle'
+export type PetStudioGenerationKind = 'new' | 'append' | 'replace' | 'action' | 'create' | 'restyle'
 export type PetStudioGenerationTaskMode = 'new' | 'append' | 'replace' | 'identity' | 'restyle'
 
 interface PetStudioActionSheetRequest {
-  kind: 'append' | 'action'
-  pose: PetPoseKey
+  kind: 'append' | 'action' | 'create'
+  pose: PetActionId
+  actionLabel?: string
   frameCount: number
   actionDescription: string
   afterId?: string
@@ -68,7 +73,7 @@ type PetStudioGenerationRetry =
 
 export interface PetStudioGenerationTask {
   mode: PetStudioGenerationTaskMode
-  pose: PetPoseKey
+  pose: PetActionId
   frameId?: string
   afterId?: string
   previousFrameId?: string
@@ -83,16 +88,23 @@ export interface PetStudioGenerationTask {
 }
 
 export interface PetStudioAppendFramesRequest {
-  pose: PetPoseKey
+  pose: PetActionId
   afterId?: string
   count: number
   actionDescription: string
 }
 
+export interface PetStudioCreateActionRequest {
+  actionId: PetActionId
+  label: string
+  description: string
+  frameCount: number
+}
+
 export interface PetStudioGenerationState {
   running: boolean
   kind: PetStudioGenerationKind
-  currentPose: PetPoseKey | null
+  currentPose: PetActionId | null
   currentFrameId: string | null
   completed: number
   total: number
@@ -129,8 +141,9 @@ interface UsePetStudioGenerationArgs {
   selection: string
   quality: PetStudioImageQuality
   referenceImage: PetStudioReferenceImage | null
-  selectedPose: PetPoseKey
+  selectedPose: PetActionId
   onSelectFrame: (frameId: string | null) => void
+  onSelectPose: (pose: PetActionId) => void
 }
 
 interface UsePetStudioGenerationResult {
@@ -142,7 +155,8 @@ interface UsePetStudioGenerationResult {
     tasks: PetStudioGenerationTask[]
   ) => Promise<void>
   runAppendFrames: (request: PetStudioAppendFramesRequest) => Promise<void>
-  runRegenerateAction: (pose: PetPoseKey) => Promise<void>
+  runCreateAction: (request: PetStudioCreateActionRequest) => Promise<void>
+  runRegenerateAction: (pose: PetActionId) => Promise<void>
   retryGeneration: () => Promise<void>
   cancelGeneration: () => void
   clearGeneration: () => void
@@ -252,7 +266,8 @@ export function usePetStudioGeneration({
   quality,
   referenceImage,
   selectedPose,
-  onSelectFrame
+  onSelectFrame,
+  onSelectPose
 }: UsePetStudioGenerationArgs): UsePetStudioGenerationResult {
   const { t } = useTranslation('pet')
   const [generation, setGeneration] = useState<PetStudioGenerationState | null>(null)
@@ -335,16 +350,14 @@ export function usePetStudioGeneration({
       .slice(0, 3)
     const content: string | ContentBlock[] = references.length
       ? [
-          ...references.map(
-            (reference): ContentBlock => ({
-              type: 'image',
-              source: {
-                type: 'base64',
-                mediaType: reference.mediaType,
-                data: reference.data
-              }
-            })
-          ),
+          ...references.map((reference): ContentBlock => ({
+            type: 'image',
+            source: {
+              type: 'base64',
+              mediaType: reference.mediaType,
+              data: reference.data
+            }
+          })),
           { type: 'text', text: args.prompt }
         ]
       : args.prompt
@@ -423,6 +436,7 @@ export function usePetStudioGeneration({
     const targetReference = await getFrameReference(project, targetFrame ?? afterFrame)
     const previousReference = await getFrameReference(project, previousFrame)
     const nextReference = await getFrameReference(project, nextFrame)
+    const actionLabel = animation?.label?.trim() || task.pose
     // 缺失动作的首帧可能包含浴缸、床铺等更宽场景，不能套用 idle 画布把主体整体缩小。
     // 只有替换现有帧或在已有动作后续帧时，才继承该动作的真实几何基线。
     const targetGeometry = targetFrame?.geometry ?? afterFrame?.geometry ?? nextFrame?.geometry
@@ -437,13 +451,18 @@ export function usePetStudioGeneration({
           ? []
           : [identityReference]
       prompt = references.some(Boolean)
-        ? buildPetPosePromptFromReference(task.pose, project.subject, context.backgroundMode)
-        : buildPetPosePrompt(task.pose, project.subject, context.backgroundMode)
+        ? buildPetPosePromptFromReference(
+            task.pose as PetPoseKey,
+            project.subject,
+            context.backgroundMode
+          )
+        : buildPetPosePrompt(task.pose as PetPoseKey, project.subject, context.backgroundMode)
     } else if (task.mode === 'append') {
       const continuityReference = previousReference ?? targetReference
       references = [identityReference, continuityReference, nextReference]
       prompt = buildPetStudioContinuationPrompt({
         pose: task.pose,
+        actionLabel,
         subject: project.subject,
         frameNumber: task.frameNumber ?? totalFrames + 1,
         totalFrames: task.finalFrameCount ?? totalFrames + 1,
@@ -468,6 +487,7 @@ export function usePetStudioGeneration({
       references = [identityReference, targetReference, previousReference]
       prompt = buildPetStudioReplacementPrompt({
         pose: task.pose,
+        actionLabel,
         subject: project.subject,
         frameNumber: frameIndex + 1,
         totalFrames,
@@ -588,9 +608,7 @@ export function usePetStudioGeneration({
           break
         }
         setGeneration((state) =>
-          state
-            ? { ...state, currentPose: task.pose, currentFrameId: task.frameId ?? null }
-            : state
+          state ? { ...state, currentPose: task.pose, currentFrameId: task.frameId ?? null } : state
         )
         try {
           const result = await executeTask(task, context, controller.signal)
@@ -635,10 +653,10 @@ export function usePetStudioGeneration({
             state
               ? {
                   ...state,
-                running: false,
-                currentPose: null,
-                currentFrameId: null,
-                retry: null
+                  running: false,
+                  currentPose: null,
+                  currentFrameId: null,
+                  retry: null
                 }
               : state
           )
@@ -653,11 +671,7 @@ export function usePetStudioGeneration({
               running: false,
               currentPose: null,
               currentFrameId: null,
-              error: cancelled
-                ? undefined
-                : error instanceof Error
-                  ? error.message
-                  : String(error),
+              error: cancelled ? undefined : error instanceof Error ? error.message : String(error),
               retry: { type: 'tasks', tasks: workingTasks.slice(state.completed) }
             }
           : state
@@ -668,9 +682,7 @@ export function usePetStudioGeneration({
     }
   }
 
-  const runActionSheetGeneration = async (
-    request: PetStudioActionSheetRequest
-  ): Promise<void> => {
+  const runActionSheetGeneration = async (request: PetStudioActionSheetRequest): Promise<void> => {
     if (runLockRef.current) return
     let layout: PetActionSheetLayout
     try {
@@ -683,7 +695,24 @@ export function usePetStudioGeneration({
     const initialProject = projectRef.current
     const initialAnimation = initialProject.animations[request.pose]
     const initialFrames = initialAnimation?.frames ?? []
-    if (request.kind === 'action') {
+    if (request.kind === 'create') {
+      if (initialProject.animations[request.pose]) {
+        toast.error('This custom action already exists.')
+        return
+      }
+      if (Object.keys(initialProject.animations).length >= PET_ATLAS_MAX_ACTIONS) {
+        toast.error(
+          t('studio.editor.actionLimitReached', {
+            defaultValue: 'The pet has reached the maximum number of actions.'
+          })
+        )
+        return
+      }
+      if (!initialProject.animations.idle?.frames.length) {
+        toast.error(t('studio.idleRequired'))
+        return
+      }
+    } else if (request.kind === 'action') {
       const expected = request.expectedFrameIds ?? []
       if (
         expected.length !== initialFrames.length ||
@@ -708,7 +737,7 @@ export function usePetStudioGeneration({
       kind: request.kind,
       currentPose: request.pose,
       currentFrameId:
-        request.kind === 'action' ? initialFrames[0]?.id ?? null : request.afterId ?? null,
+        request.kind === 'action' ? (initialFrames[0]?.id ?? null) : (request.afterId ?? null),
       completed: 0,
       total: 1,
       startedAt: Date.now(),
@@ -721,6 +750,7 @@ export function usePetStudioGeneration({
         setGeneration(null)
         return
       }
+      dispatchProject({ type: 'set-model', modelId })
       if (controller.signal.aborted) {
         setGeneration((state) =>
           state
@@ -752,11 +782,10 @@ export function usePetStudioGeneration({
       const afterIndex = request.afterId
         ? frames.findIndex((frame) => frame.id === request.afterId)
         : -1
-      const isLoopingAction = animation?.loop ?? true
+      const isLoopingAction = request.kind === 'create' ? true : (animation?.loop ?? true)
       // 整组重生成没有相邻帧任务可借用，循环动作必须显式把旧末帧和旧首帧作为首尾锚点，
       // 否则模型只会生成一组“都像在走路”的姿势，预览回环时仍会跳帧。
-      const actionStartFrame =
-        request.kind === 'action' && isLoopingAction ? frames[0] : undefined
+      const actionStartFrame = request.kind === 'action' && isLoopingAction ? frames[0] : undefined
       const actionEndFrame =
         request.kind === 'action' && isLoopingAction ? frames[frames.length - 1] : undefined
       const previousFrame =
@@ -771,17 +800,18 @@ export function usePetStudioGeneration({
           : actionStartFrame
       const idleFrame = project.animations.idle?.frames[0]
       const identityReference = await getFrameReference(project, idleFrame)
-      const canonicalReference = referenceImage ?? identityReference
+      // 新动作必须以 idle 作为唯一身份锚点，避免临时参考图把已保存宠物的外观带偏。
+      const canonicalReference =
+        request.kind === 'create' ? identityReference : (referenceImage ?? identityReference)
       const previousReference = await getFrameReference(project, previousFrame)
       const nextReference = await getFrameReference(project, nextFrame)
       // 同组帧采用一个锚点几何，才能在裁切后保持共同基线，不能让每格各自缩放成不同体型。
       const targetGeometry =
         request.kind === 'action'
           ? frames[0]?.geometry
-          : previousFrame?.geometry ?? nextFrame?.geometry
+          : (previousFrame?.geometry ?? nextFrame?.geometry)
       const closesLoop =
-        isLoopingAction &&
-        (request.kind === 'action' || nextFrame?.id === frames[0]?.id)
+        isLoopingAction && (request.kind === 'action' || nextFrame?.id === frames[0]?.id)
       const phasePlan = buildPetActionPhasePlan({
         pose: request.pose,
         frameCount: layout.frameCount,
@@ -797,6 +827,7 @@ export function usePetStudioGeneration({
       })
       const prompt = buildPetActionSheetPrompt({
         pose: request.pose,
+        actionLabel: request.actionLabel ?? animation?.label,
         subject: project.subject,
         layout,
         actionDescription: request.actionDescription,
@@ -834,7 +865,22 @@ export function usePetStudioGeneration({
         })
       )
 
-      if (request.kind === 'append') {
+      if (request.kind === 'create') {
+        dispatchProject({
+          type: 'add-action',
+          actionId: request.pose,
+          animation: {
+            loop: true,
+            label: request.actionLabel,
+            ...(request.actionDescription.trim()
+              ? { description: request.actionDescription.trim() }
+              : {}),
+            frames: generatedFrames
+          }
+        })
+        onSelectPose(request.pose)
+        onSelectFrame(generatedFrames[0]?.id ?? null)
+      } else if (request.kind === 'append') {
         dispatchProject({
           type: 'append-frames',
           pose: request.pose,
@@ -849,7 +895,7 @@ export function usePetStudioGeneration({
         })
       }
       onSelectFrame(
-        request.kind === 'action' ? frames[0]?.id ?? null : generatedFrames[0]?.id ?? null
+        request.kind === 'action' ? (frames[0]?.id ?? null) : (generatedFrames[0]?.id ?? null)
       )
       setGeneration((state) =>
         state
@@ -872,11 +918,7 @@ export function usePetStudioGeneration({
               running: false,
               currentPose: null,
               currentFrameId: null,
-              error: cancelled
-                ? undefined
-                : error instanceof Error
-                  ? error.message
-                  : String(error),
+              error: cancelled ? undefined : error instanceof Error ? error.message : String(error),
               retry: { type: 'action-sheet', request }
             }
           : state
@@ -932,22 +974,19 @@ export function usePetStudioGeneration({
       return
     }
 
-    const tasks = Array.from(
-      { length: request.count },
-      (_, index): PetStudioGenerationTask => ({
-        mode: 'append',
-        pose: request.pose,
-        afterId: previousFrameId,
-        previousFrameId,
-        nextFrameId,
-        frameNumber: insertionIndex + index + 2,
-        finalFrameCount,
-        sequenceIndex: index + 1,
-        sequenceTotal: request.count,
-        actionDescription,
-        closesLoop: Boolean(loopBoundary)
-      })
-    )
+    const tasks = Array.from({ length: request.count }, (_, index): PetStudioGenerationTask => ({
+      mode: 'append',
+      pose: request.pose,
+      afterId: previousFrameId,
+      previousFrameId,
+      nextFrameId,
+      frameNumber: insertionIndex + index + 2,
+      finalFrameCount,
+      sequenceIndex: index + 1,
+      sequenceTotal: request.count,
+      actionDescription,
+      closesLoop: Boolean(loopBoundary)
+    }))
 
     // 描述属于动作工程数据；即便认证失败或用户取消，草稿仍保留本次明确编辑。
     dispatchProject({
@@ -958,7 +997,46 @@ export function usePetStudioGeneration({
     await runGenerationTasks('append', tasks)
   }
 
-  const runRegenerateAction = async (pose: PetPoseKey): Promise<void> => {
+  const runCreateAction = async (request: PetStudioCreateActionRequest): Promise<void> => {
+    const label = request.label.trim()
+    const description = request.description.trim()
+    if (!label) {
+      toast.error(t('studio.editor.actionName', { defaultValue: 'Action name' }))
+      return
+    }
+    if (
+      !isValidPetActionId(request.actionId) ||
+      isBuiltinPetAction(request.actionId) ||
+      !Number.isInteger(request.frameCount) ||
+      request.frameCount < 1 ||
+      request.frameCount > PET_ATLAS_MAX_FRAMES_PER_ACTION ||
+      description.length > PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH
+    ) {
+      toast.error(t('studio.editor.invalidFrameCount', { max: PET_ATLAS_MAX_FRAMES_PER_ACTION }))
+      return
+    }
+    if (!projectRef.current.animations.idle?.frames.length) {
+      toast.error(t('studio.idleRequired'))
+      return
+    }
+    if (Object.keys(projectRef.current.animations).length >= PET_ATLAS_MAX_ACTIONS) {
+      toast.error(
+        t('studio.editor.actionLimitReached', {
+          defaultValue: 'The pet has reached the maximum number of actions.'
+        })
+      )
+      return
+    }
+    await runActionSheetGeneration({
+      kind: 'create',
+      pose: request.actionId,
+      actionLabel: label,
+      actionDescription: description,
+      frameCount: request.frameCount
+    })
+  }
+
+  const runRegenerateAction = async (pose: PetActionId): Promise<void> => {
     const animation = projectRef.current.animations[pose]
     const frames = animation?.frames ?? []
     if (frames.length === 0) return
@@ -992,6 +1070,7 @@ export function usePetStudioGeneration({
     isGptImage,
     runGenerationTasks,
     runAppendFrames,
+    runCreateAction,
     runRegenerateAction,
     retryGeneration,
     cancelGeneration: () => abortRef.current?.abort(),

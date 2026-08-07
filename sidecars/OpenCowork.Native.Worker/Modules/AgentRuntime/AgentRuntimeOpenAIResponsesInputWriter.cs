@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -13,14 +12,12 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
     {
         var sanitizedConversation = SanitizeConversationForReplay(conversation);
         var requestConversation = sanitizedConversation.Messages;
-        var promptCacheState = AgentRuntimeOpenAIPromptCache.CreateState(
-            provider,
-            enabledByDefault: true);
+        var promptCacheState = AgentRuntimeOpenAIPromptCache.CreateState(provider);
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer, WriterOptions))
         {
             var omitted = AgentRuntimeProviderSupport.GetOmittedBodyKeys(provider);
-            AgentRuntimeOpenAIPromptCache.SuppressWireCacheMarkers(omitted);
+            AgentRuntimeOpenAIPromptCache.ApplyProtocolOmissions(omitted, promptCacheState);
             writer.WriteStartObject();
             if (!omitted.Contains("model"))
             {
@@ -100,7 +97,7 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
                 WriteWebSearchIncludeValues(writer);
                 writer.WriteEndArray();
             }
-            if (!omitted.Contains("prompt_cache_key"))
+            if (promptCacheState.Enabled && !omitted.Contains("prompt_cache_key"))
             {
                 WritePromptCacheKey(writer, provider);
                 omitted.Add("prompt_cache_key");
@@ -640,23 +637,6 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
             ? configured
             : NativeGlobalPromptCacheKey.Value;
         return AgentRuntimeOpenAIPromptCache.ClampPromptCacheKey(value);
-    }
-
-    private static string? ResolvePromptCacheKeyHash(JsonElement provider)
-    {
-        if (!AgentRuntimeOpenAIPromptCache.WireCacheMarkersEnabled)
-        {
-            return null;
-        }
-
-        var value = ResolvePromptCacheKey(provider);
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(value));
-        return Convert.ToHexString(hash).ToLowerInvariant()[..16];
     }
 
     private static AgentRuntimeChatToolUse? ReadToolUse(JsonElement block)

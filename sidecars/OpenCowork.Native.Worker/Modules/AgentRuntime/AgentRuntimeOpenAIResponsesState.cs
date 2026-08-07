@@ -114,6 +114,17 @@ internal static partial class AgentRuntimeOpenAIResponsesProvider
         public string? ProviderResponseId { get; set; }
     }
 
+    private sealed class ResponsesStreamErrorException : InvalidOperationException
+    {
+        public ResponsesStreamErrorException(string rawEvent, bool retryable)
+            : base($"OpenAI Responses stream error: {rawEvent}")
+        {
+            Retryable = retryable;
+        }
+
+        public bool Retryable { get; }
+    }
+
     private readonly record struct ResponsesPreviousResponseAnchor(
         string ResponseId,
         int NextMessageIndex);

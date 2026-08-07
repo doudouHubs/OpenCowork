@@ -1,4 +1,4 @@
-import { PET_POSE_KEYS, type PetPoseKey } from '../../../../shared/pet-atlas'
+import { PET_POSE_KEYS, type PetActionId, type PetPoseKey } from '../../../../shared/pet-atlas'
 
 export { PET_POSE_KEYS }
 export type { PetPoseKey }
@@ -20,8 +20,7 @@ const BACKGROUND_SUFFIX: Record<PetBackgroundMode, string> = {
 
 const POSE_PROMPTS: Record<PetPoseKey, string> = {
   idle: 'full body, side profile view standing calmly, facing right, relaxed content expression.',
-  walk:
-    'full body, side profile view walking to the right in a natural gait, preserving the character\'s natural limb count.',
+  walk: "full body, side profile view walking to the right in a natural gait, preserving the character's natural limb count.",
   sleep:
     'full body, side view, lying down flat on its belly on the ground sleeping peacefully, eyes closed, legs tucked.',
   beg: 'full body, side view facing right, sitting up on its hind legs, front paws raised together begging for food, looking up with big pleading round eyes, mouth slightly open.',
@@ -113,7 +112,7 @@ function buildBoundedWalkTransitionCellInstruction(
  * 其他动作继续沿用自由的连续动作描述，避免把不适用的四足规则误套到泡澡、吃饭等动作上。
  */
 export function buildPetActionPhasePlan(args: {
-  pose: PetPoseKey
+  pose: PetActionId
   frameCount: number
   loop: boolean
   mode: PetActionPhasePlanMode
@@ -124,16 +123,12 @@ export function buildPetActionPhasePlan(args: {
   const cellInstructions = Array.from({ length: args.frameCount }, (_, frameIndex) =>
     args.mode === 'whole-action'
       ? buildWholeWalkCycleCellInstruction(frameIndex, args.frameCount, args.loop)
-      : buildBoundedWalkTransitionCellInstruction(
-          frameIndex,
-          args.frameCount,
-          args.hasNextBoundary
-        )
+      : buildBoundedWalkTransitionCellInstruction(frameIndex, args.frameCount, args.hasNextBoundary)
   )
 
   return {
     sequenceRule:
-      'Mandatory walk mechanics: preserve the canonical character\'s natural limb count. For quadrupeds, retain stable left-front, right-front, left-hind and right-hind identities and alternate diagonal support pairs in order. For bipeds, alternate the grounded foot and swinging foot in order. In every case, keep planted feet on one baseline, transfer body weight smoothly, and never swap sides, teleport a leg, add a limb, remove a limb or make the legs cross.',
+      "Mandatory walk mechanics: preserve the canonical character's natural limb count. For quadrupeds, retain stable left-front, right-front, left-hind and right-hind identities and alternate diagonal support pairs in order. For bipeds, alternate the grounded foot and swinging foot in order. In every case, keep planted feet on one baseline, transfer body weight smoothly, and never swap sides, teleport a leg, add a limb, remove a limb or make the legs cross.",
     cellInstructions
   }
 }

@@ -55,6 +55,7 @@ export async function generateCommitMessageFromStagedDiff(
         systemPrompt: buildSystemPrompt(language),
         responseSummary: activeExtras?.responseSummary,
         enablePromptCache: activeExtras?.enablePromptCache,
+        promptCacheProtocol: fastConfig.promptCacheProtocol,
         enableSystemPromptCache: activeExtras?.enableSystemPromptCache
       }
     : settings.apiKey && settings.model
@@ -68,6 +69,7 @@ export async function generateCommitMessageFromStagedDiff(
           systemPrompt: buildSystemPrompt(language),
           responseSummary: activeExtras?.responseSummary,
           enablePromptCache: activeExtras?.enablePromptCache,
+          promptCacheProtocol: providerStore.getActiveProviderConfig()?.promptCacheProtocol,
           enableSystemPromptCache: activeExtras?.enableSystemPromptCache
         }
       : null

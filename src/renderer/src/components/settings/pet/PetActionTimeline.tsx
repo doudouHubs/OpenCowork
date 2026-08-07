@@ -25,14 +25,12 @@ import { Textarea } from '@renderer/components/ui/textarea'
 import { extractPetAtlasFrameDataUrl } from '@renderer/lib/pet/pet-atlas-runtime'
 import {
   PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH,
+  PET_ATLAS_MAX_ACTION_LABEL_LENGTH,
   PET_ATLAS_MAX_FRAMES_PER_ACTION,
-  type PetPoseKey
+  isBuiltinPetAction,
+  type PetActionId
 } from '../../../../../shared/pet-atlas'
-import type {
-  PetStudioFrame,
-  PetStudioProject,
-  PetStudioProjectAction
-} from './pet-studio-model'
+import type { PetStudioFrame, PetStudioProject, PetStudioProjectAction } from './pet-studio-model'
 
 interface FrameArtworkProps {
   project: PetStudioProject
@@ -40,6 +38,8 @@ interface FrameArtworkProps {
   alt: string
   className?: string
 }
+
+const EMPTY_FRAMES: PetStudioFrame[] = []
 
 function FrameArtwork({ project, frame, alt, className }: FrameArtworkProps): React.JSX.Element {
   const [src, setSrc] = useState(frame.source.kind === 'file' ? frame.source.dataUrl : '')
@@ -74,7 +74,7 @@ function FrameArtwork({ project, frame, alt, className }: FrameArtworkProps): Re
 
 interface PetActionTimelineProps {
   project: PetStudioProject
-  pose: PetPoseKey
+  pose: PetActionId
   selectedFrameId: string | null
   busy: boolean
   activeFrameId?: string | null
@@ -83,6 +83,7 @@ interface PetActionTimelineProps {
   onAddFrames: (request: { count: number; actionDescription: string }) => void
   onReplaceFrame: () => void
   onRegenerateAction: () => void
+  onDeleteAction: () => void
 }
 
 export function PetActionTimeline({
@@ -95,11 +96,12 @@ export function PetActionTimeline({
   onSelectFrame,
   onAddFrames,
   onReplaceFrame,
-  onRegenerateAction
+  onRegenerateAction,
+  onDeleteAction
 }: PetActionTimelineProps): React.JSX.Element {
   const { t } = useTranslation('pet')
   const animation = project.animations[pose]
-  const frames = animation?.frames ?? []
+  const frames = animation?.frames ?? EMPTY_FRAMES
   const [playing, setPlaying] = useState(true)
   const [previewIndex, setPreviewIndex] = useState(0)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
@@ -129,6 +131,10 @@ export function PetActionTimeline({
   const selectedIndex = frames.findIndex((frame) => frame.id === selectedFrameId)
   const availableFrameCount = PET_ATLAS_MAX_FRAMES_PER_ACTION - frames.length
   const canAdd = availableFrameCount > 0
+  const builtinAction = isBuiltinPetAction(pose)
+  const actionLabel = builtinAction
+    ? t(`poses.${pose}`, { defaultValue: pose })
+    : animation?.label?.trim() || pose
 
   const openAddDialog = (): void => {
     setAddFrameCount(Math.min(3, availableFrameCount))
@@ -156,7 +162,7 @@ export function PetActionTimeline({
             <FrameArtwork
               project={project}
               frame={previewFrame}
-              alt={t(`poses.${pose}`)}
+              alt={actionLabel}
               className="max-h-[90%] max-w-[90%] object-contain"
             />
           ) : (
@@ -180,7 +186,7 @@ export function PetActionTimeline({
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-medium">{t(`poses.${pose}`)}</p>
+                <p className="text-sm font-medium">{actionLabel}</p>
                 <p className="text-[11px] text-muted-foreground">
                   {t('studio.editor.frameCount', {
                     count: frames.length,
@@ -188,17 +194,48 @@ export function PetActionTimeline({
                   })}
                 </p>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy || frames.length === 0}
-                onClick={onRegenerateAction}
-              >
-                <RefreshCw className="size-3.5" />
-                {t('studio.editor.regenerateAction')}
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || frames.length === 0}
+                  onClick={onRegenerateAction}
+                >
+                  <RefreshCw className="size-3.5" />
+                  {t('studio.editor.regenerateAction')}
+                </Button>
+                {!builtinAction ? (
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    title={t('studio.editor.deleteAction', { defaultValue: 'Delete action' })}
+                    disabled={busy}
+                    onClick={onDeleteAction}
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 />
+                  </Button>
+                ) : null}
+              </div>
             </div>
+            {!builtinAction ? (
+              <label className="mt-3 block max-w-md space-y-1">
+                <span className="text-[10px] text-muted-foreground">
+                  {t('studio.editor.actionName', { defaultValue: 'Action name' })}
+                </span>
+                <Input
+                  value={animation?.label ?? ''}
+                  maxLength={PET_ATLAS_MAX_ACTION_LABEL_LENGTH}
+                  disabled={busy || !animation}
+                  onChange={(event) =>
+                    dispatch({ type: 'set-animation-label', pose, label: event.target.value })
+                  }
+                  className="h-8 text-xs"
+                />
+              </label>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -245,7 +282,7 @@ export function PetActionTimeline({
                 <FrameArtwork
                   project={project}
                   frame={frame}
-                  alt={`${t(`poses.${pose}`)} ${index + 1}`}
+                  alt={`${actionLabel} ${index + 1}`}
                   className="max-h-[92%] max-w-[92%] object-contain"
                 />
                 {generating ? (
@@ -316,7 +353,8 @@ export function PetActionTimeline({
                   disabled={busy || (pose === 'idle' && frames.length === 1)}
                   onClick={() => {
                     dispatch({ type: 'delete-frame', pose, frameId: frame.id })
-                    if (selected) onSelectFrame(frames[index + 1]?.id ?? frames[index - 1]?.id ?? null)
+                    if (selected)
+                      onSelectFrame(frames[index + 1]?.id ?? frames[index - 1]?.id ?? null)
                   }}
                 >
                   <Trash2 />
@@ -350,7 +388,7 @@ export function PetActionTimeline({
             <DialogTitle>{t('studio.editor.addFramesTitle')}</DialogTitle>
             <DialogDescription>
               {t('studio.editor.addFramesSummary', {
-                pose: t(`poses.${pose}`),
+                pose: actionLabel,
                 max: availableFrameCount
               })}
             </DialogDescription>
@@ -358,9 +396,7 @@ export function PetActionTimeline({
 
           <div className="space-y-4">
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium">
-                {t('studio.editor.actionDescription')}
-              </span>
+              <span className="text-xs font-medium">{t('studio.editor.actionDescription')}</span>
               <Textarea
                 value={actionDescriptionDraft}
                 onChange={(event) => setActionDescriptionDraft(event.target.value)}

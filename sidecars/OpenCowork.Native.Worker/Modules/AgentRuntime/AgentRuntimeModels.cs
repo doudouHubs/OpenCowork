@@ -140,6 +140,8 @@ internal sealed record AgentRuntimeRequestDebugInfo(
     string ExecutionPath = "sidecar",
     string Transport = "http",
     string? PromptCacheKeyHash = null,
+    string? PromptCacheProtocol = null,
+    IReadOnlyList<string>? PromptCacheFields = null,
     string? BodyRef = null,
     long? BodyBytes = null);
 

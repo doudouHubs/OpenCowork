@@ -126,6 +126,8 @@ export interface RequestDebugInfoWire {
   websocketIncrementalReason?: string
   previousResponseId?: string
   promptCacheKeyHash?: string
+  promptCacheProtocol?: 'key-only' | 'gpt-5.6' | 'retention' | 'disabled'
+  promptCacheFields?: string[]
   executionPath?: 'sidecar'
   systemHash?: string
   toolsHash?: string
