@@ -3,8 +3,11 @@ import defaultAtlasManifest from '@renderer/assets/pet/pet.json'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import type { PetSkin } from '@renderer/stores/pet-skin-store'
 import {
+  getDefaultPetAtlasBehaviors,
   parsePetAtlasDocument,
+  type PetAtlasBehaviorMap,
   type PetAtlasDocument,
+  type PetBehaviorKey,
   type PetPoseKey
 } from '../../../../shared/pet-atlas'
 
@@ -19,6 +22,43 @@ const extractedFrameCache = new Map<string, string>()
 
 export function getPetAtlasRevision(manifest: PetAtlasDocument): string {
   return String(manifest.updatedAt ?? manifest.assetVersion ?? manifest.createdAt ?? 0)
+}
+
+/**
+ * 旧皮肤没有 behaviors 字段时继续使用内置映射；新皮肤只覆盖自己声明的行为，
+ * 这样新增自定义行为不会让旧菜单行为失效。
+ */
+export function getPetAtlasBehaviors(manifest: PetAtlasDocument): PetAtlasBehaviorMap {
+  return {
+    ...getDefaultPetAtlasBehaviors(),
+    ...(manifest.behaviors ?? {})
+  }
+}
+
+/**
+ * 行为只返回当前 atlas 中真实存在的动作。配置全失效时回退 idle，避免渲染层拿到空序列。
+ */
+export function getPetAtlasBehaviorActions(
+  atlas: ResolvedPetAtlas,
+  behaviorId: string
+): PetPoseKey[] {
+  const behavior = getPetAtlasBehaviors(atlas.manifest)[behaviorId]
+  const configured = behavior?.actions ?? getDefaultPetAtlasBehaviors().idle.actions
+  const available = configured.filter((pose) => Boolean(atlas.manifest.animations[pose]))
+  if (available.length > 0) return available
+  return atlas.manifest.animations.idle ? ['idle'] : []
+}
+
+export function pickPetAtlasBehaviorPose(
+  atlas: ResolvedPetAtlas,
+  behaviorId: PetBehaviorKey | string,
+  random = Math.random()
+): PetPoseKey {
+  const actions = getPetAtlasBehaviorActions(atlas, behaviorId)
+  return (
+    actions[Math.min(actions.length - 1, Math.max(0, Math.floor(random * actions.length)))] ??
+    'idle'
+  )
 }
 
 export const DEFAULT_PET_ATLAS: ResolvedPetAtlas = {

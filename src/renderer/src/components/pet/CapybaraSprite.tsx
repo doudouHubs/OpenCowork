@@ -2,21 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { usePetAtlas } from './use-pet-atlas'
 import { PetAtlasFrameCanvas } from './PetAtlasFrameCanvas'
+import {
+  getPetAtlasBehaviorActions,
+  pickPetAtlasBehaviorPose
+} from '@renderer/lib/pet/pet-atlas-runtime'
 import type { PetPoseKey } from '@renderer/lib/pet/pet-pose-prompts'
 import type { PetAtlasFrame } from '../../../../shared/pet-atlas'
 
 export type PetActivity =
-  | 'idle'
-  | 'walk'
-  | 'sleep'
-  | 'eat'
-  | 'bathe'
-  | 'soak'
-  | 'swim'
-  | 'zen'
-  | 'play'
-  | 'drag'
-  | 'beg'
+  'idle' | 'walk' | 'sleep' | 'eat' | 'bathe' | 'soak' | 'swim' | 'zen' | 'play' | 'drag' | 'beg'
 
 export interface CapybaraSpriteProps {
   activity: PetActivity
@@ -59,8 +53,22 @@ const ACTIVITY_HEIGHT: Record<PetActivity, number> = {
   beg: 118
 }
 
-// Activity -> generated-skin pose key (activities map 1:1 except drag → held).
-const ACTIVITY_POSE: Record<PetActivity, PetPoseKey> = {
+// Activity -> behavior id. A behavior can own several poses and is sampled once on entry.
+const ACTIVITY_BEHAVIOR: Record<PetActivity, string> = {
+  idle: 'idle',
+  walk: 'walk',
+  sleep: 'sleep',
+  eat: 'feed',
+  bathe: 'bathe',
+  soak: 'soak',
+  swim: 'swim',
+  zen: 'zen',
+  play: 'play',
+  drag: 'drag',
+  beg: 'beg'
+}
+
+const ACTIVITY_FALLBACK_POSE: Record<PetActivity, PetPoseKey> = {
   idle: 'idle',
   walk: 'walk',
   sleep: 'sleep',
@@ -78,10 +86,7 @@ const ACTIVITY_POSE: Record<PetActivity, PetPoseKey> = {
  * 动作高度约束的是宠物可见主体，不是 atlas 帧的透明画布。
  * 当自定义素材留白较大时，这个口径可以保证视觉大小与内置宠物一致。
  */
-function getFrameDisplaySize(
-  frame: PetAtlasFrame,
-  displayHeight: number
-): PetFrameDisplaySize {
+function getFrameDisplaySize(frame: PetAtlasFrame, displayHeight: number): PetFrameDisplaySize {
   const scale = displayHeight / frame.subjectBounds.height
   return {
     width: frame.subjectBounds.width * scale,
@@ -130,19 +135,20 @@ export function CapybaraSprite({
   onMetricsChange
 }: CapybaraSpriteProps): React.JSX.Element {
   const atlas = usePetAtlas(disableSkin)
-  const [eatVariant, setEatVariant] = useState<PetPoseKey>('eat')
+  const behaviorId = ACTIVITY_BEHAVIOR[activity]
+  const [behaviorPose, setBehaviorPose] = useState<PetPoseKey>(ACTIVITY_FALLBACK_POSE[activity])
   const [frameIndex, setFrameIndex] = useState(0)
 
-  // 吃饭仍随机选择同功效动作；皮肤缺少其中一个动作时只从实际存在的动作里挑。
+  // 行为切换时只抽签一次，避免每次渲染都在动作集之间跳转导致动画抖动。
   useEffect(() => {
-    if (activity !== 'eat' || !atlas) return
-    const candidates = (['eat', 'munch'] as const).filter(
-      (pose) => atlas.manifest.animations[pose]
-    )
-    setEatVariant(candidates[Math.floor(Math.random() * candidates.length)] ?? 'idle')
-  }, [activity, atlas])
+    if (!atlas) {
+      setBehaviorPose(ACTIVITY_FALLBACK_POSE[activity])
+      return
+    }
+    setBehaviorPose(pickPetAtlasBehaviorPose(atlas, behaviorId))
+  }, [activity, atlas, behaviorId])
 
-  const pose: PetPoseKey = activity === 'eat' ? eatVariant : ACTIVITY_POSE[activity]
+  const pose: PetPoseKey = atlas ? behaviorPose : ACTIVITY_FALLBACK_POSE[activity]
   const animation = atlas
     ? (atlas.manifest.animations[pose] ?? atlas.manifest.animations.idle)
     : null
@@ -158,9 +164,7 @@ export function CapybaraSprite({
     const atLastFrame = frameIndex >= animation.frames.length - 1
     if (atLastFrame && !animation.loop) return
     const timer = window.setTimeout(() => {
-      setFrameIndex((current) =>
-        current >= animation.frames.length - 1 ? 0 : current + 1
-      )
+      setFrameIndex((current) => (current >= animation.frames.length - 1 ? 0 : current + 1))
     }, frame.durationMs)
     return () => window.clearTimeout(timer)
   }, [animation, frame, frameIndex])
@@ -181,19 +185,14 @@ export function CapybaraSprite({
       }
     }
     let maxWidth = 0
-    const displayedActions: Array<[PetActivity, PetPoseKey]> = Object.entries(
-      ACTIVITY_POSE
-    ) as Array<[PetActivity, PetPoseKey]>
-    displayedActions.push(['eat', 'munch'])
-    for (const [candidateActivity, candidatePose] of displayedActions) {
-      const candidate =
-        atlas.manifest.animations[candidatePose] ?? atlas.manifest.animations.idle
+    for (const candidateActivity of Object.keys(ACTIVITY_BEHAVIOR) as PetActivity[]) {
       const displayHeight = ACTIVITY_HEIGHT[candidateActivity]
-      for (const candidateFrame of candidate.frames) {
-        maxWidth = Math.max(
-          maxWidth,
-          getFrameDisplaySize(candidateFrame, displayHeight).width
-        )
+      const candidatePoses = getPetAtlasBehaviorActions(atlas, ACTIVITY_BEHAVIOR[candidateActivity])
+      for (const candidatePose of candidatePoses) {
+        const candidate = atlas.manifest.animations[candidatePose] ?? atlas.manifest.animations.idle
+        for (const candidateFrame of candidate.frames) {
+          maxWidth = Math.max(maxWidth, getFrameDisplaySize(candidateFrame, displayHeight).width)
+        }
       }
     }
     return {

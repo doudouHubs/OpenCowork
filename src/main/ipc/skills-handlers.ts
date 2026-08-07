@@ -3,6 +3,13 @@ import * as path from 'path'
 import { getDefaultApiUserAgent } from '../lib/api-user-agent'
 import { getNativeWorker } from '../lib/native-worker'
 import { registerMessagePackHandler } from './messagepack-handler'
+import type {
+  SkillCatalogRequest,
+  SkillCatalogSnapshot,
+  SkillForkRequest,
+  SkillForkResult,
+  SkillSourceDiscoveryReport
+} from '../../shared/skill-catalog-types'
 
 const SKILLS_NATIVE_TIMEOUT_MS = 120_000
 
@@ -69,7 +76,7 @@ function getBundledSkillDirCandidates(): string[] {
   ]
 }
 
-function skillsParams(args?: Record<string, unknown>): Record<string, unknown> {
+function skillsParams(args?: object): Record<string, unknown> {
   return {
     ...(args ?? {}),
     bundledDirCandidates: getBundledSkillDirCandidates(),
@@ -79,7 +86,7 @@ function skillsParams(args?: Record<string, unknown>): Record<string, unknown> {
 
 export async function nativeSkillsRequest<TResult>(
   method: string,
-  args?: Record<string, unknown>
+  args?: object
 ): Promise<TResult> {
   return await getNativeWorker().request<TResult>(
     method,
@@ -101,6 +108,35 @@ export function registerSkillsHandlers(): void {
   registerMessagePackHandler<undefined, SkillInfo[]>('skills:list', async () => {
     return nativeSkillsRequest<SkillInfo[]>('skills/list')
   })
+
+  // Codex compatibility sources are mounted read-only. The Native Worker owns discovery and
+  // persistence so renderer callers cannot accidentally copy or mutate an external skill package.
+  registerMessagePackHandler<SkillCatalogRequest, SkillCatalogSnapshot>(
+    'skills:catalog',
+    async (args) => nativeSkillsRequest('skills/catalog', args)
+  )
+
+  registerMessagePackHandler<SkillCatalogRequest | undefined, SkillSourceDiscoveryReport>(
+    'skills:codex-discover',
+    async (args) => nativeSkillsRequest('skills/codex-discover', args)
+  )
+
+  registerMessagePackHandler<SkillCatalogRequest | undefined, SkillSourceDiscoveryReport>(
+    'skills:source-list',
+    async (args) => nativeSkillsRequest('skills/source-list', args)
+  )
+
+  registerMessagePackHandler<
+    { sourceId: string; enabled: boolean; workingFolder?: string },
+    MutationResult
+  >('skills:source-set-enabled', async (args) =>
+    nativeSkillsRequest('skills/source-set-enabled', args)
+  )
+
+  registerMessagePackHandler<SkillForkRequest & { workingFolder?: string }, SkillForkResult>(
+    'skills:fork',
+    async (args) => nativeSkillsRequest('skills/fork', args)
+  )
 
   registerMessagePackHandler<
     { name: string },

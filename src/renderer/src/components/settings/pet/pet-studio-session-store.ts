@@ -9,6 +9,7 @@ import {
 } from './pet-studio-model'
 
 export type PetStudioImageQuality = 'auto' | 'high' | 'medium' | 'low'
+export type PetStudioEditorMode = 'actions' | 'behaviors'
 
 export interface PetStudioReferenceImage {
   data: string
@@ -23,10 +24,12 @@ interface PetStudioSessionData {
   sourceSelection: string
   selection: string
   quality: PetStudioImageQuality
+  editorMode: PetStudioEditorMode
   appearanceInstruction: string
   selectedPoses: Set<PetPoseKey>
   selectedPose: PetPoseKey
   selectedFrameId: string | null
+  selectedBehaviorId: string
   referenceImage: PetStudioReferenceImage | null
   saving: boolean
   saveRevision: number
@@ -58,10 +61,12 @@ export const usePetStudioSessionStore = create<PetStudioSessionStore>()((set, ge
   sourceSelection: 'new',
   selection: '',
   quality: 'auto',
+  editorMode: 'actions',
   appearanceInstruction: '',
   selectedPoses: new Set(PET_POSE_KEYS),
   selectedPose: 'idle',
   selectedFrameId: null,
+  selectedBehaviorId: 'feed',
   referenceImage: null,
   saving: false,
   saveRevision: 0,
@@ -81,9 +86,11 @@ export const usePetStudioSessionStore = create<PetStudioSessionStore>()((set, ge
       baselineProject: project,
       baselineFingerprint: fingerprintPetStudioProject(project),
       sourceSelection,
+      editorMode: 'actions',
       appearanceInstruction: '',
       selectedPose: 'idle',
       selectedFrameId: project.animations.idle?.frames[0]?.id ?? null,
+      selectedBehaviorId: Object.keys(project.behaviors)[0] ?? 'feed',
       referenceImage: null,
       saving: false,
       // 非保存加载会废止任何迟到的保存回调，禁止它反盖用户随后打开的工程。
@@ -109,9 +116,11 @@ export const usePetStudioSessionStore = create<PetStudioSessionStore>()((set, ge
       baselineProject: project,
       baselineFingerprint: fingerprintPetStudioProject(project),
       sourceSelection,
+      editorMode: 'actions',
       appearanceInstruction: '',
       selectedPose: 'idle',
       selectedFrameId: project.animations.idle?.frames[0]?.id ?? null,
+      selectedBehaviorId: Object.keys(project.behaviors)[0] ?? 'feed',
       referenceImage: null,
       saving: false
     })

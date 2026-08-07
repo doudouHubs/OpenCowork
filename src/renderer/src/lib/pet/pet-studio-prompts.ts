@@ -1,10 +1,6 @@
 import type { PetStudioFrameGeometry } from '@renderer/components/settings/pet/pet-studio-model'
-import type {
-  PetActionPhasePlan,
-  PetBackgroundMode,
-  PetPoseKey
-} from './pet-pose-prompts'
-import type { PetActionSheetLayout } from '../../../../../shared/pet-action-sheet'
+import type { PetActionPhasePlan, PetBackgroundMode, PetPoseKey } from './pet-pose-prompts'
+import type { PetActionSheetLayout } from '../../../../shared/pet-action-sheet'
 
 const BACKGROUND_RULE: Record<PetBackgroundMode, string> = {
   transparent:

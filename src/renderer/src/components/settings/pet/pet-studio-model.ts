@@ -1,11 +1,17 @@
 import type { ResolvedPetAtlas } from '@renderer/lib/pet/pet-atlas-runtime'
 import type { PetSkin } from '@renderer/stores/pet-skin-store'
 import {
+  getDefaultPetAtlasBehaviors,
+  PET_ATLAS_MAX_BEHAVIORS,
+  PET_ATLAS_MAX_BEHAVIOR_ID_LENGTH,
+  PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH,
   PET_ATLAS_DEFAULT_FRAME_DURATION_MS,
   PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH,
   PET_ATLAS_MAX_FRAMES_PER_ACTION,
   PET_POSE_KEYS,
   type PetAtlasBounds,
+  type PetAtlasBehavior,
+  type PetAtlasBehaviorMap,
   type PetAtlasPackAnimation,
   type PetAtlasSourceFrame,
   type PetPoseKey
@@ -58,6 +64,8 @@ export interface PetStudioProject {
   modelId: string
   createdAt?: number
   animations: Partial<Record<PetPoseKey, PetStudioAnimation>>
+  /** 行为是皮肤工程的一部分；旧 manifest 缺失时由默认映射补齐。 */
+  behaviors: PetAtlasBehaviorMap
 }
 
 export type PetStudioProjectAction =
@@ -65,6 +73,10 @@ export type PetStudioProjectAction =
   | { type: 'set-name'; name: string }
   | { type: 'set-subject'; subject: string }
   | { type: 'set-model'; modelId: string }
+  | { type: 'set-behavior-label'; behaviorId: string; label: string }
+  | { type: 'set-behavior-actions'; behaviorId: string; actions: PetPoseKey[] }
+  | { type: 'add-behavior'; behaviorId: string; behavior: PetAtlasBehavior }
+  | { type: 'delete-behavior'; behaviorId: string }
   | { type: 'set-animation'; pose: PetPoseKey; animation: PetStudioAnimation }
   | { type: 'set-animation-description'; pose: PetPoseKey; description: string }
   | { type: 'append-frame'; pose: PetPoseKey; frame: PetStudioFrame; afterId?: string }
@@ -81,8 +93,33 @@ export function createBlankPetStudioProject(): PetStudioProject {
     name: '',
     subject: '',
     modelId: '',
-    animations: {}
+    animations: {},
+    behaviors: getDefaultPetAtlasBehaviors()
   }
+}
+
+function cloneBehavior(behavior: PetAtlasBehavior): PetAtlasBehavior {
+  return {
+    ...(behavior.label?.trim() ? { label: behavior.label.trim() } : {}),
+    actions: [...behavior.actions]
+  }
+}
+
+/**
+ * 默认行为是兼容层：manifest 只保存覆盖项或自定义项，工坊内始终展示完整可编辑映射。
+ * 深拷贝 actions，避免 reducer 修改工程时反向污染运行时 manifest 的数组引用。
+ */
+function mergePetStudioBehaviors(overrides?: PetAtlasBehaviorMap): PetAtlasBehaviorMap {
+  const defaults = getDefaultPetAtlasBehaviors()
+  if (!overrides) return defaults
+  const behaviors: PetAtlasBehaviorMap = {}
+  for (const [behaviorId, behavior] of Object.entries(defaults)) {
+    behaviors[behaviorId] = cloneBehavior(behavior)
+  }
+  for (const [behaviorId, behavior] of Object.entries(overrides)) {
+    behaviors[behaviorId] = cloneBehavior(behavior)
+  }
+  return behaviors
 }
 
 export function createImportedPetStudioProject(
@@ -124,7 +161,8 @@ export function createImportedPetStudioProject(
     subject: atlas.manifest.subject ?? '',
     modelId: atlas.manifest.modelId ?? '',
     createdAt: atlas.manifest.createdAt,
-    animations
+    animations,
+    behaviors: mergePetStudioBehaviors(atlas.manifest.behaviors)
   }
 }
 
@@ -138,6 +176,34 @@ function updateAnimation(
   if (next) animations[pose] = next
   else delete animations[pose]
   return { ...project, animations }
+}
+
+function updateBehavior(
+  project: PetStudioProject,
+  behaviorId: string,
+  transform: (behavior: PetAtlasBehavior) => PetAtlasBehavior | undefined
+): PetStudioProject {
+  const current = project.behaviors[behaviorId]
+  if (!current) return project
+  const next = transform(current)
+  const behaviors = { ...project.behaviors }
+  if (next) behaviors[behaviorId] = cloneBehavior(next)
+  else delete behaviors[behaviorId]
+  return { ...project, behaviors }
+}
+
+function isValidBehaviorActions(actions: PetPoseKey[]): boolean {
+  if (actions.length < 1 || actions.length > PET_POSE_KEYS.length) return false
+  const unique = new Set(actions)
+  return unique.size === actions.length && actions.every((pose) => PET_POSE_KEYS.includes(pose))
+}
+
+function isValidBehaviorId(behaviorId: string): boolean {
+  return (
+    behaviorId.length > 0 &&
+    behaviorId.length <= PET_ATLAS_MAX_BEHAVIOR_ID_LENGTH &&
+    /^[a-zA-Z][a-zA-Z0-9_-]*$/.test(behaviorId)
+  )
 }
 
 /**
@@ -156,6 +222,49 @@ export function petStudioProjectReducer(
       return { ...project, subject: action.subject }
     case 'set-model':
       return { ...project, modelId: action.modelId }
+    case 'set-behavior-label': {
+      if (action.label.length > PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH) return project
+      const label = action.label.trim()
+      return updateBehavior(project, action.behaviorId, (behavior) =>
+        label ? { ...behavior, label } : { actions: [...behavior.actions] }
+      )
+    }
+    case 'set-behavior-actions':
+      if (!isValidBehaviorActions(action.actions)) return project
+      return updateBehavior(project, action.behaviorId, (behavior) => ({
+        ...behavior,
+        actions: [...action.actions]
+      }))
+    case 'add-behavior': {
+      const behaviorId = action.behaviorId.trim()
+      if (
+        !isValidBehaviorId(behaviorId) ||
+        project.behaviors[behaviorId] ||
+        Object.keys(project.behaviors).length >= PET_ATLAS_MAX_BEHAVIORS ||
+        !isValidBehaviorActions(action.behavior.actions)
+      ) {
+        return project
+      }
+      const label = action.behavior.label?.trim() ?? ''
+      if (label.length > PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH) return project
+      return {
+        ...project,
+        behaviors: {
+          ...project.behaviors,
+          [behaviorId]: {
+            ...(label ? { label } : {}),
+            actions: [...action.behavior.actions]
+          }
+        }
+      }
+    }
+    case 'delete-behavior':
+      // 内置行为由运行时兼容层兜底，工坊不允许删除它们，只能调整动作集；否则保存后会悄悄恢复。
+      if (Object.prototype.hasOwnProperty.call(getDefaultPetAtlasBehaviors(), action.behaviorId)) {
+        return project
+      }
+      if (!project.behaviors[action.behaviorId]) return project
+      return updateBehavior(project, action.behaviorId, () => undefined)
     case 'set-animation':
       if (
         action.animation.frames.length < 1 ||
@@ -286,9 +395,7 @@ export function toPetAtlasPackAnimations(
     if (!animation?.frames.length) continue
     animations[pose] = {
       loop: animation.loop,
-      ...(animation.description?.trim()
-        ? { description: animation.description.trim() }
-        : {}),
+      ...(animation.description?.trim() ? { description: animation.description.trim() } : {}),
       frames: animation.frames.map((frame): PetAtlasSourceFrame =>
         frame.source.kind === 'file'
           ? {
@@ -308,11 +415,32 @@ export function toPetAtlasPackAnimations(
   return animations
 }
 
+/** 将工程行为转换为可序列化的 manifest 数据，返回深拷贝以隔离 reducer 草稿。 */
+export function toPetAtlasPackBehaviors(project: PetStudioProject): PetAtlasBehaviorMap {
+  const behaviors: PetAtlasBehaviorMap = {}
+  for (const [behaviorId, behavior] of Object.entries(project.behaviors)) {
+    if (!isValidBehaviorId(behaviorId) || !isValidBehaviorActions(behavior.actions)) continue
+    const label = behavior.label?.trim() ?? ''
+    if (label.length > PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH) continue
+    behaviors[behaviorId] = {
+      ...(label ? { label } : {}),
+      actions: [...behavior.actions]
+    }
+  }
+  return behaviors
+}
+
 export function fingerprintPetStudioProject(project: PetStudioProject): string {
   return JSON.stringify({
     name: project.name.trim(),
     subject: project.subject.trim(),
     modelId: project.modelId,
+    behaviors: Object.keys(project.behaviors)
+      .sort()
+      .map((behaviorId) => {
+        const behavior = project.behaviors[behaviorId]
+        return [behaviorId, behavior.label?.trim() ?? '', [...behavior.actions]]
+      }),
     animations: PET_POSE_KEYS.map((pose) => {
       const animation = project.animations[pose]
       return animation

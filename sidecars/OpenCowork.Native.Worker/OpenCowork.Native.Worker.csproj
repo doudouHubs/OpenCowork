@@ -55,6 +55,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
+    <!-- RepresentationModel 只做 YAML 节点读取，避免 AOT 场景的反射反序列化。 -->
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
     <!-- Build-time asset source only. The publish script copies the supported
          RID-specific native grammars into
          resources/native-worker/codegraph-worker/grammars. -->

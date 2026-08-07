@@ -27,6 +27,7 @@ import { useChannelStore } from '@renderer/stores/channel-store'
 import { useChatStore } from '@renderer/stores/chat-store'
 import { useAgentStore } from '@renderer/stores/agent-store'
 import { useSshStore } from '@renderer/stores/ssh-store'
+import { useMcpStore } from '@renderer/stores/mcp-store'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import { invokeMessagePackBinary } from '@renderer/lib/ipc/messagepack-ipc-client'
 import { IPC } from '@renderer/lib/ipc/channels'
@@ -58,6 +59,8 @@ import {
   haveSameToolDefinitions
 } from '@renderer/lib/chat-mode-tools'
 import { ensureRequestToolCatalogFresh } from '@renderer/lib/tools/dynamic-tool-catalog'
+import { applyRequestSkillCatalog } from '@renderer/lib/tools/skill-tool'
+import { loadRequestSkillCatalog } from '@renderer/lib/tools/skill-catalog'
 import {
   summarizeToolInputForHistory,
   summarizeToolInputForLiveCard
@@ -652,8 +655,19 @@ async function _runPluginAgent(task: PluginAutoReplyTask): Promise<void> {
 
   // ── Build tools (same as main agent's cowork branch) ──
   const settings = useSettingsStore.getState()
+  const globallyRegisteredToolDefs = toolRegistry.getStableDefinitions()
+  const skillCatalog = await loadRequestSkillCatalog({
+    workingFolder: session.workingFolder,
+    sshConnectionId: session.sshConnectionId,
+    availableTools: globallyRegisteredToolDefs.map((tool) => tool.name),
+    // 自动回复不会为了技能依赖主动拉起 MCP；只认可已经连接且属于当前项目的服务。
+    mcpServers: useMcpStore
+      .getState()
+      .getActiveMcps(session.projectId ?? null)
+      .map((server) => server.id)
+  })
   const allToolDefs = filterTeamToolDefinitions(
-    toolRegistry.getStableDefinitions(),
+    applyRequestSkillCatalog(globallyRegisteredToolDefs, skillCatalog),
     settings.teamToolsEnabled
   )
   const userRules = settings.systemPrompt || undefined
@@ -717,7 +731,8 @@ async function _runPluginAgent(task: PluginAutoReplyTask): Promise<void> {
       language: settings.language,
       memorySnapshot,
       sessionScope,
-      environmentContext
+      environmentContext,
+      skillCatalog
     })
 
     useChatStore.getState().setSessionPromptSnapshot(sessionId, {
@@ -963,6 +978,8 @@ async function _runPluginAgent(task: PluginAutoReplyTask): Promise<void> {
       messages: historyMessages,
       provider: agentProviderConfig,
       tools: effectiveToolDefs,
+      subAgentToolCatalog: allToolDefs,
+      skillCatalog,
       sessionId,
       workingFolder: session.workingFolder,
       maxIterations: 15,

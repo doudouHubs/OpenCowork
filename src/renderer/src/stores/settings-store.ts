@@ -466,6 +466,8 @@ interface SettingsStore {
   // Skills Market Settings
   skillsMarketProvider: 'skillsmp'
   skillsMarketApiKey: string
+  /** Records acknowledgement of the read-only Codex source detection wizard. */
+  codexSkillOnboardingSeen: boolean
 
   // Prompt Recommendation Settings
   promptRecommendationModels: PromptRecommendationModelBindings
@@ -585,6 +587,7 @@ export const useSettingsStore = create<SettingsStore>()(
       // Skills Market Settings
       skillsMarketProvider: 'skillsmp',
       skillsMarketApiKey: '',
+      codexSkillOnboardingSeen: false,
 
       // Prompt Recommendation Settings
       promptRecommendationModels: {
@@ -905,6 +908,9 @@ export const useSettingsStore = create<SettingsStore>()(
         if (state.conversationGuideSeen === undefined) {
           state.conversationGuideSeen = false
         }
+        if (state.codexSkillOnboardingSeen === undefined) {
+          state.codexSkillOnboardingSeen = false
+        }
         if (state.memoryAutomationEnabled === undefined) {
           state.memoryAutomationEnabled = true
         }
@@ -1045,6 +1051,7 @@ export const useSettingsStore = create<SettingsStore>()(
         // Skills Market Settings
         skillsMarketProvider: state.skillsMarketProvider,
         skillsMarketApiKey: state.skillsMarketApiKey,
+        codexSkillOnboardingSeen: state.codexSkillOnboardingSeen,
         // Prompt Recommendation Settings
         promptRecommendationModels: state.promptRecommendationModels,
         newSessionDefaultModel: state.newSessionDefaultModel,

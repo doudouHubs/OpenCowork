@@ -55,6 +55,7 @@ import {
   encodeMessagePackPayload,
   toMessagePackChannel
 } from '../../shared/messagepack/binary-ipc'
+import { buildSshProjectSkillCatalog, type SshSkillCatalogRequest } from './ssh-skills-catalog'
 
 // Terminal sessions live in the connection manager (src/main/ssh/
 // connection-manager.ts); this file only registers the IPC surface.
@@ -416,6 +417,7 @@ type SshGrepArgs = Record<string, unknown> & {
   pattern: string
   path?: string
 }
+type SshSkillsCatalogArgs = SshSkillCatalogRequest
 
 function registerSshMessagePackHandler<TArgs>(
   channel: string,
@@ -700,6 +702,44 @@ async function handleSshGrep(args: SshGrepArgs): Promise<unknown> {
     })
   } catch (err) {
     return { error: String(err) }
+  }
+}
+
+async function handleSshSkillsCatalog(args: SshSkillsCatalogArgs): Promise<unknown> {
+  try {
+    if (!getSshConnection(args.connectionId)) {
+      throw new Error('Connection not found')
+    }
+
+    return await buildSshProjectSkillCatalog(args, {
+      resolvePath: (inputPath) => resolveNativeSshPath(args.connectionId, inputPath),
+      listDirectory: async (inputPath, cursor) => {
+        return await nativeSshFsRequest<NativeSshFileListResult>('ssh/fs-list-dir', args.connectionId, {
+          path: inputPath,
+          limit: 1000,
+          ...(cursor ? { cursor } : {})
+        })
+      },
+      readFile: async (inputPath) => {
+        return await nativeSshFsRequest<NativeSshFileTextResult>('ssh/fs-read-file', args.connectionId, {
+          path: inputPath
+        })
+      }
+    })
+  } catch (err) {
+    return {
+      version: 1,
+      revision: `ssh-error:${args.connectionId}:${Date.now()}`,
+      generatedAt: Date.now(),
+      entries: [],
+      diagnostics: [
+        {
+          code: 'ssh-skill-catalog-failed',
+          severity: 'warning',
+          message: String(err)
+        }
+      ]
+    }
   }
 }
 
@@ -1129,6 +1169,12 @@ export async function registerSshHandlers(): Promise<void> {
   // ── SSH Glob (via remote find) ──
 
   registerSshMessagePackHandler<SshGlobArgs>('ssh:fs:glob', handleSshGlob)
+
+  // SSH 项目技能是请求级只读快照；不得把远端包落到本地或让 Worker 复用 SSH 凭据。
+  registerSshMessagePackHandler<SshSkillsCatalogArgs>(
+    'ssh:skills:catalog',
+    handleSshSkillsCatalog
+  )
 
   // ── SSH Grep (via remote grep) ──
 

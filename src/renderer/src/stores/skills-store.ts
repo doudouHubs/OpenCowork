@@ -1,6 +1,13 @@
 import { create } from 'zustand'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import { refreshDynamicToolCatalog } from '@renderer/lib/tools/dynamic-tool-catalog'
+import type {
+  SkillCatalogDiagnostic,
+  SkillCatalogSnapshot,
+  SkillCatalogSource,
+  SkillForkResult,
+  SkillSourceDiscoveryReport
+} from '../../../shared/skill-catalog-types'
 
 export interface SkillInfo {
   name: string
@@ -30,7 +37,7 @@ export interface ScanResult {
   scriptContents: { file: string; content: string }[]
 }
 
-export type SkillsTab = 'market' | 'installed'
+export type SkillsTab = 'market' | 'installed' | 'sources'
 
 export interface MarketSkillInfo {
   id: string
@@ -55,6 +62,13 @@ interface SkillsStore {
   skillFiles: ScanFileInfo[]
   searchQuery: string
   activeTab: SkillsTab
+
+  // Codex compatibility catalog. This remains separate from `skills` so existing
+  // composer shortcuts keep their legacy shape while source-aware management uses IDs.
+  skillCatalog: SkillCatalogSnapshot | null
+  catalogSources: SkillCatalogSource[]
+  catalogDiagnostics: SkillCatalogDiagnostic[]
+  catalogLoading: boolean
 
   // Market state
   marketSkills: MarketSkillInfo[]
@@ -81,6 +95,10 @@ interface SkillsStore {
 
   // Actions
   loadSkills: () => Promise<void>
+  loadSkillCatalog: (forceRefresh?: boolean) => Promise<void>
+  discoverCodexSources: () => Promise<SkillSourceDiscoveryReport | null>
+  setSkillSourceEnabled: (sourceId: string, enabled: boolean) => Promise<boolean>
+  forkSkill: (entryId: string, targetName: string) => Promise<SkillForkResult>
   setSearchQuery: (query: string) => void
   setActiveTab: (tab: SkillsTab) => void
   selectSkill: (name: string | null) => void
@@ -118,6 +136,10 @@ export const useSkillsStore = create<SkillsStore>((set, get) => ({
   skillFiles: [],
   searchQuery: '',
   activeTab: 'market',
+  skillCatalog: null,
+  catalogSources: [],
+  catalogDiagnostics: [],
+  catalogLoading: false,
 
   // Market state
   marketSkills: [],
@@ -148,6 +170,72 @@ export const useSkillsStore = create<SkillsStore>((set, get) => ({
       set({ skills: [] })
     } finally {
       set({ loading: false })
+    }
+  },
+
+  loadSkillCatalog: async (forceRefresh = false) => {
+    set({ catalogLoading: true })
+    try {
+      const [catalogResult, sourcesResult] = await Promise.all([
+        ipcClient.invoke('skills:catalog', { forceRefresh }),
+        ipcClient.invoke('skills:source-list')
+      ])
+      const catalog = catalogResult as SkillCatalogSnapshot
+      const sources = sourcesResult as SkillSourceDiscoveryReport
+      set({
+        skillCatalog:
+          catalog && Array.isArray(catalog.entries) && Array.isArray(catalog.diagnostics)
+            ? catalog
+            : null,
+        catalogSources: Array.isArray(sources?.sources) ? sources.sources : [],
+        catalogDiagnostics: Array.isArray(catalog?.diagnostics) ? catalog.diagnostics : []
+      })
+    } catch {
+      set({ skillCatalog: null, catalogSources: [], catalogDiagnostics: [] })
+    } finally {
+      set({ catalogLoading: false })
+    }
+  },
+
+  discoverCodexSources: async () => {
+    try {
+      const result = (await ipcClient.invoke('skills:codex-discover')) as SkillSourceDiscoveryReport
+      if (Array.isArray(result?.sources)) {
+        set({ catalogSources: result.sources })
+      }
+      return result
+    } catch {
+      return null
+    }
+  },
+
+  setSkillSourceEnabled: async (sourceId, enabled) => {
+    try {
+      const result = (await ipcClient.invoke('skills:source-set-enabled', {
+        sourceId,
+        enabled
+      })) as { success?: boolean }
+      if (!result.success) return false
+      await get().loadSkillCatalog(true)
+      return true
+    } catch {
+      return false
+    }
+  },
+
+  forkSkill: async (entryId, targetName) => {
+    try {
+      const result = (await ipcClient.invoke('skills:fork', {
+        entryId,
+        targetName
+      })) as SkillForkResult
+      if (result.success) {
+        await Promise.all([get().loadSkills(), get().loadSkillCatalog(true)])
+        await refreshDynamicToolCatalog()
+      }
+      return result
+    } catch (err) {
+      return { success: false, error: String(err) }
     }
   },
 

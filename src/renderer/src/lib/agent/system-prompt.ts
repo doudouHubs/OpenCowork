@@ -1,11 +1,12 @@
 import type { LayeredMemorySnapshot, SessionMemoryScope } from './memory-files'
 import { buildMemoryContext } from './dynamic-context'
 import { toolRegistry } from './tool-registry'
-import { getRegisteredSkills } from '../tools/skill-tool'
+import { buildSkillCatalogReminder } from '../tools/skill-tool'
 import { buildLeadCoordinatorPrompt } from './teams/prompts'
 import type { ActiveTeam } from '../../stores/team-store'
 import { resolveLanguageName } from '../i18n-language'
 import { buildParallelToolCallsPrompt } from './parallel-tool-calls-prompt'
+import type { SkillCatalogSnapshot } from '../../../../shared/skill-catalog-types'
 
 /**
  * Injected into the system prompt when the user selects the "ultra" reasoning tier.
@@ -239,20 +240,6 @@ function buildModePromptBody(
   ].join('\n')
 }
 
-function buildSkillsReminder(): string | null {
-  const skills = getRegisteredSkills()
-  if (skills.length === 0) return null
-
-  return [
-    '<system-reminder>',
-    'Available Skills:',
-    `- Available Skills: ${skills.length}`,
-    ...skills.map((skill) => `  - ${skill.name}: ${skill.description}`),
-    '  Reminder: If the request matches a listed skill, call the Skill tool first.',
-    '</system-reminder>'
-  ].join('\n')
-}
-
 export function buildSystemPrompt(options: {
   mode: 'clarify' | 'cowork' | 'code' | 'acp'
   workingFolder?: string
@@ -266,6 +253,7 @@ export function buildSystemPrompt(options: {
   memorySnapshot?: LayeredMemorySnapshot
   sessionScope?: SessionMemoryScope
   environmentContext?: PromptEnvironmentContext
+  skillCatalog?: SkillCatalogSnapshot
 }): string {
   const {
     workingFolder,
@@ -524,7 +512,7 @@ export function buildSystemPrompt(options: {
       )
     }
 
-    const skillsReminder = buildSkillsReminder()
+    const skillsReminder = buildSkillCatalogReminder(options.skillCatalog)
     if (skillsReminder) {
       parts.push(`\n${skillsReminder}`)
     }

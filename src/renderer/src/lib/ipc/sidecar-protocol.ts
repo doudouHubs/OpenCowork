@@ -18,6 +18,7 @@ import {
   toPermissionPolicySnapshot,
   type PermissionPolicySnapshot
 } from '../../../../shared/permission-policy'
+import type { SkillCatalogSnapshot } from '../../../../shared/skill-catalog-types'
 
 export interface SidecarTextBlock {
   type: 'text'
@@ -220,6 +221,8 @@ export interface SidecarAgentRunRequest {
   compressionProvider?: SidecarProviderConfig
   tools: SidecarToolDefinition[]
   subAgentToolCatalog?: SidecarToolDefinition[]
+  /** Immutable per-run skill source/content snapshot consumed by the Native Worker. */
+  skillCatalog?: SkillCatalogSnapshot
   webSearch?: SidecarWebSearchConfig
   imagePluginProvider?: SidecarProviderConfig
   /**
@@ -592,6 +595,8 @@ export function buildSidecarAgentRunRequest(args: {
   messages: UnifiedMessage[]
   provider: ProviderConfig
   tools: ToolDefinition[]
+  subAgentToolCatalog?: ToolDefinition[]
+  skillCatalog?: SkillCatalogSnapshot
   runId?: string
   sessionId?: string
   workingFolder?: string
@@ -639,8 +644,7 @@ export function buildSidecarAgentRunRequest(args: {
   const maxParallelTools = normalizeMaxParallelTools(args.maxParallelTools)
   const webSearch = mapSidecarWebSearchConfig(args.tools)
   const parentToolNames = new Set(args.tools.map((tool) => tool.name))
-  const subAgentToolCatalog = toolRegistry
-    .getStableDefinitions()
+  const subAgentToolCatalog = (args.subAgentToolCatalog ?? toolRegistry.getStableDefinitions())
     .filter((tool) => !parentToolNames.has(tool.name))
     .map(mapSidecarTool)
   // Global settings snapshot, applied to every run this module builds (incl. sub-agents,
@@ -684,6 +688,7 @@ export function buildSidecarAgentRunRequest(args: {
     ...(compressionProvider ? { compressionProvider } : {}),
     tools: args.tools.map(mapSidecarTool),
     ...(subAgentToolCatalog.length > 0 ? { subAgentToolCatalog } : {}),
+    ...(args.skillCatalog ? { skillCatalog: args.skillCatalog } : {}),
     ...(webSearch ? { webSearch } : {}),
     ...(imagePluginProvider ? { imagePluginProvider } : {}),
     ...(subAgentProvider ? { subAgentProvider } : {}),

@@ -279,6 +279,11 @@ export const IPC = {
 
   // Skills
   SKILLS_LIST: 'skills:list',
+  SKILLS_CATALOG: 'skills:catalog',
+  SKILLS_CODEX_DISCOVER: 'skills:codex-discover',
+  SKILLS_SOURCE_LIST: 'skills:source-list',
+  SKILLS_SOURCE_SET_ENABLED: 'skills:source-set-enabled',
+  SKILLS_FORK: 'skills:fork',
   SKILLS_LOAD: 'skills:load',
   SKILLS_ENSURE_BUILTIN: 'skills:ensure-builtin',
   SKILLS_DELETE: 'skills:delete',
@@ -396,6 +401,7 @@ export const IPC = {
   SSH_FS_MOVE: 'ssh:fs:move',
   SSH_FS_GLOB: 'ssh:fs:glob',
   SSH_FS_GREP: 'ssh:fs:grep',
+  SSH_SKILLS_CATALOG: 'ssh:skills:catalog',
   SSH_FS_HOME_DIR: 'ssh:fs:home-dir',
   SSH_FS_ZIP_DIR: 'ssh:fs:zip-dir',
   SSH_FS_DOWNLOAD: 'ssh:fs:download',

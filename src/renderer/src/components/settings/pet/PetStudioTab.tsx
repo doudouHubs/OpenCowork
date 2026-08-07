@@ -3,13 +3,17 @@ import { useTranslation } from 'react-i18next'
 import { nanoid } from 'nanoid'
 import { toast } from 'sonner'
 import {
+  ChevronDown,
+  ChevronUp,
   Check,
   Copy,
   ImagePlus,
+  Layers3,
   Loader2,
   PawPrint,
   RotateCcw,
   Save,
+  Settings2,
   Sparkles,
   Wand2,
   X
@@ -33,17 +37,21 @@ import { DEFAULT_PET_ATLAS, resolvePetSkinAtlas } from '@renderer/lib/pet/pet-at
 import { PET_POSE_KEYS, type PetPoseKey } from '@renderer/lib/pet/pet-pose-prompts'
 import { useProviderStore } from '@renderer/stores/provider-store'
 import { getPetsDir, usePetSkinStore } from '@renderer/stores/pet-skin-store'
+import { PetActionList } from './PetActionList'
 import { PetActionTimeline } from './PetActionTimeline'
+import { PetBehaviorEditor } from './PetBehaviorEditor'
 import {
   createBlankPetStudioProject,
   createImportedPetStudioProject,
   fingerprintPetStudioProject,
+  toPetAtlasPackBehaviors,
   toPetAtlasPackAnimations,
   type PetStudioProject,
   type PetStudioProjectAction
 } from './pet-studio-model'
 import {
   usePetStudioSessionStore,
+  type PetStudioEditorMode,
   type PetStudioImageQuality
 } from './pet-studio-session-store'
 import {
@@ -52,10 +60,7 @@ import {
   usePetStudioGeneration,
   type PetStudioGenerationTask
 } from './use-pet-studio-generation'
-import type {
-  PetAtlasPackResponse,
-  PetAtlasSourceAtlas
-} from '../../../../../shared/pet-atlas'
+import type { PetAtlasPackResponse, PetAtlasSourceAtlas } from '../../../../../shared/pet-atlas'
 
 function formatElapsed(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -85,10 +90,12 @@ export function PetStudioTab(): React.JSX.Element {
     sourceSelection,
     selection,
     quality,
+    editorMode,
     appearanceInstruction,
     selectedPoses,
     selectedPose,
     selectedFrameId,
+    selectedBehaviorId,
     referenceImage,
     saving,
     setSession,
@@ -100,6 +107,7 @@ export function PetStudioTab(): React.JSX.Element {
   } = usePetStudioSessionStore()
   const projectRef = useRef(project)
   const [loadingSource, setLoadingSource] = useState(false)
+  const [projectSettingsOpen, setProjectSettingsOpen] = useState(true)
   const referenceFileRef = useRef<HTMLInputElement | null>(null)
   const sourceLoadRevisionRef = useRef(0)
 
@@ -156,6 +164,14 @@ export function PetStudioTab(): React.JSX.Element {
     if (nextFrameId !== selectedFrameId) setSession({ selectedFrameId: nextFrameId })
   }, [currentFrames, selectedFrameId, setSession])
 
+  useEffect(() => {
+    if (project.behaviors[selectedBehaviorId]) return
+    const fallbackBehaviorId = Object.keys(project.behaviors)[0] ?? 'feed'
+    if (fallbackBehaviorId !== selectedBehaviorId) {
+      setSession({ selectedBehaviorId: fallbackBehaviorId })
+    }
+  }, [project.behaviors, selectedBehaviorId, setSession])
+
   const imageModelGroups = useMemo(
     () =>
       providers
@@ -171,6 +187,11 @@ export function PetStudioTab(): React.JSX.Element {
   )
 
   const busy = generation?.running === true || saving || loadingSource
+
+  const setEditorMode = (nextMode: PetStudioEditorMode): void => {
+    if (busy || nextMode === editorMode) return
+    setSession({ editorMode: nextMode })
+  }
 
   const attachReferenceFile = (file: File | null | undefined): void => {
     if (!file || !file.type.startsWith('image/')) return
@@ -288,6 +309,15 @@ export function PetStudioTab(): React.JSX.Element {
     })
   }
 
+  const previewBehaviorPose = (pose: PetPoseKey): void => {
+    // 随机预览最终落到动作制作模式，用户可以直接看到完整时间轴而不是一张静态卡片。
+    setSession({
+      editorMode: 'actions',
+      selectedPose: pose,
+      selectedFrameId: project.animations[pose]?.frames[0]?.id ?? null
+    })
+  }
+
   const replaceFrame = (): void => {
     if (!selectedFrameId) return
     void runGenerationTasks('replace', [
@@ -377,13 +407,11 @@ export function PetStudioTab(): React.JSX.Element {
     try {
       const now = Date.now()
       const name = currentProject.name.trim() || currentProject.subject.trim() || 'Pet'
-      const dirName =
-        mode === 'update' ? currentProject.source.skinId! : createSkinDirName(name)
+      const dirName = mode === 'update' ? currentProject.source.skinId! : createSkinDirName(name)
       const outputDir =
-        mode === 'update'
-          ? currentProject.source.skinPath!
-          : `${await getPetsDir()}/${dirName}`
+        mode === 'update' ? currentProject.source.skinPath! : `${await getPetsDir()}/${dirName}`
       const animations = toPetAtlasPackAnimations(currentProject)
+      const behaviors = toPetAtlasPackBehaviors(currentProject)
       const requiresSourceAtlas = Object.values(animations).some((animation) =>
         animation?.frames.some((frame) => frame.kind === 'atlas')
       )
@@ -415,7 +443,8 @@ export function PetStudioTab(): React.JSX.Element {
           spriteNormalizationVersion: 1
         },
         sourceAtlas,
-        animations
+        animations,
+        behaviors
       })) as PetAtlasPackResponse | null
       if (!packed?.manifest || packed.error) {
         throw new Error(packed?.error ?? 'Pet atlas packer did not return a manifest.')
@@ -456,344 +485,418 @@ export function PetStudioTab(): React.JSX.Element {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted-foreground">{t('studio.desc')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/60 bg-muted/20 p-3">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <Layers3 className="size-4 shrink-0 text-primary" />
+            <h2 className="truncate text-sm font-semibold">
+              {project.name.trim() || t('studio.editor.newPet')}
+            </h2>
+            {dirty ? (
+              <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-600">
+                {t('studio.editor.unsaved')}
+              </span>
+            ) : (
+              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-600">
+                {t('studio.editor.savedState')}
+              </span>
+            )}
+          </div>
+        </div>
+        <div
+          role="tablist"
+          aria-label={t('studio.editor.editorMode', { defaultValue: '编辑模式' })}
+          className="flex shrink-0 items-center rounded-md border border-border/70 bg-background p-1"
+        >
+          {(['actions', 'behaviors'] as const).map((mode) => {
+            const active = editorMode === mode
+            return (
+              <button
+                key={mode}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                disabled={busy}
+                onClick={() => setEditorMode(mode)}
+                className={`flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-xs transition-colors ${
+                  active
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                }`}
+              >
+                {mode === 'actions' ? (
+                  <Layers3 className="size-3.5" />
+                ) : (
+                  <Settings2 className="size-3.5" />
+                )}
+                {t(
+                  mode === 'actions' ? 'studio.editor.modeActions' : 'studio.editor.modeBehaviors',
+                  { defaultValue: mode === 'actions' ? '动作制作' : '行为编排' }
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
 
       <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
         <aside className="space-y-3">
-          <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
-            <p className="text-xs font-medium">{t('studio.editor.source')}</p>
-            <Select
-              value={sourceSelection}
-              onValueChange={(value) => void loadSource(value)}
-              disabled={busy}
+          <div className="rounded-md border border-border/60 bg-muted/20 p-3">
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-2 text-left"
+              onClick={() => setProjectSettingsOpen((open) => !open)}
+              aria-expanded={projectSettingsOpen}
             >
-              <SelectTrigger className="h-8 w-full text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="new" className="text-xs">
-                  {t('studio.editor.newPet')}
-                </SelectItem>
-                <SelectItem value="default" className="text-xs">
-                  {t('studio.defaultSkin')}
-                </SelectItem>
-                {skins.length > 0 ? (
-                  <SelectGroup>
-                    <SelectLabel className="text-[11px] font-normal text-muted-foreground">
-                      {t('studio.skins')}
-                    </SelectLabel>
-                    {skins.map((skin) => (
-                      <SelectItem key={skin.id} value={`skin:${skin.id}`} className="text-xs">
-                        {skin.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ) : null}
-              </SelectContent>
-            </Select>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              {t(
-                project.source.kind === 'new'
-                  ? 'studio.editor.newPetHint'
-                  : project.source.canUpdate
-                    ? 'studio.editor.customImportHint'
-                    : 'studio.editor.builtinImportHint'
+              <span className="flex items-center gap-2 text-xs font-medium">
+                <Settings2 className="size-3.5 text-muted-foreground" />
+                {t('studio.editor.projectSettings', { defaultValue: '项目设置' })}
+              </span>
+              {projectSettingsOpen ? (
+                <ChevronUp className="size-3.5 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="size-3.5 text-muted-foreground" />
               )}
-            </p>
-          </section>
+            </button>
+          </div>
 
-          <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
-            <p className="text-xs font-medium">{t('studio.stepModel')}</p>
-            {imageModelGroups.length > 0 ? (
-              <>
+          {projectSettingsOpen ? (
+            <div className="space-y-3">
+              <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+                <p className="text-xs font-medium">{t('studio.editor.source')}</p>
                 <Select
-                  value={selection}
-                  onValueChange={(selection) => setSession({ selection })}
+                  value={sourceSelection}
+                  onValueChange={(value) => void loadSource(value)}
                   disabled={busy}
                 >
                   <SelectTrigger className="h-8 w-full text-xs">
-                    <SelectValue placeholder={t('studio.modelPlaceholder')} />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {imageModelGroups.map((group) => (
-                      <SelectGroup key={group.provider.id}>
+                    <SelectItem value="new" className="text-xs">
+                      {t('studio.editor.newPet')}
+                    </SelectItem>
+                    <SelectItem value="default" className="text-xs">
+                      {t('studio.defaultSkin')}
+                    </SelectItem>
+                    {skins.length > 0 ? (
+                      <SelectGroup>
                         <SelectLabel className="text-[11px] font-normal text-muted-foreground">
-                          {group.provider.name}
+                          {t('studio.skins')}
                         </SelectLabel>
-                        {group.models.map((model) => (
-                          <SelectItem
-                            key={toPetStudioModelSelection(group.provider.id, model.id)}
-                            value={toPetStudioModelSelection(group.provider.id, model.id)}
-                            className="pl-6 text-xs"
-                          >
-                            {model.name}
+                        {skins.map((skin) => (
+                          <SelectItem key={skin.id} value={`skin:${skin.id}`} className="text-xs">
+                            {skin.name}
                           </SelectItem>
                         ))}
                       </SelectGroup>
-                    ))}
+                    ) : null}
                   </SelectContent>
                 </Select>
-                {isGptImage ? (
-                  <Select
-                    value={quality}
-                    onValueChange={(value) =>
-                      setSession({ quality: value as PetStudioImageQuality })
-                    }
-                    disabled={busy}
-                  >
-                    <SelectTrigger className="h-8 w-full text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(['auto', 'high', 'medium', 'low'] as const).map((value) => (
-                        <SelectItem key={value} value={value} className="text-xs">
-                          {t(`studio.quality.${value}`)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : null}
-              </>
-            ) : (
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                {t('studio.noImageModels')}
-              </p>
-            )}
-          </section>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  {t(
+                    project.source.kind === 'new'
+                      ? 'studio.editor.newPetHint'
+                      : project.source.canUpdate
+                        ? 'studio.editor.customImportHint'
+                        : 'studio.editor.builtinImportHint'
+                  )}
+                </p>
+              </section>
 
-          <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
-            <p className="text-xs font-medium">{t('studio.editor.metadata')}</p>
-            <Input
-              value={project.name}
-              onChange={(event) => dispatchProject({ type: 'set-name', name: event.target.value })}
-              placeholder={t('studio.skinNamePlaceholder')}
-              maxLength={30}
-              disabled={busy}
-              className="h-8 text-sm"
-            />
-            <Textarea
-              value={project.subject}
-              onChange={(event) =>
-                dispatchProject({ type: 'set-subject', subject: event.target.value })
-              }
-              placeholder={t('studio.subjectPlaceholder')}
-              rows={3}
-              disabled={busy}
-              className="resize-none text-sm"
-            />
-          </section>
+              <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+                <p className="text-xs font-medium">{t('studio.stepModel')}</p>
+                {imageModelGroups.length > 0 ? (
+                  <>
+                    <Select
+                      value={selection}
+                      onValueChange={(selection) => setSession({ selection })}
+                      disabled={busy}
+                    >
+                      <SelectTrigger className="h-8 w-full text-xs">
+                        <SelectValue placeholder={t('studio.modelPlaceholder')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {imageModelGroups.map((group) => (
+                          <SelectGroup key={group.provider.id}>
+                            <SelectLabel className="text-[11px] font-normal text-muted-foreground">
+                              {group.provider.name}
+                            </SelectLabel>
+                            {group.models.map((model) => (
+                              <SelectItem
+                                key={toPetStudioModelSelection(group.provider.id, model.id)}
+                                value={toPetStudioModelSelection(group.provider.id, model.id)}
+                                className="pl-6 text-xs"
+                              >
+                                {model.name}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {isGptImage ? (
+                      <Select
+                        value={quality}
+                        onValueChange={(value) =>
+                          setSession({ quality: value as PetStudioImageQuality })
+                        }
+                        disabled={busy}
+                      >
+                        <SelectTrigger className="h-8 w-full text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(['auto', 'high', 'medium', 'low'] as const).map((value) => (
+                            <SelectItem key={value} value={value} className="text-xs">
+                              {t(`studio.quality.${value}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    {t('studio.noImageModels')}
+                  </p>
+                )}
+              </section>
 
-          {project.source.kind === 'new' ? (
-            <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
-              <input
-                ref={referenceFileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(event) => {
-                  attachReferenceFile(event.target.files?.[0])
-                  event.target.value = ''
-                }}
-              />
-              {referenceImage ? (
-                <div className="flex items-center gap-2">
-                  <img
-                    src={referenceImage.preview}
-                    alt=""
-                    className="size-12 rounded-md object-contain"
+              <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+                <p className="text-xs font-medium">{t('studio.editor.metadata')}</p>
+                <Input
+                  value={project.name}
+                  onChange={(event) =>
+                    dispatchProject({ type: 'set-name', name: event.target.value })
+                  }
+                  placeholder={t('studio.skinNamePlaceholder')}
+                  maxLength={30}
+                  disabled={busy}
+                  className="h-8 text-sm"
+                />
+                <Textarea
+                  value={project.subject}
+                  onChange={(event) =>
+                    dispatchProject({ type: 'set-subject', subject: event.target.value })
+                  }
+                  placeholder={t('studio.subjectPlaceholder')}
+                  rows={3}
+                  disabled={busy}
+                  className="resize-none text-sm"
+                />
+              </section>
+
+              {project.source.kind === 'new' ? (
+                <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+                  <input
+                    ref={referenceFileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(event) => {
+                      attachReferenceFile(event.target.files?.[0])
+                      event.target.value = ''
+                    }}
                   />
-                  <span className="min-w-0 flex-1 text-[11px] text-muted-foreground">
-                    {t('studio.referenceActive')}
-                  </span>
+                  {referenceImage ? (
+                    <div className="flex items-center gap-2">
+                      <img
+                        src={referenceImage.preview}
+                        alt=""
+                        className="size-12 rounded-md object-contain"
+                      />
+                      <span className="min-w-0 flex-1 text-[11px] text-muted-foreground">
+                        {t('studio.referenceActive')}
+                      </span>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => setSession({ referenceImage: null })}
+                      >
+                        <X />
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      disabled={busy}
+                      onClick={() => referenceFileRef.current?.click()}
+                    >
+                      <ImagePlus className="size-3.5" />
+                      {t('studio.uploadReference')}
+                    </Button>
+                  )}
+                  <div className="flex flex-wrap gap-1">
+                    {PET_POSE_KEYS.map((pose) => {
+                      const active = selectedPoses.has(pose)
+                      return (
+                        <button
+                          key={pose}
+                          type="button"
+                          disabled={busy || pose === 'idle'}
+                          onClick={() => togglePose(pose)}
+                          className={`rounded-full border px-2 py-1 text-[10px] transition-colors ${
+                            active
+                              ? 'border-primary/50 bg-primary/10 text-primary'
+                              : 'border-border/70 text-muted-foreground'
+                          }`}
+                        >
+                          {t(`poses.${pose}`)}
+                        </button>
+                      )
+                    })}
+                  </div>
                   <Button
                     type="button"
-                    size="icon-xs"
-                    variant="ghost"
+                    size="sm"
+                    className="w-full"
                     disabled={busy}
-                    onClick={() => setSession({ referenceImage: null })}
+                    onClick={generateNewPet}
                   >
-                    <X />
+                    <Wand2 className="size-3.5" />
+                    {t('studio.generate')}
                   </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="w-full"
-                  disabled={busy}
-                  onClick={() => referenceFileRef.current?.click()}
-                >
-                  <ImagePlus className="size-3.5" />
-                  {t('studio.uploadReference')}
-                </Button>
-              )}
-              <div className="flex flex-wrap gap-1">
-                {PET_POSE_KEYS.map((pose) => {
-                  const active = selectedPoses.has(pose)
-                  return (
-                    <button
-                      key={pose}
-                      type="button"
-                      disabled={busy || pose === 'idle'}
-                      onClick={() => togglePose(pose)}
-                      className={`rounded-full border px-2 py-1 text-[10px] transition-colors ${
-                        active
-                          ? 'border-primary/50 bg-primary/10 text-primary'
-                          : 'border-border/70 text-muted-foreground'
-                      }`}
+                </section>
+              ) : null}
+
+              {project.source.kind !== 'new' || existingFrameCount > 0 ? (
+                <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
+                  <p className="text-xs font-medium">{t('studio.editor.appearanceChange')}</p>
+                  <Textarea
+                    value={appearanceInstruction}
+                    onChange={(event) => setSession({ appearanceInstruction: event.target.value })}
+                    placeholder={t('studio.editor.appearancePlaceholder')}
+                    rows={3}
+                    disabled={busy}
+                    className="resize-none text-sm"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="w-full"
+                    disabled={busy || existingFrameCount === 0}
+                    onClick={() => void restyleProject()}
+                  >
+                    <Sparkles className="size-3.5" />
+                    {t('studio.editor.restyleAll')}
+                  </Button>
+                </section>
+              ) : null}
+
+              {generation ? (
+                <section className="space-y-2 rounded-md border border-border/60 p-3">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="truncate text-muted-foreground">
+                      {generation.running
+                        ? t('studio.generatingPose', {
+                            pose: t(`poses.${generation.currentPose ?? selectedPose}`)
+                          })
+                        : generation.error
+                          ? t('studio.editor.generationStopped')
+                          : t('studio.previewDone', {
+                              done: generation.completed,
+                              total: generation.total
+                            })}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {generation.completed}/{generation.total}
+                      {generation.running
+                        ? ` · ${formatElapsed(Date.now() - generation.startedAt)}`
+                        : ''}
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full bg-primary transition-[width]"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  {generation.error ? (
+                    <p
+                      className="line-clamp-3 text-[11px] text-destructive"
+                      title={generation.error}
                     >
-                      {t(`poses.${pose}`)}
-                    </button>
-                  )
-                })}
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                className="w-full"
-                disabled={busy}
-                onClick={generateNewPet}
-              >
-                <Wand2 className="size-3.5" />
-                {t('studio.generate')}
-              </Button>
-            </section>
-          ) : null}
-
-          {project.source.kind !== 'new' || existingFrameCount > 0 ? (
-            <section className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
-              <p className="text-xs font-medium">{t('studio.editor.appearanceChange')}</p>
-              <Textarea
-                value={appearanceInstruction}
-                onChange={(event) =>
-                  setSession({ appearanceInstruction: event.target.value })
-                }
-                placeholder={t('studio.editor.appearancePlaceholder')}
-                rows={3}
-                disabled={busy}
-                className="resize-none text-sm"
-              />
-              <Button
-                type="button"
-                size="sm"
-                className="w-full"
-                disabled={busy || existingFrameCount === 0}
-                onClick={() => void restyleProject()}
-              >
-                <Sparkles className="size-3.5" />
-                {t('studio.editor.restyleAll')}
-              </Button>
-            </section>
-          ) : null}
-
-          {generation ? (
-            <section className="space-y-2 rounded-md border border-border/60 p-3">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="truncate text-muted-foreground">
-                  {generation.running
-                    ? t('studio.generatingPose', {
-                        pose: t(`poses.${generation.currentPose ?? selectedPose}`)
-                      })
-                    : generation.error
-                      ? t('studio.editor.generationStopped')
-                      : t('studio.previewDone', {
-                          done: generation.completed,
-                          total: generation.total
-                        })}
-                </span>
-                <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {generation.completed}/{generation.total}
-                  {generation.running
-                    ? ` · ${formatElapsed(Date.now() - generation.startedAt)}`
-                    : ''}
-                </span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full bg-primary transition-[width]"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-              {generation.error ? (
-                <p className="line-clamp-3 text-[11px] text-destructive" title={generation.error}>
-                  {generation.error}
-                </p>
+                      {generation.error}
+                    </p>
+                  ) : null}
+                  {generation.running ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="w-full"
+                      onClick={cancelGeneration}
+                    >
+                      {t('studio.cancel')}
+                    </Button>
+                  ) : generation.retry ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="w-full"
+                      onClick={() => void retryGeneration()}
+                    >
+                      <RotateCcw className="size-3.5" />
+                      {t('studio.editor.retryRemaining', {
+                        count:
+                          generation.retry.type === 'tasks'
+                            ? generation.retry.tasks.length
+                            : generation.retry.request.frameCount
+                      })}
+                    </Button>
+                  ) : null}
+                </section>
               ) : null}
-              {generation.running ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="w-full"
-                  onClick={cancelGeneration}
-                >
-                  {t('studio.cancel')}
-                </Button>
-              ) : generation.retry ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="w-full"
-                  onClick={() => void retryGeneration()}
-                >
-                  <RotateCcw className="size-3.5" />
-                  {t('studio.editor.retryRemaining', {
-                    count:
-                      generation.retry.type === 'tasks'
-                        ? generation.retry.tasks.length
-                        : generation.retry.request.frameCount
-                  })}
-                </Button>
-              ) : null}
-            </section>
+            </div>
           ) : null}
         </aside>
 
         <section className="min-w-0 space-y-4">
-          <div className="flex gap-1 overflow-x-auto border-b border-border/60 pb-2">
-            {PET_POSE_KEYS.map((pose) => {
-              const count = project.animations[pose]?.frames.length ?? 0
-              const active = pose === selectedPose
-              return (
-                <button
-                  key={pose}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setSession({
-                      selectedPose: pose,
-                      selectedFrameId: project.animations[pose]?.frames[0]?.id ?? null
-                    })
-                  }}
-                  className={`flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors ${
-                    active
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                  }`}
-                >
-                  {t(`poses.${pose}`)}
-                  <span className="tabular-nums opacity-70">{count}</span>
-                </button>
-              )
-            })}
-          </div>
+          {editorMode === 'actions' ? (
+            <div className="grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+              <PetActionList
+                project={project}
+                selectedPose={selectedPose}
+                busy={busy}
+                onSelectPose={(pose) =>
+                  setSession({
+                    selectedPose: pose,
+                    selectedFrameId: project.animations[pose]?.frames[0]?.id ?? null
+                  })
+                }
+              />
+              <PetActionTimeline
+                project={project}
+                pose={selectedPose}
+                selectedFrameId={selectedFrameId}
+                busy={busy}
+                activeFrameId={generation?.running ? generation.currentFrameId : null}
+                dispatch={dispatchProject}
+                onSelectFrame={(selectedFrameId) => setSession({ selectedFrameId })}
+                onAddFrames={addFrames}
+                onReplaceFrame={replaceFrame}
+                onRegenerateAction={() => void regenerateAction()}
+              />
+            </div>
+          ) : (
+            <PetBehaviorEditor
+              project={project}
+              busy={busy}
+              selectedBehaviorId={selectedBehaviorId}
+              onSelectBehavior={(behaviorId) => setSession({ selectedBehaviorId: behaviorId })}
+              onRandomPreview={previewBehaviorPose}
+              dispatch={dispatchProject}
+            />
+          )}
 
-          <PetActionTimeline
-            project={project}
-            pose={selectedPose}
-            selectedFrameId={selectedFrameId}
-            busy={busy}
-            activeFrameId={generation?.running ? generation.currentFrameId : null}
-            dispatch={dispatchProject}
-            onSelectFrame={(selectedFrameId) => setSession({ selectedFrameId })}
-            onAddFrames={addFrames}
-            onReplaceFrame={replaceFrame}
-            onRegenerateAction={() => void regenerateAction()}
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
+          <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/70 bg-background/95 p-3 shadow-lg backdrop-blur">
             <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
               {dirty ? (
                 <span>{t('studio.editor.unsaved')}</span>

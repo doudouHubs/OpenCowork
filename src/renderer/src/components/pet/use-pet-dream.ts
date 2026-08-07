@@ -60,7 +60,7 @@ export function usePetDream({ active, paused, onDream, onDreamEnd }: UsePetDream
         if (!store.sleeping) return
         store.applyDreamEmotion(dream.emotion)
 
-        // 用户选择图文同时出现，因此先等待绘图；绘图是增强层，失败或 90 秒超时后降级纯梦话。
+        // 用户选择图文同时出现，因此先等待绘图；绘图是增强层，失败或超时后降级纯梦话。
         const imagePath = await drawPetDream(dream, signal)
         if (cancelled || signal.aborted || !usePetStore.getState().sleeping) return
         emitDream({ text: dream.sleepTalk, ...(imagePath ? { imagePath } : {}) })

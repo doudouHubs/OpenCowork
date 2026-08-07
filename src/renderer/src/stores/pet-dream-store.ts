@@ -14,6 +14,8 @@ export interface PetDreamConfig {
   dreamEnabled: boolean
   /** 空字符串表示使用内置随机梦境创作提示词。 */
   prompt: string
+  /** 以分号分隔的梦境创作素材；运行时统一解析，避免 UI 与 Agent 各自解释格式。 */
+  keywords: string
   /** Agent 生成梦话时必须满足的 Unicode 字符下限。 */
   sleepTalkMinLength: number
   /** 梦话气泡的基础停留秒数，最终时长还会叠加按字数计算的阅读时间。 */
@@ -34,6 +36,7 @@ export const usePetDreamStore = create<PetDreamStore>()(
     (set) => ({
       dreamEnabled: true,
       prompt: '',
+      keywords: '',
       sleepTalkMinLength: PET_DREAM_DEFAULT_SLEEP_TALK_LENGTH,
       bubbleMinDurationSeconds: PET_DREAM_DEFAULT_BUBBLE_DURATION_SECONDS,
 
@@ -43,6 +46,7 @@ export const usePetDreamStore = create<PetDreamStore>()(
             ? { dreamEnabled: config.dreamEnabled }
             : {}),
           ...(typeof config.prompt === 'string' ? { prompt: config.prompt } : {}),
+          ...(typeof config.keywords === 'string' ? { keywords: config.keywords } : {}),
           ...(typeof config.sleepTalkMinLength === 'number'
             ? {
                 sleepTalkMinLength: normalizeInteger(
@@ -71,6 +75,7 @@ export const usePetDreamStore = create<PetDreamStore>()(
       partialize: (state) => ({
         dreamEnabled: state.dreamEnabled,
         prompt: state.prompt,
+        keywords: state.keywords,
         sleepTalkMinLength: state.sleepTalkMinLength,
         bubbleMinDurationSeconds: state.bubbleMinDurationSeconds
       }),
@@ -83,6 +88,8 @@ export const usePetDreamStore = create<PetDreamStore>()(
               ? persisted.dreamEnabled
               : currentState.dreamEnabled,
           prompt: typeof persisted.prompt === 'string' ? persisted.prompt : currentState.prompt,
+          keywords:
+            typeof persisted.keywords === 'string' ? persisted.keywords : currentState.keywords,
           sleepTalkMinLength: normalizeInteger(
             typeof persisted.sleepTalkMinLength === 'number'
               ? persisted.sleepTalkMinLength

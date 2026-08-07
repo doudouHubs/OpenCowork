@@ -15,12 +15,54 @@ export const PET_POSE_KEYS = [
 
 export type PetPoseKey = (typeof PET_POSE_KEYS)[number]
 
+/**
+ * 内置行为只描述产品已有的操作；manifest 还允许使用任意自定义行为 id。
+ * 行为和动作解耦后，一个行为可以在进入时从多个动作中随机挑选一个。
+ */
+export const PET_BEHAVIOR_KEYS = [
+  'feed',
+  'idle',
+  'walk',
+  'sleep',
+  'bathe',
+  'soak',
+  'swim',
+  'zen',
+  'play',
+  'drag',
+  'beg'
+] as const
+
+export type PetBehaviorKey = (typeof PET_BEHAVIOR_KEYS)[number]
+export const PET_ATLAS_MAX_BEHAVIORS = 64
+export const PET_ATLAS_MAX_BEHAVIOR_ID_LENGTH = 64
+export const PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH = 80
+
+export interface PetAtlasBehavior {
+  label?: string
+  actions: PetPoseKey[]
+}
+
+export type PetAtlasBehaviorMap = Record<string, PetAtlasBehavior>
+
+export const DEFAULT_PET_ATLAS_BEHAVIORS: Record<PetBehaviorKey, PetAtlasBehavior> = {
+  feed: { actions: ['eat', 'munch'] },
+  idle: { actions: ['idle'] },
+  walk: { actions: ['walk'] },
+  sleep: { actions: ['sleep'] },
+  bathe: { actions: ['bathe'] },
+  soak: { actions: ['soak'] },
+  swim: { actions: ['swim'] },
+  zen: { actions: ['zen'] },
+  play: { actions: ['play'] },
+  drag: { actions: ['held'] },
+  beg: { actions: ['beg'] }
+}
+
 export const PET_ATLAS_VERSION = 1
 export const PET_ATLAS_IMAGE_NAME = 'atlas.png'
 export const PET_ATLAS_ALTERNATE_IMAGE_NAME = 'atlas.next.png'
-export type PetAtlasImageName =
-  | typeof PET_ATLAS_IMAGE_NAME
-  | typeof PET_ATLAS_ALTERNATE_IMAGE_NAME
+export type PetAtlasImageName = typeof PET_ATLAS_IMAGE_NAME | typeof PET_ATLAS_ALTERNATE_IMAGE_NAME
 export const PET_ATLAS_MAX_FRAMES_PER_ACTION = 8
 export const PET_ATLAS_MAX_ACTION_DESCRIPTION_LENGTH = 500
 export const PET_ATLAS_PREFERRED_TEXTURE_SIZE = 4096
@@ -67,6 +109,8 @@ export interface PetAtlasDocument {
   animations: Partial<Record<PetPoseKey, PetAtlasAnimation>> & {
     idle: PetAtlasAnimation
   }
+  /** Optional for backward compatibility; runtime merges it with defaults. */
+  behaviors?: PetAtlasBehaviorMap
 }
 
 export type PetAtlasSourceFrame =
@@ -116,6 +160,7 @@ export interface PetAtlasPackArgs {
   metadata: PetAtlasPackMetadata
   sourceAtlas?: PetAtlasSourceAtlas
   animations: Partial<Record<PetPoseKey, PetAtlasPackAnimation>>
+  behaviors?: PetAtlasBehaviorMap
 }
 
 export interface PetAtlasPackResponse {
@@ -165,6 +210,67 @@ function rectanglesOverlap(left: PetAtlasBounds, right: PetAtlasBounds): boolean
   )
 }
 
+export function parsePetAtlasBehaviorMap(value: unknown): PetAtlasBehaviorMap {
+  const record = requireRecord(value, 'behaviors')
+  const ids = Object.keys(record)
+  if (ids.length > PET_ATLAS_MAX_BEHAVIORS) {
+    throw new Error(`Pet atlas behaviors must contain at most ${PET_ATLAS_MAX_BEHAVIORS} entries.`)
+  }
+  const behaviors: PetAtlasBehaviorMap = {}
+  for (const id of ids) {
+    if (
+      !id.trim() ||
+      id.length > PET_ATLAS_MAX_BEHAVIOR_ID_LENGTH ||
+      !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(id)
+    ) {
+      throw new Error(
+        `Pet atlas behavior id must start with a letter and contain only letters, numbers, _ or - (max ${PET_ATLAS_MAX_BEHAVIOR_ID_LENGTH}).`
+      )
+    }
+    const behavior = requireRecord(record[id], `behaviors.${id}`)
+    const label = behavior.label
+    if (
+      label !== undefined &&
+      (typeof label !== 'string' || label.trim().length > PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH)
+    ) {
+      throw new Error(
+        `behaviors.${id}.label must be a string up to ${PET_ATLAS_MAX_BEHAVIOR_LABEL_LENGTH} characters.`
+      )
+    }
+    if (!Array.isArray(behavior.actions) || behavior.actions.length < 1) {
+      throw new Error(`behaviors.${id}.actions must contain at least one action.`)
+    }
+    if (behavior.actions.length > PET_POSE_KEYS.length) {
+      throw new Error(`behaviors.${id}.actions contains too many actions.`)
+    }
+    const actions: PetPoseKey[] = []
+    for (const action of behavior.actions) {
+      if (!(PET_POSE_KEYS as readonly unknown[]).includes(action)) {
+        throw new Error(`Unknown pet atlas action in behaviors.${id}: ${String(action)}`)
+      }
+      if (actions.includes(action as PetPoseKey)) {
+        throw new Error(`behaviors.${id}.actions contains duplicate action: ${String(action)}`)
+      }
+      actions.push(action as PetPoseKey)
+    }
+    const trimmedLabel = typeof label === 'string' ? label.trim() : ''
+    behaviors[id] = {
+      ...(trimmedLabel ? { label: trimmedLabel } : {}),
+      actions
+    }
+  }
+  return behaviors
+}
+
+export function getDefaultPetAtlasBehaviors(): PetAtlasBehaviorMap {
+  return Object.fromEntries(
+    Object.entries(DEFAULT_PET_ATLAS_BEHAVIORS).map(([id, behavior]) => [
+      id,
+      { ...behavior, actions: [...behavior.actions] }
+    ])
+  )
+}
+
 /**
  * 所有入口都通过同一个严格解析器，避免损坏的坐标在 CSS 切帧或 Canvas 裁图时越界。
  */
@@ -179,10 +285,7 @@ export function parsePetAtlasDocument(value: unknown): PetAtlasDocument {
 
   const atlasRecord = requireRecord(root.atlas, 'atlas')
   const atlasImage = atlasRecord.image
-  if (
-    atlasImage !== PET_ATLAS_IMAGE_NAME &&
-    atlasImage !== PET_ATLAS_ALTERNATE_IMAGE_NAME
-  ) {
+  if (atlasImage !== PET_ATLAS_IMAGE_NAME && atlasImage !== PET_ATLAS_ALTERNATE_IMAGE_NAME) {
     throw new Error(
       `Pet atlas image must be ${PET_ATLAS_IMAGE_NAME} or ${PET_ATLAS_ALTERNATE_IMAGE_NAME}.`
     )
@@ -193,12 +296,7 @@ export function parsePetAtlasDocument(value: unknown): PetAtlasDocument {
   if (atlasRecord.layout !== 'action-rows') {
     throw new Error('Pet atlas layout must place each action on its own row.')
   }
-  const atlasWidth = requireInteger(
-    atlasRecord.width,
-    'atlas.width',
-    1,
-    PET_ATLAS_MAX_TEXTURE_SIZE
-  )
+  const atlasWidth = requireInteger(atlasRecord.width, 'atlas.width', 1, PET_ATLAS_MAX_TEXTURE_SIZE)
   const atlasHeight = requireInteger(
     atlasRecord.height,
     'atlas.height',
@@ -223,10 +321,7 @@ export function parsePetAtlasDocument(value: unknown): PetAtlasDocument {
     if (!Array.isArray(animation.frames)) {
       throw new Error(`animations.${pose}.frames must be an array.`)
     }
-    if (
-      animation.frames.length < 1 ||
-      animation.frames.length > PET_ATLAS_MAX_FRAMES_PER_ACTION
-    ) {
+    if (animation.frames.length < 1 || animation.frames.length > PET_ATLAS_MAX_FRAMES_PER_ACTION) {
       throw new Error(
         `animations.${pose} must contain 1-${PET_ATLAS_MAX_FRAMES_PER_ACTION} frames.`
       )
@@ -292,6 +387,9 @@ export function parsePetAtlasDocument(value: unknown): PetAtlasDocument {
     }
   }
 
+  const behaviors =
+    root.behaviors === undefined ? undefined : parsePetAtlasBehaviorMap(root.behaviors)
+
   return {
     name: root.name.trim(),
     ...(typeof root.subject === 'string' ? { subject: root.subject } : {}),
@@ -311,6 +409,7 @@ export function parsePetAtlasDocument(value: unknown): PetAtlasDocument {
       anchor: 'bottom-center',
       layout: 'action-rows'
     },
-    animations: animations as PetAtlasDocument['animations']
+    animations: animations as PetAtlasDocument['animations'],
+    ...(behaviors ? { behaviors } : {})
   }
 }

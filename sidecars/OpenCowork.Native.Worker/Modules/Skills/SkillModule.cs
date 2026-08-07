@@ -6,6 +6,11 @@ internal sealed class SkillModule : IWorkerModule
     {
         context.Register("skills/ensure-builtins", SkillCatalog.EnsureBuiltins);
         context.Register("skills/ensure-builtin", SkillCatalog.EnsureBuiltin);
+        context.Register("skills/catalog", SkillCompatibilityCatalog.Catalog);
+        context.Register("skills/codex-discover", SkillCompatibilityCatalog.CodexDiscover);
+        context.Register("skills/source-list", SkillCompatibilityCatalog.SourceList);
+        context.Register("skills/source-set-enabled", SkillCompatibilityCatalog.SourceSetEnabled);
+        context.Register("skills/fork", SkillCompatibilityCatalog.Fork);
         context.Register("skills/list", SkillCatalog.List);
         context.Register("skills/load", SkillCatalog.Load);
         context.Register("skills/read", SkillCatalog.Read);

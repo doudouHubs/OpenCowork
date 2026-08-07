@@ -180,6 +180,7 @@ export async function runPetDream(signal?: AbortSignal): Promise<PetDreamResult 
         dreamConfig.prompt,
         language,
         dreamConfig.sleepTalkMinLength,
+        dreamConfig.keywords,
         attempt > 0
       ),
       failureContext: attempt === 0 ? 'dream generation' : 'dream generation retry'

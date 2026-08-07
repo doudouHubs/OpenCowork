@@ -196,6 +196,8 @@ import {
 } from '@renderer/lib/chat-mode-tools'
 import { ensureDefaultChatWorkingFolder } from '@renderer/lib/chat-working-folder'
 import { ensureRequestToolCatalogFresh } from '@renderer/lib/tools/dynamic-tool-catalog'
+import { applyRequestSkillCatalog } from '@renderer/lib/tools/skill-tool'
+import { loadRequestSkillCatalog } from '@renderer/lib/tools/skill-catalog'
 import {
   escapeGoalXmlText,
   goalStatusLabel,
@@ -4619,7 +4621,16 @@ export function useChatActions(): {
         }
         const chatMcpContext =
           mode === 'chat' ? resolveActiveMcpContext(session?.projectId ?? null) : null
-        const registeredToolDefs = toolRegistry.getStableDefinitions()
+        const sessionWorkingFolder = resolveSessionWorkingFolder(session)
+        const globallyRegisteredToolDefs = toolRegistry.getStableDefinitions()
+        const skillCatalog = await loadRequestSkillCatalog({
+          workingFolder: sessionWorkingFolder,
+          sshConnectionId: session?.sshConnectionId,
+          availableTools: globallyRegisteredToolDefs.map((tool) => tool.name),
+          // 仅把当前项目已连接的 MCP 交给预检；已配置但未激活的服务不能被误判为可调用。
+          mcpServers: mcpStore.getActiveMcps(session?.projectId ?? null).map((server) => server.id)
+        })
+        const registeredToolDefs = applyRequestSkillCatalog(globallyRegisteredToolDefs, skillCatalog)
         const baseChatModeToolDefs =
           mode === 'chat' &&
           !(providerResolution.modelConfig?.category === 'image' && source !== 'continue')
@@ -4627,7 +4638,6 @@ export function useChatActions(): {
             : []
         const chatModeToolDefs = baseChatModeToolDefs
         const sessionScope: SessionMemoryScope = session?.pluginId ? 'channel' : 'main'
-        const sessionWorkingFolder = resolveSessionWorkingFolder(session)
         const memorySnapshot = await loadLayeredMemorySnapshot(ipcClient, {
           workingFolder: sessionWorkingFolder,
           sshConnectionId: session?.sshConnectionId,
@@ -4772,7 +4782,8 @@ export function useChatActions(): {
             chatMcpContext ?? resolveActiveMcpContext(session?.projectId ?? null)
 
           // Filter out team tools when the feature is disabled. Capture after registration changes.
-          const allToolDefs = toolRegistry.getStableDefinitions()
+          // 使用本请求冻结的技能定义，避免后续会话刷新全局注册表时改写当前 Agent 的枚举。
+          const allToolDefs = registeredToolDefs
           const finalToolDefs = filterTeamToolDefinitions(allToolDefs, settings.teamToolsEnabled)
           let promptCandidateToolDefs = finalToolDefs
 
@@ -4815,6 +4826,10 @@ export function useChatActions(): {
           const promptToolDefs = autoSelectedFastWithoutTools ? [] : promptCandidateToolDefs
           const promptAllowsToolContext = !autoSelectedFastWithoutTools
           const requestToolDefs = autoSelectedFastWithoutTools ? [] : requestCandidateToolDefs
+          // 没有 Skill 工具的请求不能注入技能提醒，否则模型会看到无法调用的能力。
+          const promptSkillCatalog = promptToolDefs.some((tool) => tool.name === 'Skill')
+            ? skillCatalog
+            : undefined
 
           // Build channel info for system prompt — only inject channels bound to the current project
           let userPrompt = settings.systemPrompt || ''
@@ -4986,7 +5001,8 @@ export function useChatActions(): {
                     activeTeam,
                     memorySnapshot,
                     sessionScope,
-                    environmentContext
+                    environmentContext,
+                    skillCatalog: promptSkillCatalog
                   })
 
             const promptSnapshotCacheShape = buildCacheShapeDebugInfo({
@@ -5165,6 +5181,8 @@ export function useChatActions(): {
               messages: messagesToSend,
               provider: agentProviderConfig,
               tools: effectiveToolDefs,
+              subAgentToolCatalog: registeredToolDefs,
+              skillCatalog,
               runId: assistantMsgId,
               sessionId,
               workingFolder: sessionWorkingFolder,

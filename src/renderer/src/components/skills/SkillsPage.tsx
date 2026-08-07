@@ -38,6 +38,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@renderer/components/ui
 import { toast } from 'sonner'
 import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import { SkillInstallDialog } from './SkillInstallDialog'
+import type { SkillForkResult } from '../../../../shared/skill-catalog-types'
+import { SkillForkDialog } from './SkillForkDialog'
+import { SkillSourcesPanel } from './SkillSourcesPanel'
+import { SkillSourceOnboardingDialog } from './SkillSourceOnboardingDialog'
 
 const SKILLS_MARKET_DOCS_URL = 'https://skills.open-cowork.shop/docs'
 const SKILLS_MARKET_DASHBOARD_URL = 'https://skills.open-cowork.shop/dashboard'
@@ -266,6 +270,8 @@ function MarketProviderConfig(): React.JSX.Element {
 export function SkillsPage(): React.JSX.Element {
   const { t } = useTranslation('layout')
   const animationsEnabled = useSettingsStore((s) => s.animationsEnabled)
+  const codexSkillOnboardingSeen = useSettingsStore((s) => s.codexSkillOnboardingSeen)
+  const updateSettings = useSettingsStore((s) => s.updateSettings)
   const skills = useSkillsStore((s) => s.skills)
   const loading = useSkillsStore((s) => s.loading)
   const selectedSkill = useSkillsStore((s) => s.selectedSkill)
@@ -278,7 +284,12 @@ export function SkillsPage(): React.JSX.Element {
   const marketLoading = useSkillsStore((s) => s.marketLoading)
   const marketQuery = useSkillsStore((s) => s.marketQuery)
   const marketTotal = useSkillsStore((s) => s.marketTotal)
+  const skillCatalog = useSkillsStore((s) => s.skillCatalog)
+  const catalogSources = useSkillsStore((s) => s.catalogSources)
+  const catalogDiagnostics = useSkillsStore((s) => s.catalogDiagnostics)
+  const catalogLoading = useSkillsStore((s) => s.catalogLoading)
   const loadSkills = useSkillsStore((s) => s.loadSkills)
+  const loadSkillCatalog = useSkillsStore((s) => s.loadSkillCatalog)
   const loadMarketSkills = useSkillsStore((s) => s.loadMarketSkills)
   const loadMoreMarketSkills = useSkillsStore((s) => s.loadMoreMarketSkills)
   const selectSkill = useSkillsStore((s) => s.selectSkill)
@@ -286,14 +297,28 @@ export function SkillsPage(): React.JSX.Element {
   const setEditing = useSkillsStore((s) => s.setEditing)
   const setEditContent = useSkillsStore((s) => s.setEditContent)
   const setMarketQuery = useSkillsStore((s) => s.setMarketQuery)
+  const setSkillSourceEnabled = useSkillsStore((s) => s.setSkillSourceEnabled)
+  const forkSkill = useSkillsStore((s) => s.forkSkill)
 
   // Installed tab search
   const [installedQuery, setInstalledQuery] = useState('')
+  const [showSourceOnboarding, setShowSourceOnboarding] = useState(false)
+  const [forkTarget, setForkTarget] = useState<{ entryId: string; suggestedName: string } | null>(null)
 
   useEffect(() => {
     void loadSkills()
+    void loadSkillCatalog()
     void loadMarketSkills('', true)
-  }, [loadSkills, loadMarketSkills])
+  }, [loadSkills, loadSkillCatalog, loadMarketSkills])
+
+  useEffect(() => {
+    const hasDetectedCodexSource = catalogSources.some(
+      (source) => source.kind !== 'opencowork-local'
+    )
+    if (!catalogLoading && !codexSkillOnboardingSeen && hasDetectedCodexSource) {
+      setShowSourceOnboarding(true)
+    }
+  }, [catalogLoading, catalogSources, codexSkillOnboardingSeen])
 
   const installedNames = useMemo(() => new Set(skills.map((s) => s.name.toLowerCase())), [skills])
 
@@ -338,6 +363,51 @@ export function SkillsPage(): React.JSX.Element {
     )
   }
 
+  const handleSourceEnabledChange = async (sourceId: string, enabled: boolean): Promise<void> => {
+    const success = await setSkillSourceEnabled(sourceId, enabled)
+    toast[success ? 'success' : 'error'](
+      success
+        ? t('skillsPage.sourceUpdated', { defaultValue: 'Skill source updated' })
+        : t('skillsPage.sourceUpdateFailed', { defaultValue: 'Unable to update skill source' })
+    )
+  }
+
+  const handleForkConfirm = async (targetName: string): Promise<SkillForkResult> => {
+    if (!forkTarget) {
+      return { success: false, error: 'No source skill is selected for fork.' }
+    }
+    const result = await forkSkill(forkTarget.entryId, targetName)
+    toast[result.success ? 'success' : 'error'](
+      result.success
+        ? t('skillsPage.forked', { defaultValue: 'Skill forked locally' })
+        : result.error ?? t('skillsPage.forkFailed', { defaultValue: 'Unable to fork skill' })
+    )
+    return result
+  }
+
+  const handleSourceOnboardingConfirm = async (enabledSourceIds: Set<string>): Promise<void> => {
+    const compatibleSources = catalogSources.filter((source) => source.kind !== 'opencowork-local')
+    const updates = compatibleSources.filter(
+      (source) => source.enabled !== enabledSourceIds.has(source.id)
+    )
+    const results = await Promise.all(
+      updates.map((source) => setSkillSourceEnabled(source.id, enabledSourceIds.has(source.id)))
+    )
+    if (results.some((success) => !success)) {
+      toast.error(t('skillsPage.sourceUpdateFailed', { defaultValue: 'Unable to update skill source' }))
+    }
+    updateSettings({ codexSkillOnboardingSeen: true })
+    await loadSkillCatalog(true)
+  }
+
+  const handleSourceOnboardingOpenChange = (open: boolean): void => {
+    setShowSourceOnboarding(open)
+    if (!open) {
+      // 仅记录向导已被用户明确关闭，不会改动任何 Codex 包或来源开关。
+      updateSettings({ codexSkillOnboardingSeen: true })
+    }
+  }
+
   const handleBack = (): void => useUIStore.getState().closeSkillsPage()
 
   // ── Shared top bar ──────────────────────────────────────────────────────────
@@ -357,7 +427,7 @@ export function SkillsPage(): React.JSX.Element {
 
       {/* Tab switcher */}
       <div className="flex items-center gap-0.5 rounded-lg bg-muted/60 p-0.5">
-        {(['market', 'installed'] as const).map((tab) => (
+        {(['market', 'installed', 'sources'] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -368,7 +438,10 @@ export function SkillsPage(): React.JSX.Element {
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
-            {t(`skillsPage.${tab}`)}
+            {t(`skillsPage.${tab}`, {
+              defaultValue:
+                tab === 'market' ? 'Marketplace' : tab === 'installed' ? 'Installed' : 'Sources'
+            })}
           </button>
         ))}
       </div>
@@ -376,24 +449,26 @@ export function SkillsPage(): React.JSX.Element {
       <div className="flex-1" />
 
       {/* Search — context-aware */}
-      <div className="relative w-56">
-        <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        {activeTab === 'market' ? (
-          <Input
-            value={marketQuery}
-            onChange={(e) => setMarketQuery(e.target.value)}
-            placeholder={t('skillsPage.searchPlaceholder')}
-            className="h-8 pl-8 text-xs"
-          />
-        ) : (
-          <Input
-            value={installedQuery}
-            onChange={(e) => setInstalledQuery(e.target.value)}
-            placeholder={t('skillsPage.searchPlaceholder')}
-            className="h-8 pl-8 text-xs"
-          />
-        )}
-      </div>
+      {(activeTab === 'market' || activeTab === 'installed') && (
+        <div className="relative w-56">
+          <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          {activeTab === 'market' ? (
+            <Input
+              value={marketQuery}
+              onChange={(e) => setMarketQuery(e.target.value)}
+              placeholder={t('skillsPage.searchPlaceholder')}
+              className="h-8 pl-8 text-xs"
+            />
+          ) : (
+            <Input
+              value={installedQuery}
+              onChange={(e) => setInstalledQuery(e.target.value)}
+              placeholder={t('skillsPage.searchPlaceholder')}
+              className="h-8 pl-8 text-xs"
+            />
+          )}
+        </div>
+      )}
 
       {activeTab === 'market' && <MarketProviderConfig />}
 
@@ -662,13 +737,47 @@ export function SkillsPage(): React.JSX.Element {
     </FadeIn>
   )
 
+  const sourcesContent = (
+    <FadeIn key="sources" duration={0.15} className="flex flex-1 overflow-hidden">
+      <SkillSourcesPanel
+        sources={catalogSources}
+        entries={skillCatalog?.entries ?? []}
+        diagnostics={catalogDiagnostics}
+        loading={catalogLoading}
+        onRefresh={() => void loadSkillCatalog(true)}
+        onSourceEnabledChange={(sourceId, enabled) =>
+          void handleSourceEnabledChange(sourceId, enabled)
+        }
+        onFork={(entry) => setForkTarget({ entryId: entry.id, suggestedName: entry.name })}
+      />
+    </FadeIn>
+  )
+
   return (
     <div className="flex h-full flex-col">
       {TopBar}
       <AnimatePresence mode="wait" initial={false}>
-        {activeTab === 'market' ? marketContent : installedContent}
+        {activeTab === 'market'
+          ? marketContent
+          : activeTab === 'installed'
+            ? installedContent
+            : sourcesContent}
       </AnimatePresence>
       <SkillInstallDialog />
+      <SkillForkDialog
+        open={forkTarget !== null}
+        suggestedName={forkTarget?.suggestedName ?? ''}
+        onOpenChange={(open) => {
+          if (!open) setForkTarget(null)
+        }}
+        onConfirm={handleForkConfirm}
+      />
+      <SkillSourceOnboardingDialog
+        open={showSourceOnboarding}
+        sources={catalogSources}
+        onOpenChange={handleSourceOnboardingOpenChange}
+        onConfirm={handleSourceOnboardingConfirm}
+      />
     </div>
   )
 }

@@ -12,8 +12,10 @@ import {
   PET_ATLAS_PREFERRED_TEXTURE_SIZE,
   PET_ATLAS_VERSION,
   PET_POSE_KEYS,
+  parsePetAtlasBehaviorMap,
   parsePetAtlasDocument,
   type PetAtlasDocument,
+  type PetAtlasBehaviorMap,
   type PetAtlasImageName,
   type PetAtlasAnimation,
   type PetAtlasPackAnimation,
@@ -78,9 +80,7 @@ function normalizeMetadata(value: unknown): PetAtlasPackMetadata {
     ...(typeof metadata.createdAt === 'number' ? { createdAt: metadata.createdAt } : {}),
     ...(typeof metadata.updatedAt === 'number' ? { updatedAt: metadata.updatedAt } : {}),
     ...(typeof metadata.builtin === 'boolean' ? { builtin: metadata.builtin } : {}),
-    ...(typeof metadata.assetVersion === 'number'
-      ? { assetVersion: metadata.assetVersion }
-      : {}),
+    ...(typeof metadata.assetVersion === 'number' ? { assetVersion: metadata.assetVersion } : {}),
     ...(typeof metadata.spriteNormalizationVersion === 'number'
       ? { spriteNormalizationVersion: metadata.spriteNormalizationVersion }
       : {})
@@ -179,6 +179,11 @@ function normalizeSourceAnimations(
   return animations
 }
 
+function normalizeSourceBehaviors(value: unknown): PetAtlasBehaviorMap | undefined {
+  if (value === undefined) return undefined
+  return parsePetAtlasBehaviorMap(value)
+}
+
 function decodeBase64Png(data: string): Buffer {
   const commaIndex = data.indexOf(',')
   const payload = data.startsWith('data:') && commaIndex >= 0 ? data.slice(commaIndex + 1) : data
@@ -186,7 +191,9 @@ function decodeBase64Png(data: string): Buffer {
   return Buffer.from(payload, 'base64')
 }
 
-async function decodeSourceAtlas(source: PetAtlasSourceAtlas | undefined): Promise<DecodedSourceAtlas | null> {
+async function decodeSourceAtlas(
+  source: PetAtlasSourceAtlas | undefined
+): Promise<DecodedSourceAtlas | null> {
   if (!source) return null
   const manifest = parsePetAtlasDocument(source.manifest)
   let png: Buffer
@@ -313,10 +320,7 @@ function chooseLayout(frames: DecodedFrame[]): AtlasLayout {
   ) {
     return layout
   }
-  if (
-    layout.width <= PET_ATLAS_MAX_TEXTURE_SIZE &&
-    layout.height <= PET_ATLAS_MAX_TEXTURE_SIZE
-  ) {
+  if (layout.width <= PET_ATLAS_MAX_TEXTURE_SIZE && layout.height <= PET_ATLAS_MAX_TEXTURE_SIZE) {
     return layout
   }
   throw new Error(
@@ -347,7 +351,8 @@ function buildManifest(
   metadata: PetAtlasPackMetadata,
   layout: AtlasLayout,
   sourceAnimations: Partial<Record<PetPoseKey, PetAtlasPackAnimation>>,
-  imageName: PetAtlasImageName
+  imageName: PetAtlasImageName,
+  behaviors?: PetAtlasBehaviorMap
 ): PetAtlasDocument {
   const animations: Partial<Record<PetPoseKey, PetAtlasAnimation>> = {}
   for (const pose of PET_POSE_KEYS) {
@@ -382,15 +387,13 @@ function buildManifest(
       anchor: 'bottom-center',
       layout: 'action-rows'
     },
-    animations
+    animations,
+    ...(behaviors ? { behaviors } : {})
   })
 }
 
 async function replaceFileAtomically(path: string, data: Buffer | string): Promise<void> {
-  const temporaryPath = join(
-    dirname(path),
-    `.${basename(path)}.${randomUUID()}.tmp`
-  )
+  const temporaryPath = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`)
   try {
     await writeFile(temporaryPath, data)
     await rename(temporaryPath, path)
@@ -429,6 +432,9 @@ export async function packPetAtlas(args: PetAtlasPackArgs): Promise<{
   const existingManifest = await readExistingManifest(outputDir)
   const metadata = normalizeMetadata(args.metadata)
   const animations = normalizeSourceAnimations(args.animations)
+  const behaviors = normalizeSourceBehaviors(
+    args.behaviors ?? args.sourceAtlas?.manifest.behaviors ?? existingManifest?.behaviors
+  )
   const sourceAtlas = await decodeSourceAtlas(args.sourceAtlas)
   const decodedFrames = await decodeFrames(animations, sourceAtlas)
   const layout = chooseLayout(decodedFrames)
@@ -436,7 +442,7 @@ export async function packPetAtlas(args: PetAtlasPackArgs): Promise<{
     existingManifest?.atlas.image === PET_ATLAS_IMAGE_NAME
       ? PET_ATLAS_ALTERNATE_IMAGE_NAME
       : PET_ATLAS_IMAGE_NAME
-  const manifest = buildManifest(metadata, layout, animations, atlasImageName)
+  const manifest = buildManifest(metadata, layout, animations, atlasImageName, behaviors)
   const atlasPng = renderAtlas(layout)
   const atlasPath = join(outputDir, atlasImageName)
   const manifestPath = join(outputDir, 'pet.json')
@@ -445,9 +451,7 @@ export async function packPetAtlas(args: PetAtlasPackArgs): Promise<{
   // 原地更新写入另一张槽位图，manifest 最后一次原子切换；任意时刻旧 manifest 都仍指向完整旧图。
   await replaceFileAtomically(atlasPath, atlasPng)
   await replaceFileAtomically(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
-  const previousAtlasPath = existingManifest
-    ? join(outputDir, existingManifest.atlas.image)
-    : null
+  const previousAtlasPath = existingManifest ? join(outputDir, existingManifest.atlas.image) : null
   if (previousAtlasPath && previousAtlasPath !== atlasPath) {
     // 提交完成后旧图只剩清理价值；清理失败不能把已经成功的保存伪装成失败。
     await rm(previousAtlasPath, { force: true }).catch((error) => {

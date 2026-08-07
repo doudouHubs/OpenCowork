@@ -441,7 +441,10 @@ internal static class AgentRuntimeNativeToolExecutor
 
             if (AgentRuntimeSkillExecutor.IsSkillTool(call.Name))
             {
-                var skillContent = await AgentRuntimeSkillExecutor.ExecuteAsync(call, cancellationToken);
+                var skillContent = await AgentRuntimeSkillExecutor.ExecuteAsync(
+                    call,
+                    parameters,
+                    cancellationToken);
                 return new RendererToolResult(CreateStringElement(skillContent), false, null);
             }
 

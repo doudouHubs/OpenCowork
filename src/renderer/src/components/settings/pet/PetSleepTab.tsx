@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ImageIcon, Moon, RotateCcw, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@renderer/components/ui/button'
+import { Input } from '@renderer/components/ui/input'
 import { Slider } from '@renderer/components/ui/slider'
 import { Switch } from '@renderer/components/ui/switch'
 import { Textarea } from '@renderer/components/ui/textarea'
@@ -44,6 +45,7 @@ export function PetSleepTab(): React.JSX.Element {
   const activeImageModelId = useProviderStore((state) => state.activeImageModelId)
   const dreamEnabled = usePetDreamStore((state) => state.dreamEnabled)
   const prompt = usePetDreamStore((state) => state.prompt)
+  const keywords = usePetDreamStore((state) => state.keywords)
   const sleepTalkMinLength = usePetDreamStore((state) => state.sleepTalkMinLength)
   const bubbleMinDurationSeconds = usePetDreamStore(
     (state) => state.bubbleMinDurationSeconds
@@ -53,6 +55,7 @@ export function PetSleepTab(): React.JSX.Element {
 
   const [enabledDraft, setEnabledDraft] = useState(dreamEnabled)
   const [promptDraft, setPromptDraft] = useState(prompt || BUILTIN_PET_DREAM_PROMPT)
+  const [keywordsDraft, setKeywordsDraft] = useState(keywords)
   const [sleepTalkMinLengthDraft, setSleepTalkMinLengthDraft] = useState(sleepTalkMinLength)
   const [bubbleMinDurationDraft, setBubbleMinDurationDraft] = useState(
     bubbleMinDurationSeconds
@@ -88,9 +91,17 @@ export function PetSleepTab(): React.JSX.Element {
     if (!dreamHydrated || draftDirtyRef.current) return
     setEnabledDraft(dreamEnabled)
     setPromptDraft(prompt || BUILTIN_PET_DREAM_PROMPT)
+    setKeywordsDraft(keywords)
     setSleepTalkMinLengthDraft(sleepTalkMinLength)
     setBubbleMinDurationDraft(bubbleMinDurationSeconds)
-  }, [bubbleMinDurationSeconds, dreamEnabled, dreamHydrated, prompt, sleepTalkMinLength])
+  }, [
+    bubbleMinDurationSeconds,
+    dreamEnabled,
+    dreamHydrated,
+    keywords,
+    prompt,
+    sleepTalkMinLength
+  ])
 
   useEffect(() => {
     setImageSelection(
@@ -107,6 +118,7 @@ export function PetSleepTab(): React.JSX.Element {
       dreamEnabled: enabledDraft,
       prompt:
         normalizedPrompt === BUILTIN_PET_DREAM_PROMPT.trim() ? '' : normalizedPrompt,
+      keywords: keywordsDraft.trim(),
       sleepTalkMinLength: sleepTalkMinLengthDraft,
       bubbleMinDurationSeconds: bubbleMinDurationDraft
     }
@@ -260,6 +272,23 @@ export function PetSleepTab(): React.JSX.Element {
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           {t('sleep.promptHint')}
         </p>
+        <div className="space-y-1.5 border-t border-border/50 pt-3">
+          <p className="text-xs font-medium">{t('sleep.keywords')}</p>
+          <Input
+            value={keywordsDraft}
+            disabled={!dreamHydrated}
+            aria-label={t('sleep.keywords')}
+            placeholder={t('sleep.keywordsPlaceholder')}
+            onChange={(event) => {
+              draftDirtyRef.current = true
+              setKeywordsDraft(event.target.value)
+            }}
+            className="h-8 text-xs"
+          />
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            {t('sleep.keywordsHint')}
+          </p>
+        </div>
       </section>
 
       <section className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-4">
