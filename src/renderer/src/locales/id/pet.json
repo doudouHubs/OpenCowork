@@ -135,7 +135,9 @@
     "voiceNotConfigured": "Belum ada model pengenalan suara yang dikonfigurasi — pilih satu di Pengaturan → Model → Pengenalan suara.",
     "thinking": "Berpikir…",
     "usingTool": "Melihat-lihat proyek ({{name}})…",
-    "notConfigured": "Belum ada model peliharaan yang dikonfigurasi — atur satu di Pengaturan → Peliharaan Desktop → Agen."
+    "notConfigured": "Belum ada model peliharaan yang dikonfigurasi — atur satu di Pengaturan → Peliharaan Desktop → Agen.",
+    "planInvalid": "Saya tidak dapat memahami rencana otomatisasi ini.",
+    "planFailed": "Saya tidak dapat menyimpan rencana otomatisasi ini."
   },
   "basic": {
     "title": "Profil peliharaan",

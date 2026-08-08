@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock3,
   Loader2,
+  PawPrint,
   Pencil,
   Play,
   Plus,
@@ -50,6 +51,7 @@ import {
   formatDayLabel,
   formatTimeLabel,
   listPlannedTimesForDay,
+  petAutomationSummary,
   scheduleKindLabel,
   scheduleSummary,
   startOfLocalDay
@@ -607,6 +609,9 @@ export function TasksPage(): React.JSX.Element {
     [filteredTimelineItems, selectedJobId]
   )
 
+  const editorJob = editorForm.id ? (jobsById.get(editorForm.id) ?? null) : null
+  const editorIsPet = editorJob?.jobType === 'pet'
+
   React.useEffect(() => {
     if (!selectedItem) {
       setSelectedRunId(null)
@@ -693,23 +698,31 @@ export function TasksPage(): React.JSX.Element {
       ? projects.find((entry) => entry.id === session.projectId)
       : null
 
-    const payload = {
-      name: editorForm.name.trim(),
-      sessionId: editorForm.sessionId || undefined,
-      schedule: buildSchedulePayload(editorForm),
-      prompt: editorForm.prompt.trim(),
-      model: editorForm.model.trim() || null,
-      workingFolder: editorForm.workingFolder.trim() || null,
-      sshConnectionId: session?.sshConnectionId ?? null,
-      deliveryMode: editorForm.deliveryMode,
-      deliveryTarget: editorForm.deliveryTarget.trim() || null,
-      deleteAfterRun: editorForm.deleteAfterRun,
-      maxIterations: Math.max(1, Number.parseInt(editorForm.maxIterations || '15', 10)),
-      sourceSessionTitle: session?.title ?? null,
-      sourceProjectId: project?.id ?? null,
-      sourceProjectName: project?.name ?? null,
-      sourceProviderId: session?.providerId ?? null
-    }
+    const payload = editorIsPet
+      ? {
+          name: editorForm.name.trim(),
+          schedule: buildSchedulePayload(editorForm),
+          prompt: editorJob?.prompt ?? editorForm.prompt.trim(),
+          jobType: 'pet' as const,
+          payloadJson: editorJob?.payloadJson ?? null
+        }
+      : {
+          name: editorForm.name.trim(),
+          sessionId: editorForm.sessionId || undefined,
+          schedule: buildSchedulePayload(editorForm),
+          prompt: editorForm.prompt.trim(),
+          model: editorForm.model.trim() || null,
+          workingFolder: editorForm.workingFolder.trim() || null,
+          sshConnectionId: session?.sshConnectionId ?? null,
+          deliveryMode: editorForm.deliveryMode,
+          deliveryTarget: editorForm.deliveryTarget.trim() || null,
+          deleteAfterRun: editorForm.deleteAfterRun,
+          maxIterations: Math.max(1, Number.parseInt(editorForm.maxIterations || '15', 10)),
+          sourceSessionTitle: session?.title ?? null,
+          sourceProjectId: project?.id ?? null,
+          sourceProjectName: project?.name ?? null,
+          sourceProviderId: session?.providerId ?? null
+        }
 
     setSubmitting(true)
     try {
@@ -739,7 +752,7 @@ export function TasksPage(): React.JSX.Element {
     } finally {
       setSubmitting(false)
     }
-  }, [editorForm, editorMode, projects, refreshAll, sessionSummaryById, t])
+  }, [editorForm, editorIsPet, editorJob, editorMode, projects, refreshAll, sessionSummaryById, t])
 
   const handleRunNow = React.useCallback(
     async (jobId: string) => {
@@ -956,6 +969,7 @@ export function TasksPage(): React.JSX.Element {
                   {filteredTimelineItems.map((item) => {
                     const meta = getSourceSessionMeta(item, sessionSummaryById, t)
                     const status = getLatestRunStatus(item)
+                    const automationSummary = item.job ? petAutomationSummary(item.job, t) : null
                     return (
                       <motion.button
                         key={item.jobId}
@@ -996,6 +1010,12 @@ export function TasksPage(): React.JSX.Element {
                               >
                                 {getStatusLabel(status, t, item.job)}
                               </span>
+                              {item.job?.jobType === 'pet' && (
+                                <span className="flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                                  <PawPrint className="size-3" />
+                                  {t('tasksPage.petAutomation', { defaultValue: 'Pet automation' })}
+                                </span>
+                              )}
                               {item.job && (
                                 <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                                   {scheduleKindLabel(item.job.schedule.kind, t)}
@@ -1003,11 +1023,13 @@ export function TasksPage(): React.JSX.Element {
                               )}
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                              <span>
-                                {t('tasksPage.labelSource', { defaultValue: 'Source' })}:{' '}
-                                {meta.title}
-                              </span>
-                              {meta.model && (
+                              {item.job?.jobType !== 'pet' && (
+                                <span>
+                                  {t('tasksPage.labelSource', { defaultValue: 'Source' })}:{' '}
+                                  {meta.title}
+                                </span>
+                              )}
+                              {item.job?.jobType !== 'pet' && meta.model && (
                                 <span>
                                   {t('tasksPage.labelModel', { defaultValue: 'Model' })}:{' '}
                                   {meta.model}
@@ -1034,8 +1056,9 @@ export function TasksPage(): React.JSX.Element {
                                   {item.runs.length}
                                 </span>
                               )}
+                              {automationSummary && <span>{automationSummary}</span>}
                             </div>
-                            {meta.workingFolder && (
+                            {item.job?.jobType !== 'pet' && meta.workingFolder && (
                               <div className="mt-1 truncate text-[11px] text-muted-foreground">
                                 {meta.workingFolder}
                               </div>
@@ -1072,20 +1095,35 @@ export function TasksPage(): React.JSX.Element {
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
-                    <div>
-                      {t('tasksPage.labelSourceSession', { defaultValue: 'Source session' })}:{' '}
-                      {selectedMeta?.title ?? '—'}
-                    </div>
-                    <div>
-                      {t('tasksPage.labelModel', { defaultValue: 'Model' })}:{' '}
-                      {selectedMeta?.model ?? '—'}
-                    </div>
-                    <div className="truncate">
-                      {t('tasksPage.labelWorkingDirectory', {
-                        defaultValue: 'Working directory'
-                      })}
-                      : {selectedMeta?.workingFolder ?? '—'}
-                    </div>
+                    {selectedJob?.jobType !== 'pet' && (
+                      <>
+                        <div>
+                          {t('tasksPage.labelSourceSession', { defaultValue: 'Source session' })}:{' '}
+                          {selectedMeta?.title ?? '—'}
+                        </div>
+                        <div>
+                          {t('tasksPage.labelModel', { defaultValue: 'Model' })}:{' '}
+                          {selectedMeta?.model ?? '—'}
+                        </div>
+                        <div className="truncate">
+                          {t('tasksPage.labelWorkingDirectory', {
+                            defaultValue: 'Working directory'
+                          })}
+                          : {selectedMeta?.workingFolder ?? '—'}
+                        </div>
+                      </>
+                    )}
+                    {selectedJob?.jobType === 'pet' && (
+                      <div className="col-span-2 flex items-center gap-2 text-foreground">
+                        <PawPrint className="size-3.5 text-amber-600" />
+                        <span>
+                          {petAutomationSummary(selectedJob, t) ??
+                            t('tasksPage.petAutomationInvalid', {
+                              defaultValue: 'Invalid pet automation'
+                            })}
+                        </span>
+                      </div>
+                    )}
                     <div>
                       {t('tasksPage.labelScheduled', { defaultValue: 'Scheduled' })}:{' '}
                       {selectedItem.plannedTimes.length > 0
@@ -1420,39 +1458,65 @@ export function TasksPage(): React.JSX.Element {
                   }
                 />
               </div>
-              <div className="space-y-1">
-                <div className="text-xs text-muted-foreground">
-                  {t('tasksPage.fieldSourceSession', { defaultValue: 'Source session' })}
-                </div>
-                <select
-                  className={INPUT_CLASS}
-                  value={editorForm.sessionId}
-                  onChange={(event) => handleSessionPreset(event.target.value)}
-                >
-                  <option value="">
-                    {t('tasksPage.unboundSession', { defaultValue: 'No session bound' })}
-                  </option>
-                  {sessionSummaries.map((session) => (
-                    <option key={session.id} value={session.id}>
-                      {session.title}
+              {!editorIsPet && (
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">
+                    {t('tasksPage.fieldSourceSession', { defaultValue: 'Source session' })}
+                  </div>
+                  <select
+                    className={INPUT_CLASS}
+                    value={editorForm.sessionId}
+                    onChange={(event) => handleSessionPreset(event.target.value)}
+                  >
+                    <option value="">
+                      {t('tasksPage.unboundSession', { defaultValue: 'No session bound' })}
                     </option>
-                  ))}
-                </select>
-              </div>
+                    {sessionSummaries.map((session) => (
+                      <option key={session.id} value={session.id}>
+                        {session.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
-            <div className="space-y-1">
-              <div className="text-xs text-muted-foreground">
-                {t('tasksPage.fieldPrompt', { defaultValue: 'Prompt' })}
+            {editorIsPet ? (
+              <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-2 font-medium text-foreground">
+                  <PawPrint className="size-3.5 text-amber-600" />
+                  {t('tasksPage.petAutomation', { defaultValue: 'Pet automation' })}
+                </div>
+                <div className="mt-1">
+                  {editorJob
+                    ? (petAutomationSummary(editorJob, t) ??
+                      t('tasksPage.petAutomationInvalid', {
+                        defaultValue: 'Invalid pet automation'
+                      }))
+                    : t('tasksPage.petAutomationInvalid', {
+                        defaultValue: 'Invalid pet automation'
+                      })}
+                </div>
+                <div className="mt-1">
+                  {t('tasksPage.petAutomationEditHint', {
+                    defaultValue: 'Only the task name and schedule can be changed here.'
+                  })}
+                </div>
               </div>
-              <Textarea
-                className="min-h-28 text-xs"
-                value={editorForm.prompt}
-                onChange={(event) =>
-                  setEditorForm((state) => ({ ...state, prompt: event.target.value }))
-                }
-              />
-            </div>
+            ) : (
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">
+                  {t('tasksPage.fieldPrompt', { defaultValue: 'Prompt' })}
+                </div>
+                <Textarea
+                  className="min-h-28 text-xs"
+                  value={editorForm.prompt}
+                  onChange={(event) =>
+                    setEditorForm((state) => ({ ...state, prompt: event.target.value }))
+                  }
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
@@ -1480,33 +1544,37 @@ export function TasksPage(): React.JSX.Element {
                   </option>
                 </select>
               </div>
-              <div className="space-y-1">
-                <div className="text-xs text-muted-foreground">
-                  {t('tasksPage.fieldModel', { defaultValue: 'Model' })}
-                </div>
-                <Input
-                  className="h-8 text-xs"
-                  value={editorForm.model}
-                  onChange={(event) =>
-                    setEditorForm((state) => ({ ...state, model: event.target.value }))
-                  }
-                  placeholder={t('tasksPage.placeholderModelDefault', {
-                    defaultValue: 'Default from session/global'
-                  })}
-                />
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs text-muted-foreground">
-                  {t('tasksPage.fieldMaxIterations', { defaultValue: 'Max iterations' })}
-                </div>
-                <Input
-                  className="h-8 text-xs"
-                  value={editorForm.maxIterations}
-                  onChange={(event) =>
-                    setEditorForm((state) => ({ ...state, maxIterations: event.target.value }))
-                  }
-                />
-              </div>
+              {!editorIsPet && (
+                <>
+                  <div className="space-y-1">
+                    <div className="text-xs text-muted-foreground">
+                      {t('tasksPage.fieldModel', { defaultValue: 'Model' })}
+                    </div>
+                    <Input
+                      className="h-8 text-xs"
+                      value={editorForm.model}
+                      onChange={(event) =>
+                        setEditorForm((state) => ({ ...state, model: event.target.value }))
+                      }
+                      placeholder={t('tasksPage.placeholderModelDefault', {
+                        defaultValue: 'Default from session/global'
+                      })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-xs text-muted-foreground">
+                      {t('tasksPage.fieldMaxIterations', { defaultValue: 'Max iterations' })}
+                    </div>
+                    <Input
+                      className="h-8 text-xs"
+                      value={editorForm.maxIterations}
+                      onChange={(event) =>
+                        setEditorForm((state) => ({ ...state, maxIterations: event.target.value }))
+                      }
+                    />
+                  </div>
+                </>
+              )}
             </div>
 
             {editorForm.scheduleKind === 'at' && (
@@ -1573,53 +1641,55 @@ export function TasksPage(): React.JSX.Element {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <div className="text-xs text-muted-foreground">
-                  {t('tasksPage.fieldWorkingDirectory', {
-                    defaultValue: 'Working directory'
-                  })}
-                </div>
-                <Input
-                  className="h-8 text-xs"
-                  value={editorForm.workingFolder}
-                  onChange={(event) =>
-                    setEditorForm((state) => ({ ...state, workingFolder: event.target.value }))
-                  }
-                />
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs text-muted-foreground">
-                  {t('tasksPage.fieldDeliveryMode', { defaultValue: 'Delivery mode' })}
-                </div>
-                <select
-                  className={INPUT_CLASS}
-                  value={editorForm.deliveryMode}
-                  onChange={(event) =>
-                    setEditorForm((state) => ({
-                      ...state,
-                      deliveryMode: event.target.value as JobEditorFormState['deliveryMode']
-                    }))
-                  }
-                >
-                  <option value="desktop">
-                    {t('tasksPage.deliveryModeDesktop', {
-                      defaultValue: 'Desktop notification'
+            {!editorIsPet && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">
+                    {t('tasksPage.fieldWorkingDirectory', {
+                      defaultValue: 'Working directory'
                     })}
-                  </option>
-                  <option value="session">
-                    {t('tasksPage.deliveryModeSession', {
-                      defaultValue: 'Write to session'
-                    })}
-                  </option>
-                  <option value="none">
-                    {t('tasksPage.deliveryModeNone', { defaultValue: 'No delivery' })}
-                  </option>
-                </select>
+                  </div>
+                  <Input
+                    className="h-8 text-xs"
+                    value={editorForm.workingFolder}
+                    onChange={(event) =>
+                      setEditorForm((state) => ({ ...state, workingFolder: event.target.value }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-muted-foreground">
+                    {t('tasksPage.fieldDeliveryMode', { defaultValue: 'Delivery mode' })}
+                  </div>
+                  <select
+                    className={INPUT_CLASS}
+                    value={editorForm.deliveryMode}
+                    onChange={(event) =>
+                      setEditorForm((state) => ({
+                        ...state,
+                        deliveryMode: event.target.value as JobEditorFormState['deliveryMode']
+                      }))
+                    }
+                  >
+                    <option value="desktop">
+                      {t('tasksPage.deliveryModeDesktop', {
+                        defaultValue: 'Desktop notification'
+                      })}
+                    </option>
+                    <option value="session">
+                      {t('tasksPage.deliveryModeSession', {
+                        defaultValue: 'Write to session'
+                      })}
+                    </option>
+                    <option value="none">
+                      {t('tasksPage.deliveryModeNone', { defaultValue: 'No delivery' })}
+                    </option>
+                  </select>
+                </div>
               </div>
-            </div>
+            )}
 
-            {editorForm.deliveryMode === 'session' && (
+            {!editorIsPet && editorForm.deliveryMode === 'session' && (
               <div className="space-y-1">
                 <div className="text-xs text-muted-foreground">
                   {t('tasksPage.fieldTargetSession', {
@@ -1636,18 +1706,20 @@ export function TasksPage(): React.JSX.Element {
               </div>
             )}
 
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={editorForm.deleteAfterRun}
-                onChange={(event) =>
-                  setEditorForm((state) => ({ ...state, deleteAfterRun: event.target.checked }))
-                }
-              />
-              {t('tasksPage.deleteAfterExecution', {
-                defaultValue: 'Delete plan after execution (history will be preserved)'
-              })}
-            </label>
+            {!editorIsPet && (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={editorForm.deleteAfterRun}
+                  onChange={(event) =>
+                    setEditorForm((state) => ({ ...state, deleteAfterRun: event.target.checked }))
+                  }
+                />
+                {t('tasksPage.deleteAfterExecution', {
+                  defaultValue: 'Delete plan after execution (history will be preserved)'
+                })}
+              </label>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditorOpen(false)}>

@@ -135,7 +135,9 @@
     "voiceNotConfigured": "Chưa cấu hình mô hình nhận dạng giọng nói — hãy chọn một mô hình trong Thiết lập → Mô hình → Nhận dạng giọng nói.",
     "thinking": "Đang suy nghĩ…",
     "usingTool": "Đang xem quanh dự án ({{name}})…",
-    "notConfigured": "Chưa cấu hình mô hình cho thú cưng — hãy thiết lập trong Thiết lập → Thú cưng trên màn hình → Đặc vụ."
+    "notConfigured": "Chưa cấu hình mô hình cho thú cưng — hãy thiết lập trong Thiết lập → Thú cưng trên màn hình → Đặc vụ.",
+    "planInvalid": "Không thể hiểu kế hoạch tự động hóa này.",
+    "planFailed": "Không thể lưu kế hoạch tự động hóa này."
   },
   "basic": {
     "title": "Hồ sơ thú cưng",

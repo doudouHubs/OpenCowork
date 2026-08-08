@@ -11,6 +11,8 @@ export interface PetSpriteNormalizationArgs {
   paths: string[]
   includeData?: boolean
   targets?: Array<PetSpriteNormalizationTarget | null>
+  /** 仅动作序列分帧使用：清理贴着格子边缘的相邻帧溢出碎片。 */
+  removeEdgeBleed?: boolean
 }
 
 export interface PetSpriteNormalizationTarget {

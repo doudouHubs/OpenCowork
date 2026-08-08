@@ -107,6 +107,8 @@
   "chat": {
     "attachImage": "Adjuntar imagen (también puedes pegar)",
     "notConfigured": "Aún no hay un modelo de mascota configurado — configura uno en Ajustes → Mascota de escritorio → Agente.",
+    "planInvalid": "No pude entender este plan de automatización.",
+    "planFailed": "No pude guardar este plan de automatización.",
     "placeholder": "Escribe algo…",
     "thinking": "Pensando…",
     "title": "Chatear con {{name}}",

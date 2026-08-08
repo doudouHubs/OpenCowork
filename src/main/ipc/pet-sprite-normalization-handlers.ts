@@ -94,7 +94,8 @@ function normalizeTargets(value: unknown, count: number): Array<PetSpriteNormali
 
 async function prepareSprite(
   path: string,
-  target: PetSpriteNormalizationTarget | null
+  target: PetSpriteNormalizationTarget | null,
+  removeEdgeBleed: boolean
 ): Promise<PreparedSprite> {
   const source = await readFile(path)
   const image = nativeImage.createFromBuffer(source)
@@ -102,7 +103,7 @@ async function prepareSprite(
 
   const { width, height } = image.getSize()
   const sourceBitmap = image.toBitmap()
-  const normalized = normalizePetSpriteBitmap(sourceBitmap, width, height)
+  const normalized = normalizePetSpriteBitmap(sourceBitmap, width, height, { removeEdgeBleed })
   const croppedImage = nativeImage.createFromBitmap(normalized.bitmap, {
     width: normalized.width,
     height: normalized.height,
@@ -197,13 +198,14 @@ async function replaceFileAtomically(path: string, data: Buffer): Promise<void> 
 async function normalizeSpriteBatch(
   paths: string[],
   includeData: boolean,
-  targets: Array<PetSpriteNormalizationTarget | null>
+  targets: Array<PetSpriteNormalizationTarget | null>,
+  removeEdgeBleed: boolean
 ): Promise<PetSpriteNormalizationResponse> {
   try {
     // 先完整解码整批素材再写入；逐张处理避免 12 张大图同时展开造成 Main 进程内存尖峰。
     const prepared: PreparedSprite[] = []
     for (let index = 0; index < paths.length; index += 1) {
-      prepared.push(await prepareSprite(paths[index], targets[index]))
+      prepared.push(await prepareSprite(paths[index], targets[index], removeEdgeBleed))
     }
     const files: PetSpriteNormalizationFileResult[] = []
 
@@ -228,11 +230,19 @@ async function handlePetSpriteNormalization(
     const paths = normalizePaths(args?.paths)
     const includeData = args?.includeData === true
     const targets = normalizeTargets(args?.targets, paths.length)
-    const key = `${includeData ? 'data' : 'paths'}:${JSON.stringify({ paths, targets })}`
+    if (args?.removeEdgeBleed !== undefined && typeof args.removeEdgeBleed !== 'boolean') {
+      throw new Error('Pet sprite normalization removeEdgeBleed must be a boolean.')
+    }
+    const removeEdgeBleed = args?.removeEdgeBleed === true
+    const key = `${includeData ? 'data' : 'paths'}:${JSON.stringify({
+      paths,
+      targets,
+      removeEdgeBleed
+    })}`
     const existing = inFlightBatches.get(key)
     if (existing) return existing
 
-    const batch = normalizeSpriteBatch(paths, includeData, targets)
+    const batch = normalizeSpriteBatch(paths, includeData, targets, removeEdgeBleed)
     inFlightBatches.set(key, batch)
     try {
       return await batch

@@ -179,7 +179,8 @@ export function parsePetStudioReference(dataUrl: string): PetStudioReferenceImag
 
 async function normalizeGeneratedPose(
   filePath: string | undefined,
-  target?: PetStudioFrameGeometry
+  target?: PetStudioFrameGeometry,
+  removeEdgeBleed = false
 ): Promise<PoseResult> {
   if (!filePath) throw new Error('Generated pet pose is missing its local PNG file.')
   const normalizationTarget: PetSpriteNormalizationTarget | null = target
@@ -188,7 +189,8 @@ async function normalizeGeneratedPose(
   const normalized = (await ipcClient.invoke(IPC.IMAGE_PET_SPRITE_NORMALIZE, {
     paths: [filePath],
     includeData: true,
-    targets: [normalizationTarget]
+    targets: [normalizationTarget],
+    removeEdgeBleed
   })) as PetSpriteNormalizationResponse | null
   const file = normalized?.files?.[0]
   if (normalized?.error || !file?.data) {
@@ -208,9 +210,10 @@ async function normalizeGeneratedPose(
 async function prepareGeneratedPose(
   source: ImageBlock['source'],
   useChromaKey: boolean,
-  target?: PetStudioFrameGeometry
+  target?: PetStudioFrameGeometry,
+  removeEdgeBleed = false
 ): Promise<PoseResult> {
-  if (!useChromaKey) return normalizeGeneratedPose(source.filePath, target)
+  if (!useChromaKey) return normalizeGeneratedPose(source.filePath, target, removeEdgeBleed)
 
   // 兼容 Provider 的图片先通过色键处理，再按动作帧几何归一化，两个步骤都成功才进入工程。
   const result = (await ipcClient.invoke(IPC.IMAGE_PET_CHROMA_KEY, {
@@ -220,7 +223,7 @@ async function prepareGeneratedPose(
   if (!result?.filePath || !result.data || result.error) {
     throw new Error(result?.error ?? 'Green-screen removal did not produce a PNG image.')
   }
-  return normalizeGeneratedPose(result.filePath, target)
+  return normalizeGeneratedPose(result.filePath, target, removeEdgeBleed)
 }
 
 async function prepareGeneratedActionSheet(
@@ -252,7 +255,8 @@ async function prepareGeneratedActionSheet(
           data: frame.data
         },
         useChromaKey,
-        target
+        target,
+        true
       )
     )
   }

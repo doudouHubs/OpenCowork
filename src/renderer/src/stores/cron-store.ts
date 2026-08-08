@@ -18,6 +18,8 @@ export interface CronJobEntry {
   name: string
   schedule: CronSchedule
   prompt: string
+  jobType: 'agent' | 'pet'
+  payloadJson: string | null
   agentId: string | null
   model: string | null
   workingFolder: string | null

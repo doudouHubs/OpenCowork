@@ -135,7 +135,9 @@
     "voiceNotConfigured": "Geen spraakherkenningsmodel geconfigureerd — kies er een bij Instellingen → Model → Spraakherkenning.",
     "thinking": "Denken…",
     "usingTool": "Rondkijken in het project ({{name}})…",
-    "notConfigured": "Nog geen huisdiermodel geconfigureerd — stel er een in bij Instellingen → Bureaubladhuisdier → Agent."
+    "notConfigured": "Nog geen huisdiermodel geconfigureerd — stel er een in bij Instellingen → Bureaubladhuisdier → Agent.",
+    "planInvalid": "Ik kon dit automatiseringsplan niet begrijpen.",
+    "planFailed": "Ik kon dit automatiseringsplan niet opslaan."
   },
   "basic": {
     "title": "Huisdierprofiel",

@@ -135,7 +135,9 @@
     "voiceNotConfigured": "Yapılandırılmış bir konuşma tanıma modeli yok — Ayarlar → Model → Konuşma tanıma bölümünden birini seçin.",
     "thinking": "Düşünüyor…",
     "usingTool": "Proje inceleniyor ({{name}})…",
-    "notConfigured": "Henüz bir evcil hayvan modeli yapılandırılmadı — Ayarlar → Masaüstü Evcil Hayvanı → Ajan bölümünden birini ayarlayın."
+    "notConfigured": "Henüz bir evcil hayvan modeli yapılandırılmadı — Ayarlar → Masaüstü Evcil Hayvanı → Ajan bölümünden birini ayarlayın.",
+    "planInvalid": "Bu otomasyon planı anlaşılamadı.",
+    "planFailed": "Bu otomasyon planı kaydedilemedi."
   },
   "basic": {
     "title": "Evcil hayvan profili",

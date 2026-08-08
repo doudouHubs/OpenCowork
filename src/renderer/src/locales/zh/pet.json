@@ -135,7 +135,9 @@
     "voiceNotConfigured": "还没有配置语音识别模型——去 设置 → 模型 里选择「语音识别模型」。",
     "thinking": "思考中…",
     "usingTool": "翻看项目中（{{name}}）…",
-    "notConfigured": "还没有配置宠物模型——去 设置 → 桌面宠物 → Agent 里配置一个吧。"
+    "notConfigured": "还没有配置宠物模型——去 设置 → 桌面宠物 → Agent 里配置一个吧。",
+    "planInvalid": "我没看懂这份自动化计划。",
+    "planFailed": "这份自动化计划保存失败了。"
   },
   "basic": {
     "title": "宠物档案",

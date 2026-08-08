@@ -4,8 +4,9 @@ import { homedir } from 'os'
 import { cp, mkdir, readFile, readdir, rm, stat } from 'fs/promises'
 import { PET_POSE_KEYS } from '../../shared/pet-atlas'
 import { registerMessagePackHandler } from './messagepack-handler'
-import { safeSendMessagePackToAllWindows } from '../window-ipc'
+import { safeSendMessagePackToAllWindows, safeSendMessagePackToWindow } from '../window-ipc'
 import { recordPetChatDiagnostic } from '../pet-chat-diagnostics'
+import { validatePetAutomationPayload, type PetAutomationJobPayload } from '../../shared/pet-plan'
 import {
   decodePersistedStoreState,
   initializeSettingsCache,
@@ -127,6 +128,15 @@ let petWindow: BrowserWindow | null = null
 let deps: PetWindowDeps | null = null
 let opening = false
 let petStudioDirty = false
+let petAutomationReady = false
+
+type PetAutomationEventPayload = PetAutomationJobPayload & {
+  jobId: string
+  firedAt: number
+}
+
+const pendingPetAutomationEvents: PetAutomationEventPayload[] = []
+const PET_AUTOMATION_EVENT_MAX_AGE_MS = 5 * 60_000
 
 export function isPetStudioDirty(): boolean {
   return petStudioDirty
@@ -138,6 +148,36 @@ export function clearPetStudioDirty(): void {
 
 export function isPetWindowOpen(): boolean {
   return !!petWindow && !petWindow.isDestroyed()
+}
+
+function flushPetAutomationEvents(): void {
+  if (!petAutomationReady || !isPetWindowOpen() || !petWindow) return
+  const now = Date.now()
+  const pending = pendingPetAutomationEvents.splice(0, pendingPetAutomationEvents.length)
+  for (const payload of pending) {
+    if (now - payload.firedAt > PET_AUTOMATION_EVENT_MAX_AGE_MS) continue
+    safeSendMessagePackToWindow(petWindow, 'pet:automation-fired', payload)
+  }
+}
+
+/**
+ * Cron 在主进程触发计划时只负责投递，实际动作必须回到 PetView 执行。
+ * 自动开窗后等待 renderer ready，解决启动时窗口尚未挂载导致的事件丢失。
+ */
+export function dispatchPetAutomationEvent(payload: PetAutomationEventPayload): void {
+  const validation = validatePetAutomationPayload(payload)
+  if (!validation.ok) {
+    console.error('[Pet] Refusing invalid automation payload:', validation.error)
+    return
+  }
+
+  if (!isPetWindowOpen() || !petAutomationReady) {
+    if (pendingPetAutomationEvents.length >= 32) pendingPetAutomationEvents.shift()
+    pendingPetAutomationEvents.push(payload)
+    if (!isPetWindowOpen()) void openPetWindow()
+    return
+  }
+  safeSendMessagePackToWindow(petWindow!, 'pet:automation-fired', payload)
 }
 
 export function isPetEnabled(): boolean {
@@ -165,6 +205,7 @@ export async function openPetWindow(): Promise<void> {
   }
 
   opening = true
+  petAutomationReady = false
   const workArea = screen.getPrimaryDisplay().workArea
   const height = Math.min(PET_WINDOW_HEIGHT, workArea.height)
 
@@ -211,6 +252,7 @@ export async function openPetWindow(): Promise<void> {
     if (petWindow === window) {
       petWindow = null
     }
+    petAutomationReady = false
     broadcastPetWindowChanged()
   })
 
@@ -376,6 +418,14 @@ export function registerPetHandlers(petDeps: PetWindowDeps): void {
     open: isPetWindowOpen(),
     enabled: isPetEnabled()
   }))
+
+  registerMessagePackHandler<void>('pet:automation-ready', (_args, event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window || window !== petWindow || window.isDestroyed()) return { ready: false }
+    petAutomationReady = true
+    flushPetAutomationEvents()
+    return { ready: true }
+  })
 
   registerMessagePackHandler<{ ignore?: boolean }>('pet-window:set-ignore-mouse', (args, event) => {
     const window = BrowserWindow.fromWebContents(event.sender)

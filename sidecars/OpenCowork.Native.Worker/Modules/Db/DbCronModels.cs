@@ -29,6 +29,13 @@ internal sealed class CronJobRow
     [JsonPropertyName("prompt")]
     public string Prompt { get; set; } = string.Empty;
 
+    [JsonPropertyName("job_type")]
+    public string JobType { get; set; } = "agent";
+
+    [JsonPropertyName("payload_json")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? PayloadJson { get; set; }
+
     [JsonPropertyName("agent_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public string? AgentId { get; set; }

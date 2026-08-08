@@ -1,6 +1,10 @@
 import type { TFunction } from 'i18next'
 import type { CronJobEntry, CronSchedule } from '@renderer/stores/cron-store'
 import { resolveIntlLocale } from '@renderer/lib/i18n-language'
+import {
+  parsePetAutomationPayload,
+  type PetAutomationJobPayload
+} from '../../../../shared/pet-plan'
 
 export interface DayWindowEntry {
   key: string
@@ -129,6 +133,48 @@ export function scheduleSummary(job: CronJobEntry, t: TFunction, language?: stri
   if (job.schedule.kind === 'at') return formatDateTimeLabel(job.schedule.at, language)
   if (job.schedule.kind === 'every') return formatIntervalLabel(job.schedule.every, t)
   return job.schedule.expr ?? '—'
+}
+
+/**
+ * 宠物自动化的 payload 是跨进程数据，任务页只展示通过共享协议校验的内容。
+ * 解析失败时仍保留任务本身可见，避免一个损坏 payload 把整个任务日历弄白屏。
+ */
+export function getPetAutomationPayload(job: CronJobEntry): PetAutomationJobPayload | null {
+  if (job.jobType !== 'pet' || !job.payloadJson) return null
+  const parsed = parsePetAutomationPayload(job.payloadJson)
+  return parsed.ok ? parsed.value : null
+}
+
+function petActionLabel(action: string, t: TFunction): string {
+  const keyByAction: Record<string, string> = {
+    feed: 'tasksPage.petActionFeed',
+    bathe: 'tasksPage.petActionBathe',
+    soak: 'tasksPage.petActionSoak',
+    play: 'tasksPage.petActionPlay',
+    sleep: 'tasksPage.petActionSleep',
+    work: 'tasksPage.petActionWork',
+    study: 'tasksPage.petActionStudy'
+  }
+  return t(keyByAction[action] ?? 'tasksPage.petActionUnknown', {
+    defaultValue: action
+  })
+}
+
+export function petAutomationSummary(job: CronJobEntry, t: TFunction): string | null {
+  if (job.jobType !== 'pet') return null
+  const payload = getPetAutomationPayload(job)
+  if (!payload)
+    return t('tasksPage.petAutomationInvalid', { defaultValue: 'Invalid pet automation' })
+  if (payload.kind === 'reminder') {
+    return t('tasksPage.petReminderSummary', {
+      text: payload.text,
+      defaultValue: 'Reminder: {{text}}'
+    })
+  }
+  return t('tasksPage.petActionSummary', {
+    action: payload.label || petActionLabel(payload.action ?? '', t),
+    defaultValue: 'Pet action: {{action}}'
+  })
 }
 
 function normalizeCronToken(token: string): string {

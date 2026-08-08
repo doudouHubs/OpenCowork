@@ -4,11 +4,14 @@ import { safeSendMessagePackToWindow } from '../window-ipc'
 import {
   loadPersistedCronJobs,
   markCronJobFired,
+  setCronJobEnabled,
   softDeleteCronJob,
   type CronJobRecord,
   type CronRunRecord
 } from '../db/cron-dao'
 import { runCronAgentInBackground } from './cron-agent-background'
+import { dispatchPetAutomationEvent } from '../ipc/pet-handlers'
+import { PET_AUTOMATION_JOB_TYPE, parsePetAutomationPayload } from '../../shared/pet-plan'
 
 export type { CronJobRecord, CronRunRecord }
 
@@ -73,6 +76,17 @@ function sendToRenderer(channel: string, data: unknown): void {
   }
 }
 
+async function disableOneShotPetJob(job: CronJobRecord): Promise<void> {
+  if (job.schedule_kind !== 'at') return
+  const updatedAt = Date.now()
+  try {
+    await setCronJobEnabled(job.id, false, updatedAt)
+    sendToRenderer('cron:job-updated', { jobId: job.id, enabled: false, updatedAt })
+  } catch (error) {
+    console.error(`[CronScheduler] Failed to disable one-shot pet job ${job.id}:`, error)
+  }
+}
+
 // ── Job fired handler ────────────────────────────────────────────
 
 async function onJobFired(job: CronJobRecord): Promise<void> {
@@ -102,8 +116,28 @@ async function onJobFired(job: CronJobRecord): Promise<void> {
       deliveryTarget: job.delivery_target,
       maxIterations: job.max_iterations,
       pluginId: job.plugin_id,
-      pluginChatId: job.plugin_chat_id
+      pluginChatId: job.plugin_chat_id,
+      jobType: job.job_type
     })
+
+    if (job.job_type === PET_AUTOMATION_JOB_TYPE) {
+      const parsed = parsePetAutomationPayload(job.payload_json ?? '')
+      if (!parsed.ok) {
+        console.error(`[CronScheduler] Invalid pet automation payload for ${job.id}:`, parsed.error)
+        await disableOneShotPetJob(job)
+        await markFinished(job.id)
+        return
+      }
+
+      dispatchPetAutomationEvent({
+        ...parsed.value,
+        jobId: job.id,
+        firedAt
+      })
+      await disableOneShotPetJob(job)
+      await markFinished(job.id)
+      return
+    }
 
     runCronAgentInBackground(
       {

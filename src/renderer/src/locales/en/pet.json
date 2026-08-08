@@ -135,7 +135,9 @@
     "voiceNotConfigured": "No speech recognition model configured — pick one under Settings → Model → Speech recognition.",
     "thinking": "Thinking…",
     "usingTool": "Looking around the project ({{name}})…",
-    "notConfigured": "No pet model configured yet — set one in Settings → Desktop Pet → Agent."
+    "notConfigured": "No pet model configured yet — set one in Settings → Desktop Pet → Agent.",
+    "planInvalid": "I couldn't understand that automation plan.",
+    "planFailed": "I couldn't save that automation plan."
   },
   "basic": {
     "title": "Pet profile",

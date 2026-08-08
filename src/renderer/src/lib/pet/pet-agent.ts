@@ -19,6 +19,11 @@ import type {
   ToolDefinition,
   UnifiedMessage
 } from '@renderer/lib/api/types'
+import {
+  PET_PLAN_ACTIONS,
+  PET_PLAN_DIRECTIVE_END,
+  PET_PLAN_DIRECTIVE_START
+} from '../../../../shared/pet-plan'
 
 /** Drop <think> reasoning blocks (complete or still streaming) from a reply. */
 function stripThinkTags(content: string): string {
@@ -44,8 +49,25 @@ export interface PetAgentContext {
   level: number
   projectName?: string | null
   projectFolder?: string | null
+  /** Current local clock values used to turn natural-language time into a plan. */
+  nowIso?: string
+  timeZone?: string
   /** Rendered long-term memory block (see pet-memory buildMemorySection). */
   memorySection?: string | null
+}
+
+function buildPetPlanInstructions(context: PetAgentContext): string {
+  const nowIso = context.nowIso ?? new Date().toISOString()
+  const timeZone = context.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
+  const actions = PET_PLAN_ACTIONS.join(', ')
+  return `<pet-plan-rules>
+计划能力只在主人明确要求“现在做、稍后做、到点提醒、每天/每周重复”等安排时使用；普通聊天不要输出计划。
+允许的宠物动作只有：${actions}。不能生成任意脚本、Shell、文件操作或其他 Agent 工具调用。
+需要安排时，在最终回复末尾追加且只追加一个隐藏标签：
+${PET_PLAN_DIRECTIVE_START}{"version":1,"title":"可选计划名","steps":[{"kind":"action","action":"feed","schedule":{"kind":"now"}},{"kind":"reminder","text":"开会","schedule":{"kind":"at","at":"2026-01-01T09:00:00","tz":"${timeZone}"}}]}${PET_PLAN_DIRECTIVE_END}
+step.kind=action 时必须使用允许的 action；step.kind=reminder 时必须提供简短 text。schedule.kind 支持 now、delay（delaySeconds）、at（ISO 时间或毫秒时间戳）、every（everyMs）和 cron（标准 5/6 段表达式 + tz）。相对时间优先使用 delay；绝对时间使用当前本地时区 ${timeZone}。
+当前本地时间：${nowIso}；当前时区：${timeZone}。如果日期、时间或动作含糊，先用普通短句追问，不要输出计划标签。
+</pet-plan-rules>`
 }
 
 export function buildPetSystemPrompt(template: string, context: PetAgentContext): string {
@@ -59,7 +81,10 @@ export function buildPetSystemPrompt(template: string, context: PetAgentContext)
     .replaceAll('{{project}}', project)
   // Memory travels outside the user-editable template so custom personas
   // keep the remember-directive contract intact.
-  return context.memorySection ? `${rendered}\n\n${context.memorySection}` : rendered
+  const planInstructions = buildPetPlanInstructions(context)
+  return context.memorySection
+    ? `${rendered}\n\n${planInstructions}\n\n${context.memorySection}`
+    : `${rendered}\n\n${planInstructions}`
 }
 
 // Read-only subset of the native tool executor's tools: the pet is a full

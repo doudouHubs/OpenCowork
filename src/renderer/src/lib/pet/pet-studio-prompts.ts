@@ -66,7 +66,7 @@ export function buildPetActionSheetPrompt(args: {
     'The canonical identity controls face, silhouette, palette, materials and accessories. Boundary references control only the local motion endpoints.',
     `Arrange exactly ${args.layout.frameCount} equally sized animation cells in an invisible ${args.layout.columns}-column by ${args.layout.rows}-row grid, read left-to-right then top-to-bottom.`,
     'Each cell must show the complete same character at the next consecutive instant of one uninterrupted motion. Keep camera, facing direction, baseline, scale, line quality and lighting identical in every cell.',
-    'Do not add numbers, captions, panel borders, dividers, checkerboards, contact-sheet labels or any visual grid. Keep each character fully inside its invisible cell with a thin safe margin and never overlap adjacent cells.',
+    'Do not add numbers, captions, panel borders, dividers, checkerboards, contact-sheet labels or any visual grid. Keep every visible pixel at least 4% inside each invisible cell boundary, keep the complete character inside its own cell, and never overlap adjacent cells.',
     boundaryRule,
     `The action is "${actionLabel}" (action id: ${args.pose}) for ${subject}.`,
     args.phasePlan?.sequenceRule,

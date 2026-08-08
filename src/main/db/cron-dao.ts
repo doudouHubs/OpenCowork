@@ -14,6 +14,9 @@ export interface CronJobRecord {
   schedule_expr: string | null
   schedule_tz: string
   prompt: string
+  /** Distinguishes normal Agent jobs from renderer-owned pet automation. */
+  job_type: 'agent' | 'pet'
+  payload_json: string | null
   agent_id: string | null
   model: string | null
   working_folder: string | null

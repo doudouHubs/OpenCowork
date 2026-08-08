@@ -135,7 +135,9 @@
     "voiceNotConfigured": "Não está configurado nenhum modelo de reconhecimento de fala — escolha um em Configurações → Modelo → Reconhecimento de fala.",
     "thinking": "A pensar…",
     "usingTool": "A explorar o projeto ({{name}})…",
-    "notConfigured": "Ainda não está configurado nenhum modelo para a mascote — defina um em Configurações → Mascote de desktop → Agente."
+    "notConfigured": "Ainda não está configurado nenhum modelo para a mascote — defina um em Configurações → Mascote de desktop → Agente.",
+    "planInvalid": "Não consegui entender este plano de automação.",
+    "planFailed": "Não consegui guardar este plano de automação."
   },
   "basic": {
     "title": "Perfil da mascote",

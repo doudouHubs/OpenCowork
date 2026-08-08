@@ -135,7 +135,9 @@
     "voiceNotConfigured": "Nessun modello di riconoscimento vocale configurato — scegline uno in Impostazioni → Modello → Riconoscimento vocale.",
     "thinking": "Sta pensando…",
     "usingTool": "Sta esplorando il progetto ({{name}})…",
-    "notConfigured": "Nessun modello per l'animale configurato ancora — impostane uno in Impostazioni → Animale da scrivania → Agente."
+    "notConfigured": "Nessun modello per l'animale configurato ancora — impostane uno in Impostazioni → Animale da scrivania → Agente.",
+    "planInvalid": "Non ho potuto capire questo piano di automazione.",
+    "planFailed": "Non ho potuto salvare questo piano di automazione."
   },
   "basic": {
     "title": "Profilo dell'animale",

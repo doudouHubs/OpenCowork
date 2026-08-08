@@ -1,7 +1,7 @@
 import { ipcMain, BrowserWindow } from 'electron'
 import { nanoid } from 'nanoid'
 import cron from 'node-cron'
-import { safeSendMessagePackToWindow } from '../window-ipc'
+import { safeSendMessagePackToAllWindows, safeSendMessagePackToWindow } from '../window-ipc'
 import {
   scheduleJob,
   cancelJob,
@@ -33,11 +33,13 @@ import {
   getCronExecutionState,
   runCronAgentInBackground
 } from '../cron/cron-agent-background'
+import { dispatchPetAutomationEvent } from './pet-handlers'
 import {
   decodeMessagePackPayload,
   encodeMessagePackPayload,
   toMessagePackChannel
 } from '../../shared/messagepack/binary-ipc'
+import { PET_AUTOMATION_JOB_TYPE, parsePetAutomationPayload } from '../../shared/pet-plan'
 
 export interface CronAddArgs {
   name: string
@@ -50,6 +52,8 @@ export interface CronAddArgs {
     tz?: string
   }
   prompt: string
+  jobType?: 'agent' | 'pet'
+  payloadJson?: string | null
   agentId?: string
   model?: string
   workingFolder?: string
@@ -78,6 +82,8 @@ export interface CronUpdateArgs {
       tz?: string
     }
     prompt: string
+    jobType: 'agent' | 'pet'
+    payloadJson: string | null
     agentId: string | null
     model: string | null
     workingFolder: string | null
@@ -207,6 +213,8 @@ interface CronJobApi {
     tz: string
   }
   prompt: string
+  jobType: 'agent' | 'pet'
+  payloadJson: string | null
   agentId: string | null
   model: string | null
   workingFolder: string | null
@@ -299,6 +307,8 @@ function jobToApi(
       tz: r.schedule_tz
     },
     prompt: r.prompt,
+    jobType: r.job_type,
+    payloadJson: r.payload_json,
     agentId: r.agent_id,
     model: r.model,
     workingFolder: r.working_folder,
@@ -358,6 +368,17 @@ export async function handleCronAdd(args: CronAddArgs): Promise<unknown> {
   const schedErr = validateSchedule(args.schedule)
   if (schedErr) return { error: schedErr }
 
+  const jobType = args.jobType ?? 'agent'
+  if (jobType !== 'agent' && jobType !== PET_AUTOMATION_JOB_TYPE) {
+    return { error: `Unknown jobType: "${jobType}"` }
+  }
+  if (jobType === PET_AUTOMATION_JOB_TYPE) {
+    const payload = parsePetAutomationPayload(args.payloadJson ?? '')
+    if (!payload.ok) return { error: payload.error }
+  } else if (args.payloadJson != null) {
+    return { error: 'payloadJson is only supported for pet jobs' }
+  }
+
   const id = `cron-${nanoid(8)}`
   const now = Date.now()
   const kind = args.schedule.kind
@@ -372,6 +393,8 @@ export async function handleCronAdd(args: CronAddArgs): Promise<unknown> {
     schedule_expr: kind === 'cron' ? (args.schedule.expr ?? null) : null,
     schedule_tz: args.schedule.tz ?? 'UTC',
     prompt: args.prompt,
+    job_type: jobType,
+    payload_json: jobType === PET_AUTOMATION_JOB_TYPE ? (args.payloadJson ?? null) : null,
     agent_id: args.agentId ?? null,
     model: args.model ?? null,
     working_folder: args.workingFolder ?? null,
@@ -426,6 +449,19 @@ export async function handleCronUpdate(args: CronUpdateArgs): Promise<unknown> {
 
     if (p.name !== undefined) updated.name = p.name
     if (p.prompt !== undefined) updated.prompt = p.prompt
+    if (p.jobType !== undefined) {
+      if (p.jobType !== updated.job_type) {
+        return { error: 'jobType cannot be changed after a task is created' }
+      }
+    }
+    if (p.payloadJson !== undefined) {
+      if (updated.job_type !== PET_AUTOMATION_JOB_TYPE) {
+        return { error: 'payloadJson is only supported for pet jobs' }
+      }
+      const payload = parsePetAutomationPayload(p.payloadJson ?? '')
+      if (!payload.ok) return { error: payload.error }
+      updated.payload_json = p.payloadJson
+    }
     if (p.agentId !== undefined) updated.agent_id = p.agentId
     if (p.model !== undefined) updated.model = p.model
     if (p.workingFolder !== undefined) updated.working_folder = p.workingFolder
@@ -534,49 +570,51 @@ export function registerCronHandlers(): void {
     return await handleCronDelete(args)
   })
 
-  registerCronMessagePackHandler<{ sessionId?: string | null; includeDeleted?: boolean } | undefined>(
-    'cron:list',
+  registerCronMessagePackHandler<
+    { sessionId?: string | null; includeDeleted?: boolean } | undefined
+  >('cron:list', async (args) => {
+    return await handleCronList(args)
+  })
+
+  registerCronMessagePackHandler<{ jobId: string; enabled: boolean }>(
+    'cron:toggle',
     async (args) => {
-      return await handleCronList(args)
+      if (!args.jobId) return { error: 'jobId is required' }
+
+      try {
+        const row = await getCronJob(args.jobId)
+        if (!row) return { error: `Job "${args.jobId}" not found` }
+        if (row.deleted_at) return { error: `Job "${args.jobId}" has been deleted` }
+
+        const now = Date.now()
+        if (args.enabled) {
+          const schedErr = validateSchedule({
+            kind: row.schedule_kind,
+            at: row.schedule_at ?? undefined,
+            every: row.schedule_every ?? undefined,
+            expr: row.schedule_expr ?? undefined,
+            tz: row.schedule_tz
+          })
+          if (schedErr) return { error: schedErr }
+        }
+        await setCronJobEnabled(args.jobId, args.enabled, now)
+
+        if (args.enabled) {
+          const scheduled = scheduleJob({ ...row, enabled: 1, updated_at: now })
+          if (!scheduled) {
+            await setCronJobEnabled(args.jobId, false, Date.now())
+            return { error: `Failed to schedule job (kind=${row.schedule_kind})` }
+          }
+        } else {
+          cancelJob(args.jobId)
+        }
+
+        return { success: true, jobId: args.jobId, enabled: args.enabled }
+      } catch (err) {
+        return { error: `DB error: ${err instanceof Error ? err.message : String(err)}` }
+      }
     }
   )
-
-  registerCronMessagePackHandler<{ jobId: string; enabled: boolean }>('cron:toggle', async (args) => {
-    if (!args.jobId) return { error: 'jobId is required' }
-
-    try {
-      const row = await getCronJob(args.jobId)
-      if (!row) return { error: `Job "${args.jobId}" not found` }
-      if (row.deleted_at) return { error: `Job "${args.jobId}" has been deleted` }
-
-      const now = Date.now()
-      if (args.enabled) {
-        const schedErr = validateSchedule({
-          kind: row.schedule_kind,
-          at: row.schedule_at ?? undefined,
-          every: row.schedule_every ?? undefined,
-          expr: row.schedule_expr ?? undefined,
-          tz: row.schedule_tz
-        })
-        if (schedErr) return { error: schedErr }
-      }
-      await setCronJobEnabled(args.jobId, args.enabled, now)
-
-      if (args.enabled) {
-        const scheduled = scheduleJob({ ...row, enabled: 1, updated_at: now })
-        if (!scheduled) {
-          await setCronJobEnabled(args.jobId, false, Date.now())
-          return { error: `Failed to schedule job (kind=${row.schedule_kind})` }
-        }
-      } else {
-        cancelJob(args.jobId)
-      }
-
-      return { success: true, jobId: args.jobId, enabled: args.enabled }
-    } catch (err) {
-      return { error: `DB error: ${err instanceof Error ? err.message : String(err)}` }
-    }
-  })
 
   registerCronMessagePackHandler<{ jobId: string }>('cron:run-now', async (args) => {
     if (!args.jobId) return { error: 'jobId is required' }
@@ -608,12 +646,40 @@ export function registerCronHandlers(): void {
           deliveryTarget: row.delivery_target,
           maxIterations: row.max_iterations,
           pluginId: row.plugin_id,
-          pluginChatId: row.plugin_chat_id
+          pluginChatId: row.plugin_chat_id,
+          jobType: row.job_type
         }
         safeSendMessagePackToWindow(win, 'cron:fired', firedPayload)
       }
 
       await markCronJobFired(row.id, firedAt)
+
+      if (row.job_type === PET_AUTOMATION_JOB_TYPE) {
+        const parsed = parsePetAutomationPayload(row.payload_json ?? '')
+        if (!parsed.ok) {
+          await markFinished(row.id)
+          return { error: parsed.error }
+        }
+        dispatchPetAutomationEvent({
+          ...parsed.value,
+          jobId: row.id,
+          firedAt
+        })
+        if (row.schedule_kind === 'at') {
+          const updatedAt = Date.now()
+          await setCronJobEnabled(row.id, false, updatedAt)
+          // 手动提前触发单次宠物任务时，数据库禁用不会自动撤掉已经注册的定时器。
+          // 必须同时取消 timer，否则原计划时间到达时会再次执行同一个动作。
+          cancelJob(row.id)
+          safeSendMessagePackToAllWindows('cron:job-updated', {
+            jobId: row.id,
+            enabled: false,
+            updatedAt
+          })
+        }
+        await markFinished(row.id)
+        return { success: true, jobId: args.jobId }
+      }
 
       runCronAgentInBackground(
         {
@@ -689,15 +755,18 @@ export function registerCronHandlers(): void {
     }
   })
 
-  registerCronMessagePackHandler<CronRunMessagesReplaceArgs>('cron:run-messages:replace', async (args) => {
-    if (!args.runId) return { error: 'runId is required' }
-    try {
-      await replaceCronRunMessages(args.runId, args.messages)
-      return { success: true }
-    } catch (err) {
-      return { error: `DB error: ${err instanceof Error ? err.message : String(err)}` }
+  registerCronMessagePackHandler<CronRunMessagesReplaceArgs>(
+    'cron:run-messages:replace',
+    async (args) => {
+      if (!args.runId) return { error: 'runId is required' }
+      try {
+        await replaceCronRunMessages(args.runId, args.messages)
+        return { success: true }
+      } catch (err) {
+        return { error: `DB error: ${err instanceof Error ? err.message : String(err)}` }
+      }
     }
-  })
+  )
 
   registerCronMessagePackHandler<CronRunLogAppendArgs>('cron:run-log:append', async (args) => {
     if (!args.runId) return { error: 'runId is required' }
@@ -720,24 +789,20 @@ export function registerCronHandlers(): void {
       return {
         run: runToApi(detail.run),
         job: detail.job ? jobToApi(detail.job, scheduledIds, runningIds) : null,
-        messages: detail.messages.map(
-          (row): CronRunMessageApi => ({
-            id: row.id,
-            role: row.role,
-            content: parseJsonValue(row.content),
-            usage: parseJsonValue(row.usage),
-            source: row.message_source,
-            createdAt: row.created_at
-          })
-        ),
-        logs: detail.logs.map(
-          (row): CronRunLogApi => ({
-            id: row.id,
-            timestamp: row.timestamp,
-            type: row.type,
-            content: row.content
-          })
-        )
+        messages: detail.messages.map((row): CronRunMessageApi => ({
+          id: row.id,
+          role: row.role,
+          content: parseJsonValue(row.content),
+          usage: parseJsonValue(row.usage),
+          source: row.message_source,
+          createdAt: row.created_at
+        })),
+        logs: detail.logs.map((row): CronRunLogApi => ({
+          id: row.id,
+          timestamp: row.timestamp,
+          type: row.type,
+          content: row.content
+        }))
       }
     } catch (err) {
       return { error: `DB error: ${err instanceof Error ? err.message : String(err)}` }

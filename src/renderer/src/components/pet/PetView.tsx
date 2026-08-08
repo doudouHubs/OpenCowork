@@ -44,6 +44,7 @@ import { usePetExpStore } from '@renderer/stores/pet-exp-store'
 import { usePetAgentStore } from '@renderer/stores/pet-agent-store'
 import { usePetCareStore } from '@renderer/stores/pet-care-store'
 import { usePetDreamStore } from '@renderer/stores/pet-dream-store'
+import { useCronStore } from '@renderer/stores/cron-store'
 import { modelSupportsVision, useProviderStore } from '@renderer/stores/provider-store'
 import {
   buildPetSystemPrompt,
@@ -64,6 +65,13 @@ import {
   stripMemoryDirectives
 } from '@renderer/lib/pet/pet-memory'
 import { getAutoCareActionOrder, type PetCareAction } from '@renderer/lib/pet/pet-auto-care'
+import {
+  extractPetPlan,
+  listImmediatePetPlanSteps,
+  persistPreparedPetPlan,
+  preparePetPlan,
+  stripPetPlanDirective
+} from '@renderer/lib/pet/pet-plan'
 import { countPetDreamCharacters } from '@renderer/lib/pet/pet-dream-text'
 import {
   createPetSpeechSession,
@@ -73,11 +81,8 @@ import {
 } from '@renderer/lib/pet/pet-voice'
 import { nanoid } from 'nanoid'
 import type { UnifiedMessage } from '@renderer/lib/api/types'
-import {
-  CapybaraSprite,
-  type PetActivity,
-  type PetSpriteMetrics
-} from './CapybaraSprite'
+import { validatePetAutomationPayload, type PetPlanAction } from '../../../../shared/pet-plan'
+import { CapybaraSprite, type PetActivity, type PetSpriteMetrics } from './CapybaraSprite'
 import { usePetDream, type PetDreamPresentation } from './use-pet-dream'
 
 const PET_WIDTH = 132
@@ -91,6 +96,9 @@ const BUBBLE_MS = 3800
 const REPLY_BUBBLE_MIN_MS = 12_000
 const REPLY_BUBBLE_MAX_MS = 32_000
 const DREAM_BUBBLE_READING_MS_PER_CHARACTER = 60
+const PET_AUTOMATION_REMINDER_MS = 12_000
+const PET_AUTOMATION_COMPLETION_BUFFER_MS = 50
+const PET_AUTOMATION_ACTION_GAP_MS = 2_000
 
 const CARE_ACTION_PRESENTATION: Record<
   PetCareAction,
@@ -115,6 +123,10 @@ function dreamBubbleMs(text: string, minDurationSeconds: number): number {
   )
 }
 
+function waitForPetAutomation(durationMs: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, durationMs))
+}
+
 type ViewActivity = PetActivity | 'away'
 type BubbleSource = 'default' | 'dream'
 
@@ -125,6 +137,14 @@ interface BubbleState {
   imagePath?: string
   /** Clickable bubble: clicking opens the chat input to continue the topic. */
   interactive?: boolean
+}
+
+type PetAutomationQueueItem =
+  { kind: 'action'; action: PetPlanAction } | { kind: 'reminder'; text: string }
+
+interface PetAutomationExecutionResult {
+  ok: boolean
+  waitMs: number
 }
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -270,6 +290,20 @@ export function PetView(): React.JSX.Element | null {
   const lastCoinPickupAtRef = useRef(0)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const recordChunksRef = useRef<Blob[]>([])
+  const petAutomationQueueRef = useRef<PetAutomationQueueItem[]>([])
+  const petAutomationDrainingRef = useRef(false)
+  const petAutomationGenerationRef = useRef(0)
+  const petAutomationLastActionAtRef = useRef(0)
+
+  useEffect(
+    () => () => {
+      // 窗口销毁时丢弃尚未执行的计划步骤，避免旧 renderer 重建后继续消费旧队列。
+      petAutomationGenerationRef.current += 1
+      petAutomationQueueRef.current = []
+      petAutomationLastActionAtRef.current = 0
+    },
+    []
+  )
 
   const pickBubble = useCallback(
     (key: string, options?: Record<string, unknown>): string => {
@@ -455,6 +489,124 @@ export function PetView(): React.JSX.Element | null {
     [pickBubble, playTransient, showActionFailure, showBubble]
   )
 
+  /**
+   * 聊天计划和右键菜单共用这里的动作分派；计划只能选择白名单动作，
+   * 具体的金币、等级、睡眠和忙碌规则仍由 pet-store 的方法裁决。
+   */
+  const executeAutomationAction = useCallback(
+    (action: PetPlanAction, showFailure: boolean): PetAutomationExecutionResult => {
+      if (action === 'feed' || action === 'bathe' || action === 'soak' || action === 'play') {
+        const ok = runCareAction(action, showFailure)
+        return {
+          ok,
+          // 只有成功的照料动作才需要等待动画完成；失败动作没有并发动画可保护。
+          waitMs: ok ? CARE_ACTION_PRESENTATION[action].duration : 0
+        }
+      }
+
+      const store = usePetStore.getState()
+      if (action === 'sleep') {
+        if (store.awayTask) {
+          if (showFailure) showActionFailure({ ok: false, reason: 'busy' })
+          return { ok: false, waitMs: 0 }
+        }
+        if (!store.sleeping) store.toggleSleep()
+        showBubble(pickBubble('sleepy'))
+        return { ok: true, waitMs: 0 }
+      }
+
+      const result = action === 'work' ? store.startWork() : store.startStudy()
+      if (!result.ok) {
+        if (showFailure) showActionFailure(result)
+        return { ok: false, waitMs: 0 }
+      }
+      showBubble(pickBubble(action === 'work' ? 'workStart' : 'studyStart'))
+      return { ok: true, waitMs: 0 }
+    },
+    [pickBubble, runCareAction, showActionFailure, showBubble]
+  )
+
+  const enqueuePetAutomation = useCallback(
+    (items: PetAutomationQueueItem[]): void => {
+      if (items.length === 0) return
+      petAutomationQueueRef.current.push(...items)
+      if (petAutomationDrainingRef.current) return
+
+      petAutomationDrainingRef.current = true
+      const generation = petAutomationGenerationRef.current
+      void (async () => {
+        while (
+          generation === petAutomationGenerationRef.current &&
+          petAutomationQueueRef.current.length > 0
+        ) {
+          const item = petAutomationQueueRef.current.shift()
+          if (!item) continue
+
+          if (item.kind === 'reminder') {
+            showBubble(item.text, PET_AUTOMATION_REMINDER_MS)
+            await waitForPetAutomation(PET_AUTOMATION_REMINDER_MS)
+            continue
+          }
+
+          const elapsedSinceLastAction = Date.now() - petAutomationLastActionAtRef.current
+          if (
+            petAutomationLastActionAtRef.current > 0 &&
+            elapsedSinceLastAction < PET_AUTOMATION_ACTION_GAP_MS
+          ) {
+            await waitForPetAutomation(PET_AUTOMATION_ACTION_GAP_MS - elapsedSinceLastAction)
+            if (generation !== petAutomationGenerationRef.current) break
+          }
+
+          const result = executeAutomationAction(item.action, true)
+          if (result.ok && result.waitMs > 0) {
+            // 多留一个事件循环，让 playTransient 的结束计时器先把 activity 归还 idle。
+            await waitForPetAutomation(result.waitMs + PET_AUTOMATION_COMPLETION_BUFFER_MS)
+          }
+          if (result.ok) petAutomationLastActionAtRef.current = Date.now()
+        }
+      })()
+        .catch((error) => {
+          console.error('[Pet] Automation queue failed:', error)
+        })
+        .finally(() => {
+          if (generation === petAutomationGenerationRef.current) {
+            petAutomationDrainingRef.current = false
+          }
+        })
+    },
+    [executeAutomationAction, showBubble]
+  )
+
+  const handlePetAutomationEvent = useCallback(
+    (payload: unknown): void => {
+      const parsed = validatePetAutomationPayload(payload)
+      if (!parsed.ok) {
+        showBubble(t('chat.planInvalid'))
+        return
+      }
+
+      if (parsed.value.kind === 'reminder') {
+        enqueuePetAutomation([
+          { kind: 'reminder', text: parsed.value.text ?? t('chat.planInvalid') }
+        ])
+        return
+      }
+      if (parsed.value.action) {
+        enqueuePetAutomation([{ kind: 'action', action: parsed.value.action }])
+      }
+    },
+    [enqueuePetAutomation, showBubble, t]
+  )
+
+  // Main 进程会在计划触发时自动打开窗口；只有 PetView 完成水合并注册监听后
+  // 才回报 ready，避免启动阶段事件先到、气泡和动作无人接收。
+  useEffect(() => {
+    if (!hydrated) return
+    const off = ipcClient.on('pet:automation-fired', handlePetAutomationEvent)
+    void ipcClient.invoke('pet:automation-ready')
+    return off
+  }, [handlePetAutomationEvent, hydrated])
+
   const tryAutoCare = useCallback((): boolean => {
     const config = usePetCareStore.getState()
     if (!config.autoCareEnabled) return false
@@ -480,10 +632,7 @@ export function PetView(): React.JSX.Element | null {
   const startWalk = useCallback(
     (swim = false) => {
       const minX = EDGE_MARGIN
-      const maxX = Math.max(
-        minX,
-        window.innerWidth - EDGE_MARGIN - spriteMetricsRef.current.width
-      )
+      const maxX = Math.max(minX, window.innerWidth - EDGE_MARGIN - spriteMetricsRef.current.width)
       const target = minX + Math.random() * (maxX - minX)
       const from = x.get()
       if (Math.abs(target - from) < 48) return
@@ -504,10 +653,7 @@ export function PetView(): React.JSX.Element | null {
   // A sudden burst of zoomies: the same walk cycle, much faster.
   const startDash = useCallback(() => {
     const minX = EDGE_MARGIN
-    const maxX = Math.max(
-      minX,
-      window.innerWidth - EDGE_MARGIN - spriteMetricsRef.current.width
-    )
+    const maxX = Math.max(minX, window.innerWidth - EDGE_MARGIN - spriteMetricsRef.current.width)
     const target = minX + Math.random() * (maxX - minX)
     const from = x.get()
     if (Math.abs(target - from) < 160) {
@@ -973,6 +1119,8 @@ export function PetView(): React.JSX.Element | null {
           level: getPetLevel(store.growth + usePetExpStore.getState().totalExp),
           projectName: agentConfig.projectName,
           projectFolder: agentConfig.projectFolder,
+          nowIso: new Date().toISOString(),
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           memorySection
         })
         const rawReply = await runPetChat({
@@ -986,7 +1134,7 @@ export function PetView(): React.JSX.Element | null {
           history: chatHistoryRef.current,
           workingFolder: agentConfig.projectFolder,
           onDelta: (partial) => {
-            const clean = stripMemoryDirectives(partial)
+            const clean = stripPetPlanDirective(stripMemoryDirectives(partial))
             if (clean) {
               showBubble(clean, replyBubbleMs(clean))
               speech?.feed(clean)
@@ -996,11 +1144,37 @@ export function PetView(): React.JSX.Element | null {
         })
         // The model may end its reply with hidden [[记住: ...]] directives —
         // persist those to MEMORY.md and never show them.
+        const extractedPlan = extractPetPlan(rawReply)
         const newMemories = extractMemoryDirectives(rawReply)
         if (newMemories.length > 0) void appendPetMemories(newMemories)
-        const reply = stripMemoryDirectives(rawReply)
+        const reply = stripMemoryDirectives(extractedPlan.reply)
         showBubble(reply || t('chat.thinking'), replyBubbleMs(reply))
         speech?.finish(reply)
+
+        if (extractedPlan.error) {
+          showBubble(t('chat.planInvalid'), 8000)
+        } else if (extractedPlan.plan) {
+          const prepared = preparePetPlan(extractedPlan.plan)
+          if ('error' in prepared) {
+            showBubble(t('chat.planInvalid'), 8000)
+          } else {
+            const persisted = await persistPreparedPetPlan(prepared)
+            if ('error' in persisted) {
+              showBubble(t('chat.planFailed'), 8000)
+            } else {
+              enqueuePetAutomation(
+                listImmediatePetPlanSteps(prepared).map((step): PetAutomationQueueItem =>
+                  step.step.kind === 'action'
+                    ? { kind: 'action', action: step.step.action }
+                    : { kind: 'reminder', text: step.step.text }
+                )
+              )
+              if (persisted.jobIds.length > 0) {
+                void useCronStore.getState().loadJobs()
+              }
+            }
+          }
+        }
         // Rolling text-only memory of the last few turns.
         const userTurn: UnifiedMessage = {
           id: nanoid(),
@@ -1031,7 +1205,7 @@ export function PetView(): React.JSX.Element | null {
         })
       }
     },
-    [chatBusy, chatImage, chatInput, showBubble, t]
+    [chatBusy, chatImage, chatInput, enqueuePetAutomation, showBubble, t]
   )
 
   // Voice input: record → transcribe with the app's speech recognition
@@ -1186,11 +1360,7 @@ export function PetView(): React.JSX.Element | null {
       const minX = 0
       const maxX = window.innerWidth - spriteMetricsRef.current.width
       x.set(Math.min(maxX, Math.max(minX, drag.petX + dx)))
-      const minLift = -(
-        window.innerHeight -
-        GROUND_PADDING -
-        spriteMetricsRef.current.height
-      )
+      const minLift = -(window.innerHeight - GROUND_PADDING - spriteMetricsRef.current.height)
       lift.set(Math.min(0, Math.max(minLift, dy)))
     },
     [lift, stopWalk, x]
@@ -1354,9 +1524,7 @@ export function PetView(): React.JSX.Element | null {
                 bubble.interactive || bubble.imagePath
                   ? 'pointer-events-auto'
                   : 'pointer-events-none'
-              } ${
-                bubble.interactive ? 'cursor-pointer hover:border-primary/60' : ''
-              }`}
+              } ${bubble.interactive ? 'cursor-pointer hover:border-primary/60' : ''}`}
             >
               {bubble.imagePath ? (
                 <button

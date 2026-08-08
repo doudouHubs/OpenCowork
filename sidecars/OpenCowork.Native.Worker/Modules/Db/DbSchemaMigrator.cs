@@ -405,6 +405,8 @@ internal static class DbSchemaMigrator
               schedule_expr        TEXT,
               schedule_tz          TEXT DEFAULT 'UTC',
               prompt               TEXT NOT NULL,
+              job_type             TEXT DEFAULT 'agent',
+              payload_json         TEXT,
               agent_id             TEXT,
               model                TEXT,
               working_folder       TEXT,
@@ -750,6 +752,9 @@ internal static class DbSchemaMigrator
         EnsureColumn(connection, "sessions", "message_count", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "sessions", "ssh_connection_id", "TEXT");
         EnsureColumn(connection, "sessions", "project_id", "TEXT");
+        // 项目模型是项目级默认配置，使用增量补列保证旧数据库无需重建即可恢复持久化。
+        EnsureColumn(connection, "projects", "provider_id", "TEXT");
+        EnsureColumn(connection, "projects", "model_id", "TEXT");
         EnsureColumn(connection, "messages", "meta", "TEXT");
 
         Execute(connection, """
@@ -789,6 +794,8 @@ internal static class DbSchemaMigrator
         EnsureColumn(connection, "cron_jobs", "source_provider_id", "TEXT");
         EnsureColumn(connection, "cron_jobs", "ssh_connection_id", "TEXT");
         EnsureColumn(connection, "cron_jobs", "deleted_at", "INTEGER");
+        EnsureColumn(connection, "cron_jobs", "job_type", "TEXT DEFAULT 'agent'");
+        EnsureColumn(connection, "cron_jobs", "payload_json", "TEXT");
 
         EnsureColumn(connection, "cron_runs", "scheduled_for", "INTEGER");
         EnsureColumn(connection, "cron_runs", "job_name_snapshot", "TEXT");

@@ -603,6 +603,15 @@ function App(): React.JSX.Element {
       useCronStore.getState().removeJob(d.jobId)
     })
 
+    const offJobUpdated = ipcClient.on('cron:job-updated', (data: unknown) => {
+      const d = data as { jobId: string; enabled?: boolean; updatedAt?: number }
+      if (!d.jobId) return
+      useCronStore.getState().updateJob(d.jobId, {
+        ...(typeof d.enabled === 'boolean' ? { enabled: d.enabled } : {}),
+        ...(typeof d.updatedAt === 'number' ? { updatedAt: d.updatedAt } : {})
+      })
+    })
+
     const offRunStarted = ipcClient.on('cron:run-started', (data: unknown) => {
       const d = data as { jobId: string; runId: string }
       useCronStore.getState().setExecutionStarted(d.jobId)
@@ -743,6 +752,7 @@ function App(): React.JSX.Element {
     return () => {
       offFired()
       offRemoved()
+      offJobUpdated()
       offRunStarted()
       offRunProgress()
       offRunLog()
@@ -836,8 +846,7 @@ function App(): React.JSX.Element {
 
     void (async () => {
       const result = (await ipcClient.invoke(IPC.UPDATE_STATUS)) as
-        | { success: true; downloadedVersion: string | null }
-        | { success: false; error: string }
+        { success: true; downloadedVersion: string | null } | { success: false; error: string }
 
       if (!result.success || !result.downloadedVersion) {
         return
@@ -872,8 +881,7 @@ function App(): React.JSX.Element {
     toast.info(t('app.update.downloading'))
 
     const result = (await ipcClient.invoke(IPC.UPDATE_DOWNLOAD)) as
-      | { success: true }
-      | { success: false; error: string }
+      { success: true } | { success: false; error: string }
 
     if (!result.success) {
       setUpdateDownloadPending(false)
@@ -888,8 +896,7 @@ function App(): React.JSX.Element {
 
     setInstallingUpdate(true)
     const result = (await ipcClient.invoke(IPC.UPDATE_INSTALL)) as
-      | { success: true }
-      | { success: false; error: string }
+      { success: true } | { success: false; error: string }
 
     if (!result.success) {
       setInstallingUpdate(false)

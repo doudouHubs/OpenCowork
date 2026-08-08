@@ -232,6 +232,8 @@ export const IPC = {
   // Notify
   NOTIFY_DESKTOP: 'notify:desktop',
   NOTIFY_SESSION: 'notify:session',
+  PET_AUTOMATION_READY: 'pet:automation-ready',
+  PET_AUTOMATION_FIRED: 'pet:automation-fired',
 
   // App Updates
   UPDATE_AVAILABLE: 'update:available',

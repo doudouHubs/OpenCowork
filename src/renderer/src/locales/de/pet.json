@@ -135,7 +135,9 @@
     "voiceNotConfigured": "Kein Spracherkennungsmodell konfiguriert — wähle eines unter Einstellungen → Modell → Spracherkennung.",
     "thinking": "Denkt nach…",
     "usingTool": "Schaut sich im Projekt um ({{name}})…",
-    "notConfigured": "Noch kein Haustiermodell konfiguriert — richte eines unter Einstellungen → Desktop-Haustier → Agent ein."
+    "notConfigured": "Noch kein Haustiermodell konfiguriert — richte eines unter Einstellungen → Desktop-Haustier → Agent ein.",
+    "planInvalid": "Dieser Automatisierungsplan konnte nicht verstanden werden.",
+    "planFailed": "Dieser Automatisierungsplan konnte nicht gespeichert werden."
   },
   "basic": {
     "title": "Haustierprofil",
