@@ -46,8 +46,10 @@ export async function initializeSettingsCache(): Promise<Record<string, unknown>
 export async function reloadSettingsCache(): Promise<Record<string, unknown>> {
   if (hydratePromise) return hydratePromise
 
-  hydratePromise = ensureAgentHistoryMigrated()
-    .then(() => nativeSettingsRequest<Record<string, unknown>>('settings/read'))
+  // 历史数据迁移与设置快照互不依赖；迁移不能阻塞首屏所需的主题、字体和 onboarding 配置。
+  // 两条请求共享 Native Worker，但并行启动可以避免把数据库迁移耗时叠加到设置读取上。
+  void ensureAgentHistoryMigrated()
+  hydratePromise = nativeSettingsRequest<Record<string, unknown>>('settings/read')
     .then((settings) => {
       settingsCache = isPlainRecord(settings) ? settings : {}
       settingsHydrated = true

@@ -4,6 +4,7 @@ import { ipcClient } from '@renderer/lib/ipc/ipc-client'
 import type { PetSkin } from '@renderer/stores/pet-skin-store'
 import {
   getDefaultPetAtlasBehaviors,
+  getPetAtlasActionKeys,
   parsePetAtlasDocument,
   type PetAtlasBehaviorMap,
   type PetAtlasDocument,
@@ -36,7 +37,8 @@ export function getPetAtlasBehaviors(manifest: PetAtlasDocument): PetAtlasBehavi
 }
 
 /**
- * 行为只返回当前 atlas 中真实存在的动作。配置全失效时回退 idle，避免渲染层拿到空序列。
+ * 行为只返回当前 atlas 中真实存在的动作。配置全失效时按 atlas 的固定动作顺序取首个可用动作，
+ * 这样新增的固定行为可以兼容旧皮肤，同时不会把某个具体动作硬编码成所有皮肤的兜底。
  */
 export function getPetAtlasBehaviorActions(
   atlas: ResolvedPetAtlas,
@@ -46,7 +48,8 @@ export function getPetAtlasBehaviorActions(
   const configured = behavior?.actions ?? getDefaultPetAtlasBehaviors().idle.actions
   const available = configured.filter((pose) => Boolean(atlas.manifest.animations[pose]))
   if (available.length > 0) return available
-  return atlas.manifest.animations.idle ? ['idle'] : []
+  const firstAvailable = getPetAtlasActionKeys(atlas.manifest.animations)[0]
+  return firstAvailable ? [firstAvailable] : []
 }
 
 /**

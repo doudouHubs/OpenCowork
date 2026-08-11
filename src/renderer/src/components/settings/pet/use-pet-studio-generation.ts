@@ -9,7 +9,10 @@ import {
   buildPetActionPhasePlan,
   buildPetPosePrompt,
   buildPetPosePromptFromReference,
+  getPetChromaKeyHex,
+  resolvePetChromaKeyColor,
   type PetBackgroundMode,
+  type PetChromaKeyColor,
   type PetPoseKey
 } from '@renderer/lib/pet/pet-pose-prompts'
 import {
@@ -211,14 +214,16 @@ async function prepareGeneratedPose(
   source: ImageBlock['source'],
   useChromaKey: boolean,
   target?: PetStudioFrameGeometry,
-  removeEdgeBleed = false
+  removeEdgeBleed = false,
+  chromaKeyColor?: PetChromaKeyColor
 ): Promise<PoseResult> {
   if (!useChromaKey) return normalizeGeneratedPose(source.filePath, target, removeEdgeBleed)
 
   // 兼容 Provider 的图片先通过色键处理，再按动作帧几何归一化，两个步骤都成功才进入工程。
   const result = (await ipcClient.invoke(IPC.IMAGE_PET_CHROMA_KEY, {
     filePath: source.filePath,
-    data: source.filePath ? undefined : source.data
+    data: source.filePath ? undefined : source.data,
+    keyColor: chromaKeyColor ? getPetChromaKeyHex(chromaKeyColor) : undefined
   })) as PetChromaKeyResponse | null
   if (!result?.filePath || !result.data || result.error) {
     throw new Error(result?.error ?? 'Green-screen removal did not produce a PNG image.')
@@ -230,7 +235,8 @@ async function prepareGeneratedActionSheet(
   source: ImageBlock['source'],
   layout: PetActionSheetLayout,
   useChromaKey: boolean,
-  target?: PetStudioFrameGeometry
+  target?: PetStudioFrameGeometry,
+  chromaKeyColor?: PetChromaKeyColor
 ): Promise<PoseResult[]> {
   if (!source.filePath) {
     throw new Error('Generated pet action sheet is missing its local PNG file.')
@@ -256,7 +262,8 @@ async function prepareGeneratedActionSheet(
         },
         useChromaKey,
         target,
-        true
+        true,
+        chromaKeyColor
       )
     )
   }
@@ -388,11 +395,18 @@ export function usePetStudioGeneration({
     prompt: string
     references: Array<PetStudioReferenceImage | null>
     target?: PetStudioFrameGeometry
+    chromaKeyColor?: PetChromaKeyColor
     context: GenerationContext
     signal: AbortSignal
   }): Promise<PoseResult> => {
     const source = await requestImage(args)
-    return prepareGeneratedPose(source, args.context.useChromaKey, args.target)
+    return prepareGeneratedPose(
+      source,
+      args.context.useChromaKey,
+      args.target,
+      false,
+      args.chromaKeyColor
+    )
   }
 
   const executeTask = async (
@@ -441,6 +455,19 @@ export function usePetStudioGeneration({
     const previousReference = await getFrameReference(project, previousFrame)
     const nextReference = await getFrameReference(project, nextFrame)
     const actionLabel = animation?.label?.trim() || task.pose
+    const chromaKeyColor = context.useChromaKey
+      ? resolvePetChromaKeyColor(
+          [
+            project.subject,
+            task.pose,
+            actionLabel,
+            task.actionDescription,
+            task.appearanceInstruction
+          ]
+            .filter(Boolean)
+            .join(' ')
+        )
+      : undefined
     // 缺失动作的首帧可能包含浴缸、床铺等更宽场景，不能套用 idle 画布把主体整体缩小。
     // 只有替换现有帧或在已有动作后续帧时，才继承该动作的真实几何基线。
     const targetGeometry = targetFrame?.geometry ?? afterFrame?.geometry ?? nextFrame?.geometry
@@ -458,9 +485,15 @@ export function usePetStudioGeneration({
         ? buildPetPosePromptFromReference(
             task.pose as PetPoseKey,
             project.subject,
-            context.backgroundMode
+            context.backgroundMode,
+            chromaKeyColor
           )
-        : buildPetPosePrompt(task.pose as PetPoseKey, project.subject, context.backgroundMode)
+        : buildPetPosePrompt(
+            task.pose as PetPoseKey,
+            project.subject,
+            context.backgroundMode,
+            chromaKeyColor
+          )
     } else if (task.mode === 'append') {
       const continuityReference = previousReference ?? targetReference
       references = [identityReference, continuityReference, nextReference]
@@ -477,6 +510,7 @@ export function usePetStudioGeneration({
         hasNextFrame: Boolean(nextFrame),
         closesLoop: task.closesLoop === true,
         backgroundMode: context.backgroundMode,
+        chromaKeyColor,
         geometry: targetGeometry
       })
     } else if (task.mode === 'identity') {
@@ -485,6 +519,7 @@ export function usePetStudioGeneration({
         subject: project.subject,
         appearanceInstruction: task.appearanceInstruction ?? '',
         backgroundMode: context.backgroundMode,
+        chromaKeyColor,
         geometry: targetFrame!.geometry
       })
     } else {
@@ -497,6 +532,7 @@ export function usePetStudioGeneration({
         totalFrames,
         actionDescription: task.actionDescription ?? animation?.description,
         backgroundMode: context.backgroundMode,
+        chromaKeyColor,
         geometry: targetFrame!.geometry,
         appearanceInstruction:
           task.mode === 'restyle' ? (task.appearanceInstruction ?? '') : undefined
@@ -507,6 +543,7 @@ export function usePetStudioGeneration({
       prompt,
       references,
       target: targetGeometry,
+      chromaKeyColor,
       context,
       signal
     })
@@ -773,6 +810,13 @@ export function usePetStudioGeneration({
       const project = projectRef.current
       const animation = project.animations[request.pose]
       const frames = animation?.frames ?? []
+      const chromaKeyColor = context.useChromaKey
+        ? resolvePetChromaKeyColor(
+            [project.subject, request.pose, request.actionLabel, request.actionDescription]
+              .filter(Boolean)
+              .join(' ')
+          )
+        : undefined
       const expected = request.expectedFrameIds
       if (
         request.kind === 'action' &&
@@ -841,6 +885,7 @@ export function usePetStudioGeneration({
         loop: isLoopingAction,
         phasePlan,
         backgroundMode: context.backgroundMode,
+        chromaKeyColor,
         geometry: targetGeometry
       })
       const source = await requestImage({
@@ -853,7 +898,8 @@ export function usePetStudioGeneration({
         source,
         layout,
         context.useChromaKey,
-        targetGeometry
+        targetGeometry,
+        chromaKeyColor
       )
       if (controller.signal.aborted) {
         throw new DOMException('Pet Studio generation was cancelled.', 'AbortError')

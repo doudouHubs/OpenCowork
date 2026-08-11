@@ -93,6 +93,8 @@ const WALK_SPEED = 55
 const MENU_WIDTH = 236
 const CHAT_WIDTH = 292
 const BUBBLE_MS = 3800
+const REPORT_TIME_ACTIVITY_MS = 2600
+const REPORT_TIME_BUBBLE_MS = 5200
 const REPLY_BUBBLE_MIN_MS = 12_000
 const REPLY_BUBBLE_MAX_MS = 32_000
 const DREAM_BUBBLE_READING_MS_PER_CHARACTER = 60
@@ -123,6 +125,36 @@ function dreamBubbleMs(text: string, minDurationSeconds: number): number {
   )
 }
 
+function formatPetClockTime(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+/** 只计算未来边界，启动时即使刚过整点也不会补报上一时段。 */
+function getNextPetReportBoundary(now: Date): Date {
+  const next = new Date(now)
+  next.setSeconds(0, 0)
+  if (now.getMinutes() < 30) {
+    next.setMinutes(30)
+  } else {
+    next.setHours(next.getHours() + 1, 0, 0, 0)
+  }
+  return next
+}
+
+function renderBubbleText(text: string, emphasizedText?: string): React.ReactNode {
+  if (!emphasizedText) return text
+  const start = text.indexOf(emphasizedText)
+  if (start < 0) return text
+  const end = start + emphasizedText.length
+  return (
+    <>
+      {text.slice(0, start)}
+      <strong>{text.slice(start, end)}</strong>
+      {text.slice(end)}
+    </>
+  )
+}
+
 function waitForPetAutomation(durationMs: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, durationMs))
 }
@@ -135,6 +167,7 @@ interface BubbleState {
   text: string
   source: BubbleSource
   imagePath?: string
+  emphasizedText?: string
   /** Clickable bubble: clicking opens the chat input to continue the topic. */
   interactive?: boolean
 }
@@ -227,6 +260,8 @@ export function PetView(): React.JSX.Element | null {
   const hunger = usePetStore((s) => s.hunger)
   const cleanliness = usePetStore((s) => s.cleanliness)
   const mood = usePetStore((s) => s.mood)
+  const autoCareEnabled = usePetCareStore((s) => s.autoCareEnabled)
+  const autoCareThreshold = usePetCareStore((s) => s.autoCareThreshold)
   const growth = usePetStore((s) => s.growth)
   const coins = usePetStore((s) => s.coins)
   const sleeping = usePetStore((s) => s.sleeping)
@@ -294,6 +329,7 @@ export function PetView(): React.JSX.Element | null {
   const petAutomationDrainingRef = useRef(false)
   const petAutomationGenerationRef = useRef(0)
   const petAutomationLastActionAtRef = useRef(0)
+  const autoCareConfigInitializedRef = useRef(false)
 
   useEffect(
     () => () => {
@@ -322,7 +358,8 @@ export function PetView(): React.JSX.Element | null {
       duration = BUBBLE_MS,
       interactive = false,
       source: BubbleSource = 'default',
-      imagePath?: string
+      imagePath?: string,
+      emphasizedText?: string
     ) => {
       if (!text) return
       if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current)
@@ -335,8 +372,8 @@ export function PetView(): React.JSX.Element | null {
       // on every streamed delta.
       setBubble((prev) =>
         prev
-          ? { ...prev, text, interactive, source, imagePath }
-          : { id: Date.now(), text, interactive, source, imagePath }
+          ? { ...prev, text, interactive, source, imagePath, emphasizedText }
+          : { id: Date.now(), text, interactive, source, imagePath, emphasizedText }
       )
       bubbleTimerRef.current = window.setTimeout(() => {
         bubbleSourceRef.current = null
@@ -433,6 +470,63 @@ export function PetView(): React.JSX.Element | null {
       if (transientTokenRef.current === token) setActivity('idle')
     }, duration)
   }, [])
+
+  const showReportTimeBubble = useCallback(
+    (boundary: Date): void => {
+      const time = formatPetClockTime(boundary)
+      const text = pickBubble('reportTime', { time })
+      if (!text) return
+      playTransient('report-time', REPORT_TIME_ACTIVITY_MS)
+      showBubble(text, REPORT_TIME_BUBBLE_MS, false, 'default', undefined, time)
+    },
+    [pickBubble, playTransient, showBubble]
+  )
+
+  const tryReportTime = useCallback(
+    (boundary: Date): void => {
+      const store = usePetStore.getState()
+      // 报时是被动技能，但不能打断任何已有动作或离开桌面的状态；错过的边界不排队补播。
+      if (
+        activityRef.current !== 'idle' ||
+        store.sleeping ||
+        store.awayTask ||
+        dozingRef.current ||
+        chatOpenRef.current ||
+        menuOpenRef.current ||
+        dragRef.current
+      ) {
+        return
+      }
+      showReportTimeBubble(boundary)
+    },
+    [showReportTimeBubble]
+  )
+
+  useEffect(() => {
+    if (!hydrated) return
+    let disposed = false
+    let timer: number | null = null
+
+    const scheduleNext = (): void => {
+      const boundary = getNextPetReportBoundary(new Date())
+      const delay = Math.max(0, boundary.getTime() - Date.now())
+      timer = window.setTimeout(() => {
+        if (disposed) return
+        const now = new Date()
+        // 系统挂起或事件循环阻塞跨过该分钟时，直接跳过本次并等待下一个边界。
+        if (now.getHours() === boundary.getHours() && now.getMinutes() === boundary.getMinutes()) {
+          tryReportTime(boundary)
+        }
+        scheduleNext()
+      }, delay)
+    }
+
+    scheduleNext()
+    return () => {
+      disposed = true
+      if (timer !== null) window.clearTimeout(timer)
+    }
+  }, [hydrated, tryReportTime])
 
   // For auto-triggered celebrations (level-up, big meal, check-in…): never
   // interrupt a sleeping/away/dozing pet — the pose would end on 'idle' and
@@ -618,16 +712,19 @@ export function PetView(): React.JSX.Element | null {
       dozingRef.current ||
       chatOpenRef.current ||
       menuOpenRef.current ||
-      dragRef.current ||
-      activityRef.current !== 'idle'
+      dragRef.current
     ) {
       return false
     }
 
     const actions = getAutoCareActionOrder(store, config.autoCareThreshold)
+    if (actions.length === 0) return false
+
+    // 闲逛不是业务状态；自动照料命中时先停下移动，避免动作动画被走路覆盖。
+    stopWalk()
     // 规则校验仍以 pet-store 为准；最低项无法执行时，继续照料下一项低状态。
     return actions.some((action) => runCareAction(action, false))
-  }, [runCareAction])
+  }, [runCareAction, stopWalk])
 
   const startWalk = useCallback(
     (swim = false) => {
@@ -828,6 +925,21 @@ export function PetView(): React.JSX.Element | null {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, careHydrated])
+
+  // 打开自动照料或调整阈值后立即补检，不能让用户再等一个完整的 30 秒周期。
+  useEffect(() => {
+    if (!hydrated || !careHydrated) return
+    if (!autoCareConfigInitializedRef.current) {
+      autoCareConfigInitializedRef.current = true
+      return
+    }
+    if (!autoCareEnabled) return
+
+    const timer = window.setTimeout(() => {
+      if (usePetCareStore.getState().autoCareEnabled) tryAutoCare()
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [hydrated, careHydrated, autoCareEnabled, autoCareThreshold, tryAutoCare])
 
   // Stat decay tick
   useEffect(() => {
@@ -1128,6 +1240,7 @@ export function PetView(): React.JSX.Element | null {
           requestStartedAt,
           providerId: agentConfig.providerId,
           modelId: agentConfig.modelId,
+          reasoningEffort: agentConfig.reasoningEffort,
           persona,
           userText: text,
           image: image ? { data: image.data, mediaType: image.mediaType } : null,
@@ -1546,7 +1659,9 @@ export function PetView(): React.JSX.Element | null {
                   />
                 </button>
               ) : null}
-              <div className="break-words">{bubble.text}</div>
+              <div className="break-words">
+                {renderBubbleText(bubble.text, bubble.emphasizedText)}
+              </div>
             </motion.div>
           ) : hoveringPet && !menuOpen ? (
             <div

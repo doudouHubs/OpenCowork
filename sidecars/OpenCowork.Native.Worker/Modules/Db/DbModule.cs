@@ -60,6 +60,10 @@
         context.Register("db/draw-runs-save", DbDrawRunTools.Save);
         context.Register("db/draw-runs-delete", DbDrawRunTools.Delete);
         context.Register("db/draw-runs-clear", DbDrawRunTools.Clear);
+        context.Register("db/pet-dreams-initialize", DbPetDreamTools.Initialize);
+        context.Register("db/pet-dreams-list", DbPetDreamTools.List);
+        context.Register("db/pet-dreams-list-page", DbPetDreamTools.ListPage);
+        context.Register("db/pet-dreams-save", DbPetDreamTools.Save);
         context.Register("db/cron-jobs-create", DbCronTools.CreateJob);
         context.Register("db/cron-jobs-update", DbCronTools.UpdateJob);
         context.Register("db/cron-jobs-get", DbCronTools.GetJob);

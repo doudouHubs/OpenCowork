@@ -2,6 +2,7 @@ import './assets/main.css'
 import { createRoot } from 'react-dom/client'
 import { initializeI18n } from './locales'
 import { installStreamingPerfMonitor } from './lib/streaming-perf'
+import { StartupSplash } from './components/StartupSplash'
 
 const isNotifyWindow = window.location.hash.startsWith('#notify')
 const appView = new URLSearchParams(window.location.search).get('appView')
@@ -9,30 +10,48 @@ const appView = new URLSearchParams(window.location.search).get('appView')
 installStreamingPerfMonitor()
 
 const root = createRoot(document.getElementById('root')!)
+const rendererStartupStartedAt = performance.now()
+
+function recordRendererStartupPhase(phase: string): void {
+  if (!import.meta.env.DEV) return
+  console.debug('[RendererStartup]', phase, {
+    durationMs: Math.round(performance.now() - rendererStartupStartedAt)
+  })
+}
 
 async function renderWindowSurface(): Promise<void> {
-  await initializeI18n()
+  const i18nPromise = initializeI18n()
 
   if (isNotifyWindow) {
-    const { NotifyWindow } = await import('./components/notify/NotifyWindow')
+    const componentPromise = import('./components/notify/NotifyWindow')
+    const [{ NotifyWindow }] = await Promise.all([componentPromise, i18nPromise])
     root.render(<NotifyWindow />)
     return
   }
 
   if (appView === 'pet') {
-    const { PetWindow } = await import('./components/pet/PetWindow')
+    const componentPromise = import('./components/pet/PetWindow')
+    const [{ PetWindow }] = await Promise.all([componentPromise, i18nPromise])
     root.render(<PetWindow />)
     return
   }
 
   if (appView === 'ssh') {
-    const { SshWindowApp } = await import('./components/ssh/SshWindowApp')
+    const componentPromise = import('./components/ssh/SshWindowApp')
+    const [{ SshWindowApp }] = await Promise.all([componentPromise, i18nPromise])
     root.render(<SshWindowApp />)
     return
   }
 
-  const { default: App } = await import('./App')
+  // 主窗口先接管静态启动壳，避免 App/i18n 的异步模块加载期间出现空白。
+  root.render(<StartupSplash />)
+  recordRendererStartupPhase('startup_splash_rendered')
+
+  const appModulePromise = import('./App')
+  const [{ default: App }] = await Promise.all([appModulePromise, i18nPromise])
+  recordRendererStartupPhase('app_and_i18n_ready')
   root.render(<App />)
+  recordRendererStartupPhase('app_rendered')
 }
 
 void renderWindowSurface().catch((error) => {

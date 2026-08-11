@@ -306,6 +306,8 @@ export async function registerDbHandlers(options: RegisterDbHandlersOptions = {}
       workingFolder?: string | null
       sshConnectionId?: string | null
       pluginId?: string | null
+      providerId?: string | null
+      modelId?: string | null
       pinned?: boolean
       createdAt?: number
       updatedAt?: number
@@ -321,6 +323,8 @@ export async function registerDbHandlers(options: RegisterDbHandlersOptions = {}
         workingFolder: string | null
         sshConnectionId: string | null
         pluginId: string | null
+        providerId: string | null
+        modelId: string | null
         pinned: boolean
         updatedAt: number
       }>

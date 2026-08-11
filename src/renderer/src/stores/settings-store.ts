@@ -706,12 +706,13 @@ export const useSettingsStore = create<SettingsStore>()(
             code: null,
             acp: null
           }
-        } else if (
-          (state.promptRecommendationModels as Record<string, unknown>).acp === undefined
-        ) {
-          ;(
+        } else {
+          const promptRecommendationModels =
             state.promptRecommendationModels as Record<string, PromptRecommendationModelBinding>
-          ).acp = null
+          delete promptRecommendationModels.readonly
+          if (promptRecommendationModels.acp === undefined) {
+            promptRecommendationModels.acp = null
+          }
         }
         if (state.newSessionDefaultModel === undefined) {
           state.newSessionDefaultModel = null

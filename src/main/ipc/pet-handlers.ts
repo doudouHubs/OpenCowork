@@ -8,6 +8,25 @@ import { safeSendMessagePackToAllWindows, safeSendMessagePackToWindow } from '..
 import { recordPetChatDiagnostic } from '../pet-chat-diagnostics'
 import { validatePetAutomationPayload, type PetAutomationJobPayload } from '../../shared/pet-plan'
 import {
+  PET_DREAM_HISTORY_EMOTIONS,
+  PET_DREAM_HISTORY_MAX_PAGE_SIZE,
+  PET_DREAM_HISTORY_PAGE_SIZE,
+  normalizePetDreamHistoryTitle,
+  type PetDreamHistoryEmotion,
+  type PetDreamHistoryPage,
+  type PetDreamHistoryPageRequest,
+  type PetDreamHistoryRecord,
+  type SavePetDreamHistoryInput
+} from '../../shared/pet-dream-history'
+import {
+  createPetDreamId,
+  listPetDreamRows,
+  listPetDreamRowsPage,
+  normalizePetDreamImageFileName,
+  resolvePetDreamImagePath,
+  savePetDreamRow
+} from '../db/pet-dreams-dao'
+import {
   decodePersistedStoreState,
   initializeSettingsCache,
   readSettings,
@@ -48,6 +67,107 @@ type PetTtsStreamArgs = {
 }
 
 const petTtsStreams = new Map<string, AbortController>()
+
+function normalizePetDreamEmotion(value: unknown): PetDreamHistoryEmotion | null {
+  return typeof value === 'string' &&
+    PET_DREAM_HISTORY_EMOTIONS.includes(value as PetDreamHistoryEmotion)
+    ? (value as PetDreamHistoryEmotion)
+    : null
+}
+
+function parsePetDreamKeywords(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value) as unknown
+    if (!Array.isArray(parsed)) return []
+    return [
+      ...new Set(
+        parsed
+          .filter((item): item is string => typeof item === 'string')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      )
+    ]
+  } catch {
+    return []
+  }
+}
+
+function normalizePetDreamHistoryPageRequest(
+  args: PetDreamHistoryPageRequest | null | undefined
+): Required<PetDreamHistoryPageRequest> {
+  const page =
+    typeof args?.page === 'number' && Number.isFinite(args.page)
+      ? Math.max(1, Math.floor(args.page))
+      : 1
+  const pageSize =
+    typeof args?.pageSize === 'number' && Number.isFinite(args.pageSize)
+      ? Math.min(PET_DREAM_HISTORY_MAX_PAGE_SIZE, Math.max(1, Math.floor(args.pageSize)))
+      : PET_DREAM_HISTORY_PAGE_SIZE
+  return { page, pageSize }
+}
+
+function toPetDreamHistoryRecord(
+  row: Awaited<ReturnType<typeof listPetDreamRows>>[number]
+): PetDreamHistoryRecord {
+  return {
+    id: row.id,
+    createdAt: row.created_at,
+    title: normalizePetDreamHistoryTitle(row.title, row.dream_text, row.created_at),
+    creativePrompt: row.creative_prompt,
+    effectivePrompt: row.effective_prompt,
+    keywords: parsePetDreamKeywords(row.keywords_json),
+    themeId: row.theme_id,
+    themeLabel: row.theme_label,
+    dream: row.dream_text,
+    sleepTalk: row.sleep_talk,
+    emotion: normalizePetDreamEmotion(row.emotion),
+    selfAppears: row.self_appears === null ? null : row.self_appears === 1,
+    imagePath: resolvePetDreamImagePath(row.image_file_name)
+  }
+}
+
+function normalizePetDreamHistoryInput(args: SavePetDreamHistoryInput | null | undefined) {
+  const source = args ?? ({} as SavePetDreamHistoryInput)
+  const dream = typeof source.dream === 'string' ? source.dream.trim() : ''
+  if (!dream) throw new Error('Pet dream result must not be empty')
+
+  const keywords = Array.isArray(source.keywords)
+    ? [
+        ...new Set(
+          source.keywords
+            .filter((keyword): keyword is string => typeof keyword === 'string')
+            .map((keyword) => keyword.trim())
+            .filter(Boolean)
+        )
+      ]
+    : []
+  const emotion = normalizePetDreamEmotion(source.emotion)
+  const selfAppears = typeof source.selfAppears === 'boolean' ? source.selfAppears : null
+  const createdAt =
+    typeof source.createdAt === 'number' && Number.isFinite(source.createdAt)
+      ? Math.round(source.createdAt)
+      : Date.now()
+
+  return {
+    id: typeof source.id === 'string' && source.id.trim() ? source.id.trim() : createPetDreamId(),
+    createdAt,
+    title: normalizePetDreamHistoryTitle(source.title, dream, createdAt),
+    creativePrompt: typeof source.creativePrompt === 'string' ? source.creativePrompt : '',
+    effectivePrompt: typeof source.effectivePrompt === 'string' ? source.effectivePrompt : '',
+    keywordsJson: JSON.stringify(keywords),
+    themeId:
+      typeof source.themeId === 'string' && source.themeId.trim() ? source.themeId.trim() : null,
+    themeLabel:
+      typeof source.themeLabel === 'string' && source.themeLabel.trim()
+        ? source.themeLabel.trim()
+        : null,
+    dreamText: dream,
+    sleepTalk: typeof source.sleepTalk === 'string' ? source.sleepTalk.trim() : '',
+    emotion,
+    selfAppears,
+    imageFileName: normalizePetDreamImageFileName(source.imagePath)
+  }
+}
 
 async function streamChatTts(
   args: PetTtsStreamArgs,
@@ -497,6 +617,35 @@ export function registerPetHandlers(petDeps: PetWindowDeps): void {
   // changes; the pet window (a separate renderer) picks them up live.
   registerMessagePackHandler<{ kind: string; payload?: unknown }>('pet:sync', (args) => {
     safeSendMessagePackToAllWindows('pet:sync-event', args ?? { kind: 'unknown' })
+  })
+
+  registerMessagePackHandler<PetDreamHistoryPageRequest, PetDreamHistoryPage>(
+    'pet:dream-history:list',
+    async (args) => {
+      const request = normalizePetDreamHistoryPageRequest(args)
+      const result = await listPetDreamRowsPage(request.page, request.pageSize)
+      const total = Math.max(0, Math.floor(result.total))
+      const totalPages = total > 0 ? Math.ceil(total / request.pageSize) : 0
+      return {
+        records: result.rows.map(toPetDreamHistoryRecord),
+        page: request.page,
+        pageSize: request.pageSize,
+        total,
+        totalPages,
+        hasNext: request.page < totalPages,
+        hasPrevious: request.page > 1 && totalPages > 0
+      }
+    }
+  )
+
+  registerMessagePackHandler<SavePetDreamHistoryInput>('pet:dream-history:save', async (args) => {
+    const input = normalizePetDreamHistoryInput(args)
+    await savePetDreamRow(input)
+    safeSendMessagePackToAllWindows('pet:sync-event', {
+      kind: 'dream-record',
+      payload: { id: input.id }
+    })
+    return { id: input.id }
   })
 
   // From the pet's context menu: focus the main window on the pet studio.

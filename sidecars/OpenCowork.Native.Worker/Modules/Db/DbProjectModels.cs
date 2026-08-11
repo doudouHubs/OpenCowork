@@ -17,6 +17,12 @@ internal sealed class ProjectRow
     [JsonPropertyName("plugin_id")]
     public string? PluginId { get; set; }
 
+    [JsonPropertyName("provider_id")]
+    public string? ProviderId { get; set; }
+
+    [JsonPropertyName("model_id")]
+    public string? ModelId { get; set; }
+
     [JsonPropertyName("pinned")]
     public int Pinned { get; set; }
 

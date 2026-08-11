@@ -56,6 +56,9 @@ export function WorkspaceView(): React.JSX.Element {
   const setBottomTerminalDockOpen = useUIStore((s) => s.setBottomTerminalDockOpen)
   const updateSessionMode = useChatStore((s) => s.updateSessionMode)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
+  const activeSessionIsStreaming = useChatStore((s) =>
+    s.activeSessionId ? Boolean(s.streamingMessages[s.activeSessionId]) : false
+  )
 
   const sessionView = useChatStore(
     useShallow((state) => {
@@ -111,6 +114,7 @@ export function WorkspaceView(): React.JSX.Element {
   }
 
   const goToChat = (): void => {
+    if (activeSessionIsStreaming) return
     setMode('cowork')
     if (activeSessionId) updateSessionMode(activeSessionId, 'cowork')
   }

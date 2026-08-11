@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from 'react'
 import { drawPetDream } from '@renderer/lib/pet/pet-dream-image'
+import { savePetDreamHistory } from '@renderer/lib/pet/pet-dream-history'
 import { runPetDream } from '@renderer/lib/pet/pet-proactive'
 import { speakPetText, stopPetSpeech } from '@renderer/lib/pet/pet-voice'
 import { usePetStore } from '@renderer/stores/pet-store'
@@ -63,6 +64,28 @@ export function usePetDream({ active, paused, onDream, onDreamEnd }: UsePetDream
         // 用户选择图文同时出现，因此先等待绘图；绘图是增强层，失败或超时后降级纯梦话。
         const imagePath = await drawPetDream(dream, signal)
         if (cancelled || signal.aborted || !usePetStore.getState().sleeping) return
+
+        // 图片只是梦境记录的增强层；即使绘图模型不可用，也必须先把文字梦境落到独立数据库。
+        try {
+          await savePetDreamHistory({
+            createdAt: Date.now(),
+            title: dream.title,
+            creativePrompt: dream.creativePrompt,
+            effectivePrompt: dream.effectivePrompt,
+            keywords: dream.keywords,
+            themeId: dream.themeId,
+            themeLabel: dream.themeLabel,
+            dream: dream.dream,
+            sleepTalk: dream.sleepTalk,
+            emotion: dream.emotion,
+            selfAppears: dream.selfAppears,
+            imagePath
+          })
+        } catch (error) {
+          // 历史展示失败不能吞掉当前梦话；下一次睡眠仍可继续生成记录。
+          console.warn('[Pet] failed to save dream history:', error)
+        }
+
         emitDream({ text: dream.sleepTalk, ...(imagePath ? { imagePath } : {}) })
 
         // 新梦话开始时终止上一句尚未完成的合成或播放，避免短随机间隔造成语音重叠。

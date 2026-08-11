@@ -89,6 +89,9 @@ export function CommandPalette(): React.JSX.Element {
   const deleteSession = useChatStore((s) => s.deleteSession)
   const togglePinSession = useChatStore((s) => s.togglePinSession)
   const updateSessionMode = useChatStore((s) => s.updateSessionMode)
+  const activeSessionIsStreaming = useChatStore((s) =>
+    s.activeSessionId ? Boolean(s.streamingMessages[s.activeSessionId]) : false
+  )
   const mode = useUIStore((s) => s.mode)
   const chatView = useUIStore((s) => s.chatView)
   const setMode = useUIStore((s) => s.setMode)
@@ -118,12 +121,13 @@ export function CommandPalette(): React.JSX.Element {
 
   const handleModeChange = useCallback(
     (nextMode: AppMode): void => {
+      if (activeSessionIsStreaming) return
       setMode(nextMode)
       if (chatView === 'session' && activeSessionId) {
         updateSessionMode(activeSessionId, nextMode)
       }
     },
-    [activeSessionId, chatView, setMode, updateSessionMode]
+    [activeSessionId, activeSessionIsStreaming, chatView, setMode, updateSessionMode]
   )
 
   const activeSession = sessions.find((s) => s.id === activeSessionId)
@@ -246,6 +250,11 @@ export function CommandPalette(): React.JSX.Element {
           {(
             [
               {
+                value: 'chat' as AppMode,
+                label: t('commandPalette.switchToChat'),
+                icon: <MessageSquare className="size-4" />
+              },
+              {
                 value: 'clarify' as AppMode,
                 label: t('commandPalette.switchToClarify'),
                 icon: <CircleHelp className="size-4" />
@@ -268,6 +277,11 @@ export function CommandPalette(): React.JSX.Element {
             ] as const
           )
             .filter((m) => m.value !== mode)
+            .filter((m) => {
+              const session = sessions.find((item) => item.id === activeSessionId)
+              if (!session?.projectId) return m.value === 'chat'
+              return true
+            })
             .map((m) => (
               <CommandItem
                 key={m.value}

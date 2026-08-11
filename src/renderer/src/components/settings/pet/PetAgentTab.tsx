@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Bot, Loader2, Play, RotateCcw, Sparkles, Volume2 } from 'lucide-react'
@@ -22,6 +22,7 @@ import {
   type PetProactiveFreq,
   type PetVoiceMode
 } from '@renderer/stores/pet-agent-store'
+import type { ReasoningEffortLevel } from '@renderer/lib/api/types'
 import { PET_VOICE_PRESETS, playPetVoice } from '@renderer/lib/pet/pet-voice'
 import { usePetStore } from '@renderer/stores/pet-store'
 import { useProviderStore } from '@renderer/stores/provider-store'
@@ -31,6 +32,8 @@ import { BUILTIN_PET_PROMPT } from '@renderer/lib/pet/pet-agent'
 const PROJECT_NONE = '__none__'
 const VOICE_DEFAULT = '__default__'
 const VOICE_CUSTOM = '__custom__'
+const REASONING_DISABLED = '__disabled__'
+const EMPTY_REASONING_LEVELS: ReasoningEffortLevel[] = []
 const ALL_VOICE_PRESETS = [...PET_VOICE_PRESETS.openai, ...PET_VOICE_PRESETS.mimo]
 
 function toOptionValue(providerId: string, modelId: string): string {
@@ -49,6 +52,7 @@ export function PetAgentTab(): React.JSX.Element {
 
   const providerId = usePetAgentStore((s) => s.providerId)
   const modelId = usePetAgentStore((s) => s.modelId)
+  const reasoningEffort = usePetAgentStore((s) => s.reasoningEffort)
   const systemPrompt = usePetAgentStore((s) => s.systemPrompt)
   const projectId = usePetAgentStore((s) => s.projectId)
   const proactive = usePetAgentStore((s) => s.proactive)
@@ -58,6 +62,9 @@ export function PetAgentTab(): React.JSX.Element {
 
   const [selection, setSelection] = useState(
     providerId && modelId ? toOptionValue(providerId, modelId) : ''
+  )
+  const [reasoningEffortDraft, setReasoningEffortDraft] = useState<ReasoningEffortLevel | null>(
+    reasoningEffort
   )
   const [promptDraft, setPromptDraft] = useState(systemPrompt)
   const [projectDraft, setProjectDraft] = useState(projectId ?? PROJECT_NONE)
@@ -85,6 +92,17 @@ export function PetAgentTab(): React.JSX.Element {
   const [voiceTagDraft, setVoiceTagDraft] = useState(voiceTag)
   const [voiceTesting, setVoiceTesting] = useState(false)
 
+  useEffect(() => {
+    // 宠物 Agent 配置通过 IPC 异步水合；初次渲染时 store 可能还是默认空值，
+    // 如果只依赖 useState 初始值，已保存的模型就不会回填，后续等级控件也无法找到模型能力。
+    setSelection(providerId && modelId ? toOptionValue(providerId, modelId) : '')
+  }, [modelId, providerId])
+
+  useEffect(() => {
+    // 让设置页在跨窗口同步或重新水合后显示最新等级，但不影响本页尚未提交的模型选择。
+    setReasoningEffortDraft(reasoningEffort)
+  }, [reasoningEffort])
+
   const chatModelGroups = useMemo(
     () =>
       providers
@@ -98,6 +116,32 @@ export function PetAgentTab(): React.JSX.Element {
         .filter((group) => group.models.length > 0),
     [providers]
   )
+
+  const selectedChatModel = useMemo(() => {
+    const [selectedProviderId, selectedModelId] = fromOptionValue(selection)
+    return providers
+      .find((provider) => provider.id === selectedProviderId)
+      ?.models.find((model) => model.id === selectedModelId)
+  }, [providers, selection])
+  const reasoningLevels =
+    selectedChatModel?.thinkingConfig?.reasoningEffortLevels ?? EMPTY_REASONING_LEVELS
+  const selectedReasoningEffort =
+    reasoningEffortDraft && reasoningLevels.includes(reasoningEffortDraft)
+      ? reasoningEffortDraft
+      : null
+
+  useEffect(() => {
+    // provider 列表尚未水合时没有模型能力可供判断，不能把已保存的等级误清空。
+    if (
+      !selectedChatModel ||
+      !reasoningEffortDraft ||
+      reasoningLevels.includes(reasoningEffortDraft)
+    ) {
+      return
+    }
+    // 模型切换后旧等级可能不再受支持，必须清空而不是把无效参数继续传给 Agent。
+    setReasoningEffortDraft(null)
+  }, [reasoningEffortDraft, reasoningLevels, selectedChatModel])
 
   // TTS candidates: speech-category models plus anything that looks like a
   // TTS / audio-capable model (e.g. mimo-v2.5-tts used via chat/completions).
@@ -146,11 +190,13 @@ export function PetAgentTab(): React.JSX.Element {
   const save = (): void => {
     const [nextProviderId, nextModelId] = fromOptionValue(selection)
     const [nextVoiceProviderId, nextVoiceModelId] = fromOptionValue(voiceSelection)
+    const nextReasoningEffort = selectedReasoningEffort
     const project =
       projectDraft === PROJECT_NONE ? null : (projects.find((p) => p.id === projectDraft) ?? null)
     usePetAgentStore.getState().setConfig({
       providerId: nextProviderId || null,
       modelId: nextModelId || null,
+      reasoningEffort: nextReasoningEffort,
       systemPrompt: promptDraft.trim() === BUILTIN_PET_PROMPT.trim() ? '' : promptDraft,
       projectId: project?.id ?? null,
       projectName: project?.name ?? null,
@@ -209,6 +255,42 @@ export function PetAgentTab(): React.JSX.Element {
             </SelectContent>
           </Select>
         )}
+        {reasoningLevels.length > 0 ? (
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">{t('agent.reasoningEffort')}</span>
+              <Select
+                value={selectedReasoningEffort ?? REASONING_DISABLED}
+                onValueChange={(value) =>
+                  setReasoningEffortDraft(
+                    value === REASONING_DISABLED ? null : (value as ReasoningEffortLevel)
+                  )
+                }
+              >
+                <SelectTrigger className="h-8 w-full text-xs sm:w-52">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={REASONING_DISABLED} className="text-xs">
+                    {t('agent.reasoningDisabled')}
+                  </SelectItem>
+                  {reasoningLevels.map((level) => (
+                    <SelectItem key={level} value={level} className="text-xs">
+                      {t(`agent.reasoningLevels.${level}`, { defaultValue: level.toUpperCase() })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              {t('agent.reasoningHint')}
+            </p>
+          </div>
+        ) : selectedChatModel?.supportsThinking ? (
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
+            {t('agent.reasoningUnavailable')}
+          </p>
+        ) : null}
       </section>
 
       <section className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-4">

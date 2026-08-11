@@ -998,31 +998,33 @@ export function TasksPage(): React.JSX.Element {
                             <Clock3 className="size-4 text-muted-foreground" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate text-sm font-medium text-foreground">
+                            <div className="min-w-0">
+                              <span className="block truncate text-sm font-medium leading-5 text-foreground">
                                 {item.name}
                               </span>
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               <span
                                 className={cn(
-                                  'rounded px-1.5 py-0.5 text-[10px] font-medium',
+                                  'shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-medium',
                                   getStatusClass(status, item.job)
                                 )}
                               >
                                 {getStatusLabel(status, t, item.job)}
                               </span>
                               {item.job?.jobType === 'pet' && (
-                                <span className="flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                                <span className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
                                   <PawPrint className="size-3" />
                                   {t('tasksPage.petAutomation', { defaultValue: 'Pet automation' })}
                                 </span>
                               )}
                               {item.job && (
-                                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                                <span className="shrink-0 whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                                   {scheduleKindLabel(item.job.schedule.kind, t)}
                                 </span>
                               )}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                               {item.job?.jobType !== 'pet' && (
                                 <span>
                                   {t('tasksPage.labelSource', { defaultValue: 'Source' })}:{' '}

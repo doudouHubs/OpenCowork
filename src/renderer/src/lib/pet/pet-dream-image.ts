@@ -17,9 +17,7 @@ async function resolveCurrentPetReference(): Promise<NativeImageReference | null
   // 未水合时无法判断 null 是“默认皮肤”还是“配置尚未回来”，严格模式只能暂缓绘图。
   if (!usePetSkinStore.persist.hasHydrated()) return null
   const { activeSkinId, skins } = usePetSkinStore.getState()
-  const skin = activeSkinId
-    ? skins.find((candidate) => candidate.id === activeSkinId)
-    : undefined
+  const skin = activeSkinId ? skins.find((candidate) => candidate.id === activeSkinId) : undefined
   const atlas = activeSkinId ? (skin ? await resolvePetSkinAtlas(skin) : null) : DEFAULT_PET_ATLAS
   if (!atlas) return null
 
@@ -37,7 +35,9 @@ function buildPetDreamImagePrompt(dream: PetDreamResult): string {
           'Preserve its species, face, body proportions, colors, markings, accessories, and character design. Change only its pose and the surrounding dream scene.',
           'Do not copy the reference background or treat the reference as the finished composition.'
         ]
-      : ['The pet is not visible in this dream scene. Do not invent or add the pet as a character.']),
+      : [
+          'The pet is not visible in this dream scene. Do not invent or add the pet as a character.'
+        ]),
     'Preserve the concrete setting, characters, objects, events, and emotional tone from the dream.',
     'Do not invent a later event, alternate ending, second scene, collage, text, caption, speech bubble, or UI.',
     `Primary emotion: ${dream.emotion}`,

@@ -527,6 +527,8 @@ internal static class DbSchemaMigrator
               working_folder TEXT,
               ssh_connection_id TEXT,
               plugin_id TEXT,
+              provider_id TEXT,
+              model_id TEXT,
               pinned INTEGER DEFAULT 0,
               created_at INTEGER NOT NULL,
               updated_at INTEGER NOT NULL

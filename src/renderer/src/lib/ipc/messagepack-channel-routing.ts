@@ -66,6 +66,8 @@ const MESSAGEPACK_INVOKE_CHANNELS = new Set<string>([
   'terminal:get',
   'terminal:list',
   'pet:chat-diagnostic',
+  'pet:dream-history:list',
+  'pet:dream-history:save',
   'pet:automation-ready',
   'process:spawn',
   'process:kill',

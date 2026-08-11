@@ -1,4 +1,12 @@
-import { Briefcase, Check, ChevronDown, CircleHelp, Code2, Send, ShieldCheck } from 'lucide-react'
+import {
+  Briefcase,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  Code2,
+  Send,
+  ShieldCheck
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@renderer/components/ui/button'
 import {
@@ -11,7 +19,10 @@ import { cn } from '@renderer/lib/utils'
 import { useChatStore } from '@renderer/stores/chat-store'
 import { useUIStore, type AppMode } from '@renderer/stores/ui-store'
 
-function getModeOptions(tCommon: (key: string) => string, includeChat: boolean): Array<{
+function getModeOptions(
+  tCommon: (key: string) => string,
+  options: { includeChat: boolean; includeProjectModes: boolean }
+): Array<{
   value: AppMode
   label: string
   description: string
@@ -22,34 +33,38 @@ function getModeOptions(tCommon: (key: string) => string, includeChat: boolean):
     label: string
     description: string
     icon: React.JSX.Element
-  }> = [
-    {
-      value: 'clarify',
-      label: tCommon('mode.clarify'),
-      description: tCommon('mode.descriptions.clarify'),
-      icon: <CircleHelp className="size-3.5 text-inherit" />
-    },
-    {
-      value: 'cowork',
-      label: tCommon('mode.cowork'),
-      description: tCommon('mode.descriptions.cowork'),
-      icon: <Briefcase className="size-3.5 text-inherit" />
-    },
-    {
-      value: 'code',
-      label: tCommon('mode.code'),
-      description: tCommon('mode.descriptions.code'),
-      icon: <Code2 className="size-3.5 text-inherit" />
-    },
-    {
-      value: 'acp',
-      label: tCommon('mode.acp'),
-      description: tCommon('mode.descriptions.acp'),
-      icon: <ShieldCheck className="size-3.5 text-inherit" />
-    }
-  ]
+  }> = []
 
-  if (!includeChat) return projectModeOptions
+  if (options.includeProjectModes) {
+    projectModeOptions.push(
+      {
+        value: 'clarify',
+        label: tCommon('mode.clarify'),
+        description: tCommon('mode.descriptions.clarify'),
+        icon: <CircleHelp className="size-3.5 text-inherit" />
+      },
+      {
+        value: 'cowork',
+        label: tCommon('mode.cowork'),
+        description: tCommon('mode.descriptions.cowork'),
+        icon: <Briefcase className="size-3.5 text-inherit" />
+      },
+      {
+        value: 'code',
+        label: tCommon('mode.code'),
+        description: tCommon('mode.descriptions.code'),
+        icon: <Code2 className="size-3.5 text-inherit" />
+      },
+      {
+        value: 'acp',
+        label: tCommon('mode.acp'),
+        description: tCommon('mode.descriptions.acp'),
+        icon: <ShieldCheck className="size-3.5 text-inherit" />
+      }
+    )
+  }
+
+  if (!options.includeChat) return projectModeOptions
 
   return [
     {
@@ -77,10 +92,12 @@ export function WorkspaceModeSwitcher(): React.JSX.Element {
   )
   const updateSessionMode = useChatStore((state) => state.updateSessionMode)
 
-  // `chat` 会创建脱离项目的轻对话；项目页或项目会话中展示它只会被 Layout 强制回退为 `cowork`。
-  // 因此在项目上下文直接隐藏该选项，保证菜单中的每个模式都能被真正选中并落地。
-  const isProjectContext = chatView !== 'home' && (chatView !== 'session' || Boolean(activeSessionProjectId))
-  const allModeOptions = getModeOptions(tCommon, !isProjectContext)
+  const hasActiveSession = chatView === 'session' && Boolean(activeSessionId)
+  const isProjectSession = hasActiveSession && Boolean(activeSessionProjectId)
+  const allModeOptions = getModeOptions(tCommon, {
+    includeChat: hasActiveSession || chatView === 'home',
+    includeProjectModes: isProjectSession || (chatView !== 'home' && chatView !== 'session')
+  })
   const activeMode =
     allModeOptions.find((option) => option.value === mode) ??
     allModeOptions.find((option) => option.value === 'cowork') ??

@@ -1274,7 +1274,7 @@ function registerWindowControlHandlers(): void {
 
 function configureAppWindow(
   window: BrowserWindow,
-  options?: { hideOnClose?: boolean; onClosed?: () => void }
+  options?: { hideOnClose?: boolean; onClosed?: () => void; showOnDomReady?: boolean }
 ): void {
   window.on('maximize', () => {
     safeSendMessagePackToWindow(window, 'window:maximized', true)
@@ -1287,6 +1287,14 @@ function configureAppWindow(
   window.on('ready-to-show', () => {
     window.show()
   })
+
+  // 主窗口的 index.html 自带内联启动壳，DOM 解析完成后即可展示 Logo；
+  // 不必等 React、i18n 或首屏数据全部完成，否则任何异步初始化都会变成整窗白屏。
+  if (options?.showOnDomReady) {
+    window.webContents.once('dom-ready', () => {
+      if (!window.isDestroyed()) window.show()
+    })
+  }
 
   window.on('close', (event) => {
     if (options?.hideOnClose && !isQuiting) {
@@ -1314,6 +1322,15 @@ function configureAppWindow(
 }
 
 function createWindow(): void {
+  const startupStartedAt = Date.now()
+
+  const recordRendererStartupPhase = (phase: string, details?: Record<string, unknown>): void => {
+    recordStartupStep(`main_window_renderer_${phase}`, 'success', {
+      durationMs: Date.now() - startupStartedAt,
+      ...details
+    })
+  }
+
   mainWindow = new BrowserWindow({
     width: 1280,
 
@@ -1348,9 +1365,31 @@ function createWindow(): void {
 
   configureAppWindow(window, {
     hideOnClose: true,
+    showOnDomReady: true,
     onClosed: () => {
       mainWindow = null
     }
+  })
+
+  window.webContents.once('did-start-loading', () => {
+    recordRendererStartupPhase('did_start_loading')
+  })
+  window.webContents.once('dom-ready', () => {
+    recordRendererStartupPhase('dom_ready')
+  })
+  window.webContents.once('did-finish-load', () => {
+    recordRendererStartupPhase('did_finish_load')
+  })
+  window.webContents.once('ready-to-show', () => {
+    recordRendererStartupPhase('ready_to_show')
+  })
+  window.webContents.once('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+    recordStartupStep('main_window_renderer_did_fail_load', 'failure', {
+      durationMs: Date.now() - startupStartedAt,
+      errorCode,
+      errorDescription,
+      validatedURL
+    })
   })
 
   void loadRendererWindow(window)

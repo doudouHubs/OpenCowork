@@ -168,6 +168,9 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
     activeSessionMode
   } = activeSessionView
   const activeSessionId = useChatStore((s) => s.activeSessionId)
+  const activeSessionIsStreaming = useChatStore((s) =>
+    s.activeSessionId ? Boolean(s.streamingMessages[s.activeSessionId]) : false
+  )
   const hasChatHistory = useChatStore((s) => s.sessions.length > 0)
   const updateSessionMode = useChatStore((s) => s.updateSessionMode)
   const streamingMessageId = useChatStore((s) => s.streamingMessageId)
@@ -196,12 +199,13 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
 
   const handleModeChange = useCallback(
     (nextMode: AppMode): void => {
+      if (activeSessionIsStreaming) return
       setMode(nextMode)
       if (chatView === 'session' && activeSessionId) {
         updateSessionMode(activeSessionId, nextMode)
       }
     },
-    [activeSessionId, chatView, setMode, updateSessionMode]
+    [activeSessionId, activeSessionIsStreaming, chatView, setMode, updateSessionMode]
   )
 
   const handleCreateChatSession = useCallback((): void => {
@@ -281,11 +285,7 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
   // Sync UI mode only when session info changes, so manual top-bar toggles are respected
   useEffect(() => {
     if (!activeSessionMode) return
-    const normalizedSessionMode: AppMode = activeSessionProjectId
-      ? activeSessionMode === 'chat'
-        ? 'cowork'
-        : activeSessionMode
-      : 'chat'
+    const normalizedSessionMode: AppMode = activeSessionProjectId ? activeSessionMode : 'chat'
     const currentMode = useUIStore.getState().mode
     if (currentMode !== normalizedSessionMode) {
       queueMicrotask(() => {
@@ -298,11 +298,6 @@ export function Layout({ updateInfo, onOpenUpdateDialog }: LayoutProps): React.J
 
   useEffect(() => {
     if (chatView !== 'session' || !activeSessionId || !activeSessionMode) return
-
-    if (activeSessionProjectId && activeSessionMode === 'chat') {
-      updateSessionMode(activeSessionId, 'cowork')
-      return
-    }
 
     if (!activeSessionProjectId && activeSessionMode !== 'chat') {
       updateSessionMode(activeSessionId, 'chat')

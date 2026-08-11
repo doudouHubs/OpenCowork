@@ -193,6 +193,8 @@ function mapProject(project: ReturnType<typeof useChatStore.getState>['projects'
   workingFolder?: string
   sshConnectionId?: string
   pluginId?: string
+  providerId?: string
+  modelId?: string
   pinned?: boolean
   sessionCount?: number
 } {
@@ -204,6 +206,8 @@ function mapProject(project: ReturnType<typeof useChatStore.getState>['projects'
     workingFolder: project.workingFolder,
     sshConnectionId: project.sshConnectionId,
     pluginId: project.pluginId,
+    providerId: project.providerId,
+    modelId: project.modelId,
     pinned: project.pinned,
     sessionCount: project.sessionCount
   }
@@ -227,6 +231,8 @@ function areProjectListsEqual(
       a.workingFolder !== b.workingFolder ||
       a.sshConnectionId !== b.sshConnectionId ||
       a.pluginId !== b.pluginId ||
+      a.providerId !== b.providerId ||
+      a.modelId !== b.modelId ||
       !!a.pinned !== !!b.pinned
     ) {
       return false

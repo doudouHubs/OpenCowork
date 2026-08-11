@@ -9,7 +9,18 @@ import {
 import type { PetActionId, PetAtlasFrame, PetPoseKey } from '../../../../shared/pet-atlas'
 
 export type PetActivity =
-  'idle' | 'walk' | 'sleep' | 'eat' | 'bathe' | 'soak' | 'swim' | 'zen' | 'play' | 'drag' | 'beg'
+  | 'idle'
+  | 'walk'
+  | 'sleep'
+  | 'eat'
+  | 'bathe'
+  | 'soak'
+  | 'swim'
+  | 'zen'
+  | 'play'
+  | 'drag'
+  | 'beg'
+  | 'report-time'
 
 export interface CapybaraSpriteProps {
   activity: PetActivity
@@ -49,7 +60,8 @@ const ACTIVITY_HEIGHT: Record<PetActivity, number> = {
   zen: 112,
   play: 110,
   drag: 126,
-  beg: 118
+  beg: 118,
+  'report-time': 100
 }
 
 // Activity -> behavior id. A behavior can own several poses and is sampled once on entry.
@@ -64,7 +76,8 @@ const ACTIVITY_BEHAVIOR: Record<PetActivity, string> = {
   zen: 'zen',
   play: 'play',
   drag: 'drag',
-  beg: 'beg'
+  beg: 'beg',
+  'report-time': 'report-time'
 }
 
 const ACTIVITY_FALLBACK_POSE: Record<PetActivity, PetPoseKey> = {
@@ -78,7 +91,8 @@ const ACTIVITY_FALLBACK_POSE: Record<PetActivity, PetPoseKey> = {
   zen: 'zen',
   play: 'play',
   drag: 'held',
-  beg: 'beg'
+  beg: 'beg',
+  'report-time': 'report-time'
 }
 
 /**
@@ -117,7 +131,12 @@ const BODY_MOTION = {
   zen: { animate: { scaleY: [1, 1.012], y: 0, rotate: 0 }, transition: mirror(2.6) },
   play: { animate: { y: [0, -16, 0], rotate: 0, scaleY: 1 }, transition: loop(0.55, 'easeOut') },
   drag: { animate: { rotate: [-3, 3], y: 0, scaleY: 1 }, transition: mirror(0.8) },
-  beg: { animate: { y: [0, -6, 0], rotate: 0, scaleY: 1 }, transition: loop(0.7) }
+  beg: { animate: { y: [0, -6, 0], rotate: 0, scaleY: 1 }, transition: loop(0.7) },
+  // 没有专用 atlas 帧时仍保留轻微抬头动作，报时行为不会显得完全静止。
+  'report-time': {
+    animate: { y: [0, -2, 0], rotate: [0, 1.5, 0], scaleY: 1 },
+    transition: loop(0.8)
+  }
 } satisfies Record<PetActivity, { animate: object; transition: object }>
 
 /**

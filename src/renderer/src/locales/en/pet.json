@@ -21,7 +21,8 @@
     "skins": "My pets",
     "memory": "Memory",
     "agent": "Agent",
-    "sleep": "Sleep"
+    "sleep": "Sleep",
+    "dream-history": "Dream history"
   },
   "sleep": {
     "desc": "Configure what happens while the pet sleeps. Dream topics remain random by default.",
@@ -44,7 +45,41 @@
     "selectImageModel": "Select an image model",
     "noImageModels": "No image models are available. You can still save and use text-only dream talk.",
     "save": "Save",
-    "saved": "Pet sleep settings saved"
+    "saved": "Pet sleep settings saved",
+    "history": {
+      "title": "Dream history",
+      "desc": "Dream text is kept permanently. Expired image archives show a placeholder. Hover a thumbnail to read the dream talk.",
+      "refresh": "Refresh dream history",
+      "loading": "Loading dream history…",
+      "loadingMore": "Loading the next page…",
+      "loadFailed": "Dream history could not be loaded.",
+      "loadMoreFailed": "The next page could not be loaded.",
+      "retry": "Retry",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "jumpToPage": "Jump to page {{page}}",
+      "pageIndicator": "Page {{page}} / {{total}}",
+      "empty": "No dream history yet. Completed dreams will appear here while the pet sleeps.",
+      "untitled": "Untitled dream",
+      "noSleepTalk": "This legacy record has no saved dream talk.",
+      "noImage": "No dream image",
+      "openImage": "Open original image",
+      "imageAlt": "Dream scene",
+      "creativePrompt": "Creative prompt",
+      "effectivePrompt": "Effective prompt sent to the Agent",
+      "defaultPrompt": "No custom prompt; the built-in random dream prompt was used.",
+      "notAvailable": "This field was not saved in the legacy record.",
+      "keywords": "Dream keywords",
+      "dream": "Dream result",
+      "sleepTalk": "Dream talk",
+      "unknown": "Unknown",
+      "emotions": {
+        "pleasant": "Pleasant",
+        "calm": "Calm",
+        "tense": "Tense",
+        "afraid": "Afraid"
+      }
+    }
   },
   "memory": {
     "desc": "The pet's long-term memory lives in ~/.open-cowork/pets/MEMORY.md, one entry per line. While chatting, the pet quietly saves things worth remembering (your name, preferences, what you're working on) and carries them into every later conversation. You can add, delete, or edit the file directly here.",
@@ -86,6 +121,20 @@
     "model": "Chat model",
     "modelPlaceholder": "Select a chat model",
     "noChatModels": "No chat models available. Enable one under Providers first.",
+    "reasoningEffort": "Reasoning level",
+    "reasoningDisabled": "Thinking off",
+    "reasoningHint": "The pet stays in fast-reply mode by default. Choose a level to enable this model's reasoning.",
+    "reasoningUnavailable": "This model supports thinking but exposes no configurable reasoning levels.",
+    "reasoningLevels": {
+      "none": "None",
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "max": "Max",
+      "xhigh": "Extra high",
+      "ultra": "Ultra"
+    },
     "prompt": "Personality prompt",
     "promptHint": "Supports double-brace placeholders: name (pet name), status (live stats), project (bound project info). Leave the built-in text unchanged to use the default.",
     "resetPrompt": "Reset to built-in",
@@ -296,7 +345,8 @@
     "swim": "Swim",
     "zen": "Zen",
     "play": "Play",
-    "held": "Held"
+    "held": "Held",
+    "report-time": "Time check"
   },
   "menu": {
     "feed": "Feed",
@@ -349,6 +399,7 @@
     "played": ["That was fun!", "Again! Again!", "Wheee~"],
     "sleepy": ["Good night…", "Zzz…", "Nap time…"],
     "wake": ["Good morning!", "I'm awake!", "Did I miss anything?"],
+    "reportTime": ["It's {{time}}~", "Ding dong, it's {{time}}!", "Time check: {{time}}."],
     "workStart": ["Off to work, see you later~", "Time to earn some coins!"],
     "studyStart": ["Off to school, wish me luck~", "Study time!"],
     "workDone": "I'm back! Earned {{coins}} coins~",

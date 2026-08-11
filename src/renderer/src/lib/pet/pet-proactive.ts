@@ -14,11 +14,16 @@ import {
 import { usePetExpStore } from '@renderer/stores/pet-exp-store'
 import { usePetDreamStore } from '@renderer/stores/pet-dream-store'
 import { buildPetSystemPrompt, runPetChat } from './pet-agent'
-import { buildPetDreamInstruction } from './pet-dream-prompt'
 import {
-  PET_DREAM_SLEEP_TALK_MAX_LENGTH,
-  countPetDreamCharacters
-} from './pet-dream-text'
+  buildPetDreamInstruction,
+  parsePetDreamKeywords,
+  pickPetDreamTheme
+} from './pet-dream-prompt'
+import { PET_DREAM_SLEEP_TALK_MAX_LENGTH, countPetDreamCharacters } from './pet-dream-text'
+import {
+  normalizePetDreamHistoryTitle,
+  PET_DREAM_HISTORY_TITLE_MAX_LENGTH
+} from '../../../../shared/pet-dream-history'
 import {
   appendPetMemories,
   buildMemorySection,
@@ -49,6 +54,20 @@ interface RemarkOptions {
 
 export interface PetDreamResult {
   dream: string
+  title: string
+  emotion: PetDreamEmotion
+  selfAppears: boolean
+  sleepTalk: string
+  creativePrompt: string
+  effectivePrompt: string
+  keywords: string[]
+  themeId: string
+  themeLabel: string
+}
+
+interface ParsedPetDreamContent {
+  dream: string
+  title: string
   emotion: PetDreamEmotion
   selfAppears: boolean
   sleepTalk: string
@@ -110,6 +129,7 @@ async function runRemark(
       requestStartedAt: performance.now(),
       providerId: config.providerId,
       modelId: config.modelId,
+      reasoningEffort: config.reasoningEffort,
       persona,
       userText: instruction,
       history: [],
@@ -132,17 +152,22 @@ function isPetDreamEmotion(value: unknown): value is PetDreamEmotion {
   return typeof value === 'string' && (PET_DREAM_EMOTIONS as readonly string[]).includes(value)
 }
 
-function parsePetDreamResponse(response: string, minSleepTalkLength: number): PetDreamResult | null {
+function parsePetDreamResponse(
+  response: string,
+  minSleepTalkLength: number
+): ParsedPetDreamContent | null {
   try {
     const parsed = JSON.parse(response.trim()) as unknown
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
 
     const record = parsed as Record<string, unknown>
     const dream = typeof record.dream === 'string' ? record.dream.trim() : ''
+    const title = typeof record.title === 'string' ? record.title.trim() : ''
     const sleepTalk = typeof record.sleepTalk === 'string' ? record.sleepTalk.trim() : ''
     const sleepTalkLength = countPetDreamCharacters(sleepTalk)
     if (
       !dream ||
+      (title.length > 0 && countPetDreamCharacters(title) > PET_DREAM_HISTORY_TITLE_MAX_LENGTH) ||
       !sleepTalk ||
       typeof record.selfAppears !== 'boolean' ||
       !isPetDreamEmotion(record.emotion) ||
@@ -154,6 +179,7 @@ function parsePetDreamResponse(response: string, minSleepTalkLength: number): Pe
 
     return {
       dream,
+      title: normalizePetDreamHistoryTitle(title, dream, Date.now()),
       emotion: record.emotion,
       selfAppears: record.selfAppears,
       sleepTalk
@@ -172,24 +198,40 @@ export async function runPetDream(signal?: AbortSignal): Promise<PetDreamResult 
   // Hook 是正常入口，这里再次检查总开关，防止状态切换竞态或未来调用方绕过调度层。
   if (!dreamConfig.dreamEnabled) return null
   const language = useSettingsStore.getState().language
+  // 一次睡眠梦境的重试必须沿用同一个主题，否则模型输出校验失败后会悄悄换题，
+  // 既不利于诊断，也会让用户看到的梦话和实际重试方向不一致。
+  const theme = pickPetDreamTheme()
+  const creativePrompt = dreamConfig.prompt.trim()
+  const keywords = parsePetDreamKeywords(dreamConfig.keywords)
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const effectivePrompt = buildPetDreamInstruction(
+      dreamConfig.prompt,
+      language,
+      dreamConfig.sleepTalkMinLength,
+      dreamConfig.keywords,
+      theme,
+      attempt > 0
+    )
     const response = await runRemark('睡梦模式', false, {
       signal,
       persistMemories: false,
-      instruction: buildPetDreamInstruction(
-        dreamConfig.prompt,
-        language,
-        dreamConfig.sleepTalkMinLength,
-        dreamConfig.keywords,
-        attempt > 0
-      ),
+      instruction: effectivePrompt,
       failureContext: attempt === 0 ? 'dream generation' : 'dream generation retry'
     })
     // 请求层失败没有可纠正的模型输出，直接结束；只有结构或长度不合格才重试。
     if (!response) return null
 
     const dream = parsePetDreamResponse(response, dreamConfig.sleepTalkMinLength)
-    if (dream) return dream
+    if (dream) {
+      return {
+        ...dream,
+        creativePrompt,
+        effectivePrompt,
+        keywords,
+        themeId: theme.id,
+        themeLabel: theme.label
+      }
+    }
     if (signal?.aborted) return null
   }
 

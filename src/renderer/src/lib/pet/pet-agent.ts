@@ -17,7 +17,8 @@ import type {
   ContentBlock,
   TextBlock,
   ToolDefinition,
-  UnifiedMessage
+  UnifiedMessage,
+  ReasoningEffortLevel
 } from '@renderer/lib/api/types'
 import {
   PET_PLAN_ACTIONS,
@@ -154,6 +155,8 @@ export interface PetChatArgs {
   requestStartedAt: number
   providerId: string
   modelId: string
+  /** 宠物专属的可选推理等级；不传时保持快速且关闭思考的行为。 */
+  reasoningEffort?: ReasoningEffortLevel | null
   /** Pet persona text, injected per turn as a <system-remind> block. */
   persona: string
   userText: string
@@ -218,6 +221,11 @@ export async function runPetChat(args: PetChatArgs): Promise<string> {
 
   const workingFolder = args.workingFolder?.trim() || undefined
   const tools = workingFolder ? PET_AGENT_TOOLS : []
+  const availableReasoningLevels = config.thinkingConfig?.reasoningEffortLevels
+  const reasoningEffort =
+    args.reasoningEffort && availableReasoningLevels?.includes(args.reasoningEffort)
+      ? args.reasoningEffort
+      : undefined
 
   // The pet IS the main agent: same system prompt as a normal cowork session.
   const systemPrompt = buildSystemPrompt({
@@ -249,7 +257,13 @@ export async function runPetChat(args: PetChatArgs): Promise<string> {
   const request = buildSidecarAgentRunRequest({
     messages,
     tools,
-    provider: { ...config, systemPrompt, thinkingEnabled: false },
+    provider: {
+      ...config,
+      systemPrompt,
+      // 宠物默认保持快速响应；只有用户明确选择等级时才启用思考参数。
+      thinkingEnabled: reasoningEffort !== undefined,
+      ...(reasoningEffort ? { reasoningEffort } : {})
+    },
     sessionId,
     maxIterations: 8,
     forceApproval: false,

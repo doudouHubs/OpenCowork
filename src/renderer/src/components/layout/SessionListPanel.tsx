@@ -168,6 +168,7 @@ function deriveProjectNameFromFolder(folderPath?: string | null): string {
 export function SessionListPanel(): React.JSX.Element {
   const { t } = useTranslation('layout')
   const projectsRaw = useChatStore((s) => s.projects)
+  const updateProjectModel = useChatStore((s) => s.updateProjectModel)
   const projects = useMemo<ProjectListItem[]>(
     () =>
       projectsRaw.map((project) => ({
@@ -677,34 +678,24 @@ export function SessionListPanel(): React.JSX.Element {
       if (!project) return
 
       if (value === '__global__') {
-        const now = Date.now()
-        useChatStore.setState((state) => {
-          const target = state.projects.find((item) => item.id === projectModelDialog.projectId)
-          if (!target) return
-          target.providerId = undefined
-          target.modelId = undefined
-          target.updatedAt = now
-        })
+        updateProjectModel(project.id, null, null)
         setProjectModelDialog(null)
         toast.success('Project default model changed to follow global')
         return
       }
 
-      const [providerId, modelId] = value.split(':')
-      if (!providerId || !modelId) return
+      const separatorIndex = value.indexOf(':')
+      if (separatorIndex <= 0) return
+      // 部分模型 ID（例如 OpenRouter 的 :free 变体）本身包含冒号，只能按第一个分隔符拆分。
+      const providerId = value.slice(0, separatorIndex)
+      const modelId = value.slice(separatorIndex + 1)
+      if (!modelId) return
 
-      const now = Date.now()
-      useChatStore.setState((state) => {
-        const target = state.projects.find((item) => item.id === projectModelDialog.projectId)
-        if (!target) return
-        target.providerId = providerId
-        target.modelId = modelId
-        target.updatedAt = now
-      })
+      updateProjectModel(project.id, providerId, modelId)
       setProjectModelDialog(null)
       toast.success('Project default model updated')
     },
-    [projectModelDialog]
+    [projectModelDialog, updateProjectModel]
   )
 
   const confirmDeleteProject = useCallback(async (): Promise<void> => {
@@ -1259,12 +1250,19 @@ export function SessionListPanel(): React.JSX.Element {
             {t('sidebar.switchMode')}
           </ContextMenuSubTrigger>
           <ContextMenuSubContent>
-            {sessionModeOptions
-              .filter((mode) => !session.projectId || mode !== 'chat')
+            {(session.projectId ? sessionModeOptions : (['chat'] as const))
               .map((m) => (
                 <ContextMenuItem
                   key={m}
-                  disabled={session.mode === m}
+                  disabled={
+                    session.mode === m ||
+                    runningSessions[session.id] === 'running' ||
+                    runningSessions[session.id] === 'retrying' ||
+                    runningSubAgentSessionIds.has(session.id) ||
+                    runningBackgroundSessionIds.has(session.id) ||
+                    streamingSessionIds.has(session.id) ||
+                    activeTeamSessionId === session.id
+                  }
                   onClick={() => {
                     updateSessionMode(session.id, m)
                     toast.success(t('sidebar_toast.switchedMode', { mode: m }))

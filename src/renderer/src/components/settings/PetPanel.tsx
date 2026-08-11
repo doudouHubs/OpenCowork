@@ -8,8 +8,18 @@ import { PetSkinsTab } from './pet/PetSkinsTab'
 import { PetMemoryTab } from './pet/PetMemoryTab'
 import { PetAgentTab } from './pet/PetAgentTab'
 import { PetSleepTab } from './pet/PetSleepTab'
+import { PetDreamHistory } from './pet/PetDreamHistory'
 
-const PET_TABS = ['overview', 'stats', 'studio', 'skins', 'memory', 'agent', 'sleep'] as const
+const PET_TABS = [
+  'overview',
+  'stats',
+  'studio',
+  'skins',
+  'memory',
+  'agent',
+  'sleep',
+  'dream-history'
+] as const
 type PetTab = (typeof PET_TABS)[number]
 
 export function PetPanel(): React.JSX.Element {
@@ -38,9 +48,7 @@ export function PetPanel(): React.JSX.Element {
         ))}
       </div>
 
-      {/* Tabs stay mounted so an in-flight generation survives tab switches.
-          Only the studio uses the full panel width; the rest keep the
-          standard narrow settings column. */}
+      {/* 各页签保持挂载，让进行中的生成任务不因切换页签中断；形象工坊和历史梦境使用更宽的设置画布，其余页签保持窄栏布局。 */}
       <div className={tab === 'overview' ? 'max-w-2xl' : 'hidden'}>
         <PetOverviewTab />
       </div>
@@ -61,6 +69,9 @@ export function PetPanel(): React.JSX.Element {
       </div>
       <div className={tab === 'sleep' ? 'max-w-2xl' : 'hidden'}>
         <PetSleepTab />
+      </div>
+      <div className={tab === 'dream-history' ? '' : 'hidden'}>
+        <PetDreamHistory />
       </div>
     </div>
   )

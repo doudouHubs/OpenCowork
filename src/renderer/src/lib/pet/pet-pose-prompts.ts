@@ -5,18 +5,130 @@ export type { PetPoseKey }
 
 export type PetBackgroundMode = 'transparent' | 'green-screen'
 
+export type PetChromaKeyColor = 'green' | 'magenta' | 'cyan'
+
+const PET_CHROMA_KEY_HEX: Record<PetChromaKeyColor, string> = {
+  green: '#00FF00',
+  magenta: '#FF00FF',
+  cyan: '#00FFFF'
+}
+
+const CHROMA_COLOR_HINTS: Array<{
+  color: PetChromaKeyColor
+  words: readonly string[]
+}> = [
+  {
+    color: 'magenta',
+    words: [
+      'green',
+      'tree',
+      'grass',
+      'leaf',
+      'leaves',
+      'foliage',
+      'plant',
+      'forest',
+      'jungle',
+      'emerald',
+      'lime',
+      'mint',
+      'eat',
+      'munch',
+      '绿色',
+      '树',
+      '草',
+      '叶',
+      '植物',
+      '森林'
+    ]
+  },
+  {
+    color: 'magenta',
+    words: [
+      'blue',
+      'water',
+      'sky',
+      'ocean',
+      'sea',
+      'ice',
+      'navy',
+      'swim',
+      'soak',
+      'hot spring',
+      '蓝色',
+      '水',
+      '天空',
+      '海',
+      '冰'
+    ]
+  },
+  {
+    color: 'cyan',
+    words: [
+      'red',
+      'orange',
+      'yellow',
+      'fire',
+      'flame',
+      'sunset',
+      'gold',
+      'coral',
+      '红色',
+      '橙色',
+      '黄色',
+      '火',
+      '火焰',
+      '夕阳'
+    ]
+  },
+  {
+    color: 'cyan',
+    words: ['purple', 'violet', 'pink', 'magenta', 'fuchsia', '紫色', '粉色', '洋红']
+  }
+]
+
+export function getPetChromaKeyHex(color: PetChromaKeyColor = 'green'): string {
+  return PET_CHROMA_KEY_HEX[color]
+}
+
+/**
+ * 生成前先根据动作语义选择高对比幕布色；同一张图的实际色值仍由主进程从边缘采样校正。
+ * 这样既能避开树叶、草地等真实绿色主体，也不会把颜色选择交给模型自由发挥。
+ */
+export function resolvePetChromaKeyColor(content: string): PetChromaKeyColor {
+  const normalized = content.trim().toLowerCase()
+  if (!normalized) return 'green'
+
+  const scores = new Map<PetChromaKeyColor, number>()
+  for (const hint of CHROMA_COLOR_HINTS) {
+    const score = hint.words.reduce(
+      (total, word) => total + (normalized.includes(word.toLowerCase()) ? 1 : 0),
+      0
+    )
+    scores.set(hint.color, (scores.get(hint.color) ?? 0) + score)
+  }
+
+  const ranked = Array.from(scores.entries()).sort((left, right) => right[1] - left[1])
+  return ranked[0]?.[1] ? ranked[0][0] : 'green'
+}
+
+function buildBackgroundSuffix(
+  backgroundMode: PetBackgroundMode,
+  chromaKeyColor?: PetChromaKeyColor
+): string {
+  if (backgroundMode === 'transparent') {
+    return ' True alpha-channel transparent background, no white die-cut border, no background pattern, no text, no ground shadow.'
+  }
+
+  const hex = getPetChromaKeyHex(chromaKeyColor)
+  return ` Perfectly uniform solid chroma-key color ${hex} covering the entire canvas. Use no gradient, texture, checkerboard, scenery, floor, cast shadow or color spill. Do not use ${hex} anywhere on the character, accessories or outline. No text.`
+}
+
 const STYLE_SUFFIX =
   ' Simple flat 2D sticker style with soft cel shading and a clean thin dark outline, matching a kawaii sticker set. The exact same character design, colors and accessories in every image.'
 
 const COMPOSITION_SUFFIX =
   ' Keep the complete character large and tightly framed, with only a thin safe margin around it. Do not crop any body part, accessory, prop, effect or outline.'
-
-const BACKGROUND_SUFFIX: Record<PetBackgroundMode, string> = {
-  transparent:
-    ' True alpha-channel transparent background, no white die-cut border, no background pattern, no text, no ground shadow.',
-  'green-screen':
-    ' Perfectly uniform solid chroma-key green (#00FF00) background covering the entire canvas. Use no gradient, texture, checkerboard, scenery, floor, cast shadow or green spill. Do not use green anywhere on the character, accessories or outline. No text.'
-}
 
 const POSE_PROMPTS: Record<PetPoseKey, string> = {
   idle: 'full body, side profile view standing calmly, facing right, relaxed content expression.',
@@ -33,7 +145,9 @@ const POSE_PROMPTS: Record<PetPoseKey, string> = {
   swim: 'side profile view facing right, swimming leisurely in water, body half submerged with a gentle blue water ripple around it, front paws paddling, calm relaxed expression.',
   zen: 'full body, side view facing right, sitting upright completely still in a calm zen meditative pose, eyes half closed and serene, a tiny yellow bird perched on top of its head.',
   play: 'full body, side view facing right, jumping joyfully in mid-air with all four legs off the ground, happy open-mouth smile, sparkles of joy.',
-  held: 'full body, front view, hanging in mid-air as if gently picked up by the scruff, hind legs dangling straight down, wide surprised round eyes.'
+  held: 'full body, front view, hanging in mid-air as if gently picked up by the scruff, hind legs dangling straight down, wide surprised round eyes.',
+  'report-time':
+    'full body, side view facing right, standing upright and announcing the time with one paw raised, cheerful alert expression, a tiny clock and subtle time-telling sparkles beside the character.'
 }
 
 export type PetActionPhasePlanMode = 'whole-action' | 'bounded-transition' | 'open-transition'
@@ -136,10 +250,14 @@ export function buildPetActionPhasePlan(args: {
 export function buildPetPosePrompt(
   pose: PetPoseKey,
   subject: string,
-  backgroundMode: PetBackgroundMode = 'transparent'
+  backgroundMode: PetBackgroundMode = 'transparent',
+  chromaKeyColor?: PetChromaKeyColor
 ): string {
   const trimmed = subject.trim() || 'capybara'
-  return `A cute chibi cartoon ${trimmed} mascot character, ${POSE_PROMPTS[pose]}${STYLE_SUFFIX}${COMPOSITION_SUFFIX}${BACKGROUND_SUFFIX[backgroundMode]}`
+  const selectedChromaKeyColor =
+    chromaKeyColor ??
+    (backgroundMode === 'green-screen' ? resolvePetChromaKeyColor(subject) : undefined)
+  return `A cute chibi cartoon ${trimmed} mascot character, ${POSE_PROMPTS[pose]}${STYLE_SUFFIX}${COMPOSITION_SUFFIX}${buildBackgroundSuffix(backgroundMode, selectedChromaKeyColor)}`
 }
 
 /**
@@ -149,8 +267,12 @@ export function buildPetPosePrompt(
 export function buildPetPosePromptFromReference(
   pose: PetPoseKey,
   subject: string,
-  backgroundMode: PetBackgroundMode = 'transparent'
+  backgroundMode: PetBackgroundMode = 'transparent',
+  chromaKeyColor?: PetChromaKeyColor
 ): string {
   const subjectNote = subject.trim() ? ` The character is: ${subject.trim()}.` : ''
-  return `Keep the exact same character design, art style, colors and accessories as the reference image.${subjectNote} Change only the pose: the character is now shown ${POSE_PROMPTS[pose]}${COMPOSITION_SUFFIX}${BACKGROUND_SUFFIX[backgroundMode]}`
+  const selectedChromaKeyColor =
+    chromaKeyColor ??
+    (backgroundMode === 'green-screen' ? resolvePetChromaKeyColor(subject) : undefined)
+  return `Keep the exact same character design, art style, colors and accessories as the reference image.${subjectNote} Change only the pose: the character is now shown ${POSE_PROMPTS[pose]}${COMPOSITION_SUFFIX}${buildBackgroundSuffix(backgroundMode, selectedChromaKeyColor)}`
 }

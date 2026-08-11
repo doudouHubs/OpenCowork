@@ -9,6 +9,8 @@ export interface ProjectRow {
   working_folder: string | null
   ssh_connection_id: string | null
   plugin_id: string | null
+  provider_id: string | null
+  model_id: string | null
   pinned: number
   created_at: number
   updated_at: number
@@ -89,6 +91,8 @@ export function createProject(project: {
   workingFolder?: string | null
   sshConnectionId?: string | null
   pluginId?: string | null
+  providerId?: string | null
+  modelId?: string | null
   pinned?: boolean
   createdAt?: number
   updatedAt?: number
@@ -107,6 +111,8 @@ export async function updateProject(
     workingFolder: string | null
     sshConnectionId: string | null
     pluginId: string | null
+    providerId: string | null
+    modelId: string | null
     pinned: boolean
     updatedAt: number
   }>

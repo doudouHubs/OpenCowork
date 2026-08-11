@@ -1,20 +1,28 @@
 import type { PetStudioFrameGeometry } from '@renderer/components/settings/pet/pet-studio-model'
-import type { PetActionPhasePlan, PetBackgroundMode } from './pet-pose-prompts'
+import {
+  getPetChromaKeyHex,
+  type PetActionPhasePlan,
+  type PetBackgroundMode,
+  type PetChromaKeyColor
+} from './pet-pose-prompts'
 import type { PetActionSheetLayout } from '../../../../shared/pet-action-sheet'
 import type { PetActionId } from '../../../../shared/pet-atlas'
 
-const BACKGROUND_RULE: Record<PetBackgroundMode, string> = {
-  transparent:
-    'Return one isolated character frame on a true alpha transparent background. No scenery, text, border, floor or shadow.',
-  'green-screen':
-    'Return one isolated character frame on a perfectly uniform #00FF00 background. Do not use green on the character. No scenery, text, floor or shadow.'
-}
+function buildBackgroundRule(
+  backgroundMode: PetBackgroundMode,
+  chromaKeyColor?: PetChromaKeyColor,
+  sequence = false
+): string {
+  if (backgroundMode === 'transparent') {
+    return sequence
+      ? 'Use a true alpha transparent background across every animation cell. No scenery, text, border, floor or shadow.'
+      : 'Return one isolated character frame on a true alpha transparent background. No scenery, text, border, floor or shadow.'
+  }
 
-const ACTION_SHEET_BACKGROUND_RULE: Record<PetBackgroundMode, string> = {
-  transparent:
-    'Use a true alpha transparent background across every animation cell. No scenery, text, border, floor or shadow.',
-  'green-screen':
-    'Use a perfectly uniform #00FF00 background across every animation cell. Do not use green on the character. No scenery, text, floor or shadow.'
+  const hex = getPetChromaKeyHex(chromaKeyColor)
+  return sequence
+    ? `Use a perfectly uniform ${hex} background across every animation cell. Do not use ${hex} on the character, accessories or outline. No scenery, text, floor or shadow.`
+    : `Return one isolated character frame on a perfectly uniform ${hex} background. Do not use ${hex} on the character, accessories or outline. No scenery, text, floor or shadow.`
 }
 
 function geometryRule(geometry?: PetStudioFrameGeometry): string {
@@ -47,6 +55,7 @@ export function buildPetActionSheetPrompt(args: {
   loop: boolean
   phasePlan?: PetActionPhasePlan | null
   backgroundMode: PetBackgroundMode
+  chromaKeyColor?: PetChromaKeyColor
   geometry?: PetStudioFrameGeometry
 }): string {
   const subject = args.subject.trim() || 'the pet'
@@ -79,8 +88,8 @@ export function buildPetActionSheetPrompt(args: {
         : `Follow this action-level direction across the entire sequence: ${actionDescription}.`
       : 'Use the named action as the action-level direction and keep it consistent across the sequence.',
     actionSheetGeometryRule(args.geometry),
-    `Leave unused cells on the same ${args.backgroundMode === 'transparent' ? 'transparent' : 'uniform green-screen'} background.`,
-    ACTION_SHEET_BACKGROUND_RULE[args.backgroundMode]
+    `Leave unused cells on the same ${args.backgroundMode === 'transparent' ? 'transparent' : `uniform ${getPetChromaKeyHex(args.chromaKeyColor)}`} background.`,
+    buildBackgroundRule(args.backgroundMode, args.chromaKeyColor, true)
   ].join(' ')
 }
 
@@ -97,6 +106,7 @@ export function buildPetStudioContinuationPrompt(args: {
   hasNextFrame: boolean
   closesLoop: boolean
   backgroundMode: PetBackgroundMode
+  chromaKeyColor?: PetChromaKeyColor
   geometry?: PetStudioFrameGeometry
 }): string {
   const subject = args.subject.trim() || 'the pet'
@@ -118,7 +128,7 @@ export function buildPetStudioContinuationPrompt(args: {
       : 'Use the named action as the action-level direction and keep it consistent across the whole sequence.',
     'Keep camera, scale, facing direction, baseline, line quality and lighting consistent. Show the complete character with no detached motion effects.',
     geometryRule(args.geometry),
-    BACKGROUND_RULE[args.backgroundMode]
+    buildBackgroundRule(args.backgroundMode, args.chromaKeyColor)
   ].join(' ')
 }
 
@@ -130,6 +140,7 @@ export function buildPetStudioReplacementPrompt(args: {
   totalFrames: number
   actionDescription?: string
   backgroundMode: PetBackgroundMode
+  chromaKeyColor?: PetChromaKeyColor
   geometry: PetStudioFrameGeometry
   appearanceInstruction?: string
 }): string {
@@ -148,7 +159,7 @@ export function buildPetStudioReplacementPrompt(args: {
     instructionRule(args.appearanceInstruction ?? ''),
     'Do not change camera, facing direction, baseline or body proportions. Show the complete character with no detached motion effects.',
     geometryRule(args.geometry),
-    BACKGROUND_RULE[args.backgroundMode]
+    buildBackgroundRule(args.backgroundMode, args.chromaKeyColor)
   ].join(' ')
 }
 
@@ -156,6 +167,7 @@ export function buildPetStudioIdentityRestylePrompt(args: {
   subject: string
   appearanceInstruction: string
   backgroundMode: PetBackgroundMode
+  chromaKeyColor?: PetChromaKeyColor
   geometry: PetStudioFrameGeometry
 }): string {
   return [
@@ -164,6 +176,6 @@ export function buildPetStudioIdentityRestylePrompt(args: {
     `The character description is ${args.subject.trim() || 'the imported pet'}. Keep the original idle pose, facing direction, camera and baseline.`,
     'This result becomes the canonical identity reference for every other animation frame, so use a clean stable silhouette and consistent accessories.',
     geometryRule(args.geometry),
-    BACKGROUND_RULE[args.backgroundMode]
+    buildBackgroundRule(args.backgroundMode, args.chromaKeyColor)
   ].join(' ')
 }

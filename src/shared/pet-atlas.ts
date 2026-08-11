@@ -10,7 +10,8 @@ export const PET_POSE_KEYS = [
   'swim',
   'zen',
   'play',
-  'held'
+  'held',
+  'report-time'
 ] as const
 
 export type PetPoseKey = (typeof PET_POSE_KEYS)[number]
@@ -32,7 +33,8 @@ export const PET_BEHAVIOR_KEYS = [
   'zen',
   'play',
   'drag',
-  'beg'
+  'beg',
+  'report-time'
 ] as const
 
 export type PetBehaviorKey = (typeof PET_BEHAVIOR_KEYS)[number]
@@ -86,7 +88,8 @@ export const DEFAULT_PET_ATLAS_BEHAVIORS: Record<PetBehaviorKey, PetAtlasBehavio
   zen: { actions: ['zen'] },
   play: { actions: ['play'] },
   drag: { actions: ['held'] },
-  beg: { actions: ['beg'] }
+  beg: { actions: ['beg'] },
+  'report-time': { actions: ['report-time'] }
 }
 
 export const PET_ATLAS_VERSION = 1

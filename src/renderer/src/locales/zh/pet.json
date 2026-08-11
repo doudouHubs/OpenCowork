@@ -21,7 +21,8 @@
     "skins": "我的宠物",
     "memory": "记忆",
     "agent": "Agent",
-    "sleep": "睡眠"
+    "sleep": "睡眠",
+    "dream-history": "历史梦境"
   },
   "sleep": {
     "desc": "配置宠物睡着后的梦境行为；梦境主题默认随机。",
@@ -44,7 +45,41 @@
     "selectImageModel": "选择图片模型",
     "noImageModels": "没有可用的图片模型。你仍可保存设置并使用纯文字梦话。",
     "save": "保存",
-    "saved": "宠物睡眠设置已保存"
+    "saved": "宠物睡眠设置已保存",
+    "history": {
+      "title": "历史梦境",
+      "desc": "梦境文字永久保留；图片归档过期后会显示占位图。悬浮左侧缩略图可查看梦话。",
+      "refresh": "刷新梦境记录",
+      "loading": "正在加载梦境记录…",
+      "loadingMore": "正在加载下一页…",
+      "loadFailed": "梦境记录加载失败。",
+      "loadMoreFailed": "下一页加载失败。",
+      "retry": "重试",
+      "previousPage": "上一页",
+      "nextPage": "下一页",
+      "jumpToPage": "跳转到第 {{page}} 页",
+      "pageIndicator": "第 {{page}} / {{total}} 页",
+      "empty": "还没有历史梦境。宠物睡着并完成一次梦境后会显示在这里。",
+      "untitled": "未命名梦境",
+      "noSleepTalk": "这条历史记录没有保存梦话。",
+      "noImage": "没有梦境图片",
+      "openImage": "打开原图",
+      "imageAlt": "梦境画面",
+      "creativePrompt": "创作提示词",
+      "effectivePrompt": "实际有效提示词",
+      "defaultPrompt": "未自定义，使用内置随机梦境提示词。",
+      "notAvailable": "历史记录未保存该字段。",
+      "keywords": "梦境关键词",
+      "dream": "梦境结果",
+      "sleepTalk": "梦话",
+      "unknown": "未知",
+      "emotions": {
+        "pleasant": "愉快",
+        "calm": "平静",
+        "tense": "紧张",
+        "afraid": "害怕"
+      }
+    }
   },
   "memory": {
     "desc": "宠物的长期记忆保存在 ~/.open-cowork/pets/MEMORY.md，每行一条。和宠物聊天时，它会自己把值得记住的信息（称呼、喜好、正在做的事等）悄悄记下来，之后的对话都会带着这些记忆。你也可以在这里手动添加、删除，或直接编辑文件。",
@@ -86,6 +121,20 @@
     "model": "对话模型",
     "modelPlaceholder": "选择对话模型",
     "noChatModels": "没有可用的对话模型，请先在「服务商」中启用。",
+    "reasoningEffort": "推理等级",
+    "reasoningDisabled": "关闭思考",
+    "reasoningHint": "宠物默认保持快速回复；选择等级后才会启用该模型的思考能力。",
+    "reasoningUnavailable": "当前模型支持思考，但没有可配置的推理等级。",
+    "reasoningLevels": {
+      "none": "无",
+      "minimal": "极低",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "max": "极高",
+      "xhigh": "超高",
+      "ultra": "极致"
+    },
     "prompt": "人设提示词",
     "promptHint": "支持双大括号占位符：name（宠物名字）、status（实时状态）、project（绑定项目信息）。保持内置文本不动即使用默认人设。",
     "resetPrompt": "恢复内置",
@@ -296,7 +345,8 @@
     "swim": "游泳",
     "zen": "发呆",
     "play": "玩耍",
-    "held": "拎起"
+    "held": "拎起",
+    "report-time": "报时"
   },
   "menu": {
     "feed": "喂食",
@@ -345,6 +395,7 @@
     "played": ["太好玩了！", "再来一次！", "哇~"],
     "sleepy": ["晚安……", "Zzz……", "先睡个觉……"],
     "wake": ["早上好！", "我醒啦！", "错过什么了吗？"],
+    "reportTime": ["现在是 {{time}}~", "叮咚，{{time}} 到啦！", "时间到，当前是 {{time}}。"],
     "workStart": ["打工去喽，回头见~", "赚金币去啦！"],
     "studyStart": ["上学去啦，等我好消息~", "学习时间到！"],
     "workDone": "我回来啦！赚了 {{coins}} 金币~",

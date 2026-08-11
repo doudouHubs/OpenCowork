@@ -7,7 +7,9 @@ export interface PetSpriteBitmapNormalizationResult {
   subjectBounds: PetSpriteBounds
 }
 
-const VISIBLE_ALPHA_THRESHOLD = 8
+const BOUND_ALPHA_THRESHOLD = 1
+const EDGE_FRAGMENT_ALPHA_THRESHOLD = 8
+const LOW_ALPHA_EFFECT_THRESHOLD = 64
 const EDGE_FRAGMENT_MAX_AREA_RATIO = 0.04
 const EDGE_FRAGMENT_MIN_AREA = 64
 const EDGE_FRAGMENT_MAX_SPAN_RATIO = 0.12
@@ -18,6 +20,7 @@ interface EdgeComponent {
   area: number
   width: number
   height: number
+  minimumAlpha: number
   touches: {
     left: boolean
     right: boolean
@@ -33,7 +36,8 @@ function removeEdgeBleedFragments(bitmap: Buffer, width: number, height: number)
   const edgeComponents: EdgeComponent[] = []
   let largestArea = 0
 
-  const isVisible = (pixel: number): boolean => bitmap[pixel * 4 + 3] > VISIBLE_ALPHA_THRESHOLD
+  const isVisible = (pixel: number): boolean =>
+    bitmap[pixel * 4 + 3] > EDGE_FRAGMENT_ALPHA_THRESHOLD
 
   // 先按 8 邻域收集主体和贴边区域；只暂存贴边区域的像素，避免为大主体复制整张图。
   for (let start = 0; start < pixelCount; start += 1) {
@@ -45,6 +49,7 @@ function removeEdgeBleedFragments(bitmap: Buffer, width: number, height: number)
     let minY = height
     let maxX = -1
     let maxY = -1
+    let minimumAlpha = 255
     const touches = { left: false, right: false, top: false, bottom: false }
     visited[start] = 1
     queue[tail] = start
@@ -59,6 +64,7 @@ function removeEdgeBleedFragments(bitmap: Buffer, width: number, height: number)
       minY = Math.min(minY, y)
       maxX = Math.max(maxX, x)
       maxY = Math.max(maxY, y)
+      minimumAlpha = Math.min(minimumAlpha, bitmap[pixel * 4 + 3])
       if (x === 0) touches.left = true
       if (x === width - 1) touches.right = true
       if (y === 0) touches.top = true
@@ -88,6 +94,7 @@ function removeEdgeBleedFragments(bitmap: Buffer, width: number, height: number)
         area: tail,
         width: maxX - minX + 1,
         height: maxY - minY + 1,
+        minimumAlpha,
         touches
       })
     }
@@ -105,6 +112,8 @@ function removeEdgeBleedFragments(bitmap: Buffer, width: number, height: number)
   for (const component of edgeComponents) {
     // 最大连通区域视为宠物主体，即使主体贴边也不能被清理。
     if (component.area >= largestArea || component.area > maxArea) continue
+    // 低 alpha 贴边组件更可能是烟雾、蒸汽或柔光，不把它们当作序列图串格残片。
+    if (component.minimumAlpha <= LOW_ALPHA_EFFECT_THRESHOLD) continue
     if (
       (component.touches.left && component.width > maxSpan) ||
       (component.touches.right && component.width > maxSpan) ||
@@ -139,7 +148,7 @@ export function findPetSpriteSubjectBounds(
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const alpha = bitmap[(y * width + x) * 4 + 3]
-      if (alpha <= VISIBLE_ALPHA_THRESHOLD) continue
+      if (alpha <= BOUND_ALPHA_THRESHOLD) continue
       minX = Math.min(minX, x)
       minY = Math.min(minY, y)
       maxX = Math.max(maxX, x)

@@ -2,12 +2,17 @@ import { app, nativeImage } from 'electron'
 import { randomUUID } from 'crypto'
 import { readFile, writeFile } from 'fs/promises'
 import { dirname, extname, join, parse } from 'path'
-import { applyPetChromaKey, type PetChromaKeyStats } from '../image/pet-chroma-key'
+import {
+  applyPetChromaKey,
+  type PetChromaKeyColor,
+  type PetChromaKeyStats
+} from '../image/pet-chroma-key'
 import { registerMessagePackHandler } from './messagepack-handler'
 
 interface PetChromaKeyArgs {
   filePath?: string
   data?: string
+  keyColor?: string
 }
 
 interface PetChromaKeyResponse {
@@ -36,6 +41,19 @@ function buildOutputPath(sourcePath: string): string {
   )
 }
 
+function parseKeyColor(value: unknown): PetChromaKeyColor | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') throw new Error('Pet chroma-key color must be a hex string.')
+  const match = /^#?([0-9a-f]{6})$/i.exec(value.trim())
+  if (!match) throw new Error(`Invalid pet chroma-key color: ${value}`)
+  const hex = match[1]
+  return {
+    red: Number.parseInt(hex.slice(0, 2), 16),
+    green: Number.parseInt(hex.slice(2, 4), 16),
+    blue: Number.parseInt(hex.slice(4, 6), 16)
+  }
+}
+
 async function handlePetChromaKey(args: PetChromaKeyArgs): Promise<PetChromaKeyResponse> {
   try {
     const source = await readSource(args)
@@ -43,7 +61,9 @@ async function handlePetChromaKey(args: PetChromaKeyArgs): Promise<PetChromaKeyR
     if (image.isEmpty()) throw new Error('Failed to decode the generated pet image.')
 
     const { width, height } = image.getSize()
-    const keyed = applyPetChromaKey(image.toBitmap(), width, height)
+    const keyed = applyPetChromaKey(image.toBitmap(), width, height, {
+      expectedKeyColor: parseKeyColor(args.keyColor)
+    })
     const outputImage = nativeImage.createFromBitmap(keyed.bitmap, {
       width,
       height,
@@ -62,6 +82,7 @@ async function handlePetChromaKey(args: PetChromaKeyArgs): Promise<PetChromaKeyR
       height,
       mode: keyed.stats.mode,
       keyColor: keyed.stats.keyColor,
+      keyColorSource: keyed.stats.keyColorSource,
       borderCoverage: Number(keyed.stats.borderCoverage.toFixed(3)),
       transparentRatio: Number(keyed.stats.transparentRatio.toFixed(3)),
       partialAlphaRatio: Number(keyed.stats.partialAlphaRatio.toFixed(3))

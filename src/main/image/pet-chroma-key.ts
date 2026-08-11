@@ -1,6 +1,13 @@
+export interface PetChromaKeyColor {
+  red: number
+  green: number
+  blue: number
+}
+
 export interface PetChromaKeyStats {
   mode: 'already-transparent' | 'chroma-keyed'
-  keyColor?: { red: number; green: number; blue: number }
+  keyColor?: PetChromaKeyColor
+  keyColorSource?: 'expected' | 'border-sampled'
   borderCoverage: number
   transparentRatio: number
   partialAlphaRatio: number
@@ -11,21 +18,19 @@ export interface PetChromaKeyResult {
   stats: PetChromaKeyStats
 }
 
+export interface PetChromaKeyOptions {
+  expectedKeyColor?: PetChromaKeyColor
+}
+
 const TRANSPARENT_ALPHA = 8
 const EXISTING_ALPHA_RATIO = 0.01
-const MIN_GREEN_BORDER_COVERAGE = 0.4
+const MIN_BORDER_COVERAGE = 0.4
 const MIN_TRANSPARENT_RATIO = 0.05
 const MAX_TRANSPARENT_RATIO = 0.92
-const GREEN_MIN = 70
-const GREEN_DOMINANCE_MIN = 24
-const KEY_DISTANCE_INNER = 42
-const KEY_DISTANCE_OUTER = 138
-
-interface RgbColor {
-  red: number
-  green: number
-  blue: number
-}
+const MIN_CHROMA_SATURATION = 64
+const MIN_KEY_EVIDENCE_RATIO = 0.001
+const KEY_CHANNEL_DISTANCE_INNER = 32
+const KEY_CHANNEL_DISTANCE_OUTER = 128
 
 function clampByte(value: number): number {
   return Math.max(0, Math.min(255, Math.round(value)))
@@ -36,7 +41,7 @@ function smoothstep(value: number): number {
   return normalized * normalized * (3 - 2 * normalized)
 }
 
-function readRgb(bitmap: Buffer, offset: number): RgbColor {
+function readRgb(bitmap: Buffer, offset: number): PetChromaKeyColor {
   return {
     blue: bitmap[offset],
     green: bitmap[offset + 1],
@@ -44,16 +49,43 @@ function readRgb(bitmap: Buffer, offset: number): RgbColor {
   }
 }
 
-function isGreenScreenPixel(color: RgbColor): boolean {
-  const competingChannel = Math.max(color.red, color.blue)
-  return color.green >= GREEN_MIN && color.green - competingChannel >= GREEN_DOMINANCE_MIN
+function readAlpha(bitmap: Buffer, offset: number): number {
+  return bitmap[offset + 3]
 }
 
-function colorDistance(left: RgbColor, right: RgbColor): number {
-  const red = left.red - right.red
-  const green = left.green - right.green
-  const blue = left.blue - right.blue
-  return Math.sqrt(red * red + green * green + blue * blue)
+function maxChannelDistance(left: PetChromaKeyColor, right: PetChromaKeyColor): number {
+  return Math.max(
+    Math.abs(left.red - right.red),
+    Math.abs(left.green - right.green),
+    Math.abs(left.blue - right.blue)
+  )
+}
+
+function isSaturatedColor(color: PetChromaKeyColor): boolean {
+  const maximum = Math.max(color.red, color.green, color.blue)
+  const minimum = Math.min(color.red, color.green, color.blue)
+  return maximum - minimum >= MIN_CHROMA_SATURATION
+}
+
+function isKeyMatch(color: PetChromaKeyColor, keyColor: PetChromaKeyColor): boolean {
+  return maxChannelDistance(color, keyColor) <= KEY_CHANNEL_DISTANCE_OUTER
+}
+
+function calculateChromaAlpha(color: PetChromaKeyColor, keyColor: PetChromaKeyColor): number {
+  // 每个颜色通道独立判断，使用最远通道作为前景证据，避免欧氏距离把单通道色差平均掉。
+  const channelDistances = [
+    Math.abs(color.red - keyColor.red),
+    Math.abs(color.green - keyColor.green),
+    Math.abs(color.blue - keyColor.blue)
+  ]
+  return Math.max(
+    ...channelDistances.map((distance) =>
+      smoothstep(
+        (distance - KEY_CHANNEL_DISTANCE_INNER) /
+          (KEY_CHANNEL_DISTANCE_OUTER - KEY_CHANNEL_DISTANCE_INNER)
+      )
+    )
+  )
 }
 
 function collectBorderOffsets(width: number, height: number): number[] {
@@ -69,27 +101,44 @@ function collectBorderOffsets(width: number, height: number): number[] {
   return offsets
 }
 
-function resolveGreenScreenKey(
+function calculateTransparentRatio(bitmap: Buffer, pixelCount: number): number {
+  let transparentPixels = 0
+  for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+    if (readAlpha(bitmap, pixel * 4) <= TRANSPARENT_ALPHA) transparentPixels += 1
+  }
+  return transparentPixels / Math.max(1, pixelCount)
+}
+
+function calculatePartialAlphaRatio(bitmap: Buffer, pixelCount: number): number {
+  let partialPixels = 0
+  for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+    const alpha = readAlpha(bitmap, pixel * 4)
+    if (alpha > TRANSPARENT_ALPHA && alpha < 250) partialPixels += 1
+  }
+  return partialPixels / Math.max(1, pixelCount)
+}
+
+function hasUsefulAlpha(bitmap: Buffer, pixelCount: number): boolean {
+  return calculateTransparentRatio(bitmap, pixelCount) >= EXISTING_ALPHA_RATIO
+}
+
+function sampleBorderKeyColor(
   bitmap: Buffer,
   width: number,
   height: number
-): { color: RgbColor; borderCoverage: number } {
+): { color: PetChromaKeyColor; borderCoverage: number } | null {
   const borderOffsets = collectBorderOffsets(width, height)
-  const candidates = borderOffsets
-    .map((offset) => readRgb(bitmap, offset))
-    .filter(isGreenScreenPixel)
+  const candidates = borderOffsets.filter((offset) => {
+    const alpha = readAlpha(bitmap, offset)
+    return alpha >= 128 && isSaturatedColor(readRgb(bitmap, offset))
+  })
   const borderCoverage = candidates.length / Math.max(1, borderOffsets.length)
+  if (borderCoverage < MIN_BORDER_COVERAGE) return null
 
-  // 绿幕必须占据画布边缘的大部分区域，否则继续抠图很可能误伤主体。
-  if (borderCoverage < MIN_GREEN_BORDER_COVERAGE) {
-    throw new Error(
-      `Generated image does not contain a reliable green-screen border (${Math.round(borderCoverage * 100)}%).`
-    )
-  }
-
-  const buckets = new Map<string, RgbColor & { count: number }>()
-  for (const color of candidates) {
-    const key = `${Math.round(color.red / 24)}-${Math.round(color.green / 24)}-${Math.round(color.blue / 24)}`
+  const buckets = new Map<string, PetChromaKeyColor & { count: number }>()
+  for (const offset of candidates) {
+    const color = readRgb(bitmap, offset)
+    const key = `${Math.floor(color.red / 24)}-${Math.floor(color.green / 24)}-${Math.floor(color.blue / 24)}`
     const bucket = buckets.get(key) ?? { red: 0, green: 0, blue: 0, count: 0 }
     bucket.red += color.red
     bucket.green += color.green
@@ -98,8 +147,8 @@ function resolveGreenScreenKey(
     buckets.set(key, bucket)
   }
 
-  const dominant = Array.from(buckets.values()).sort((a, b) => b.count - a.count)[0]
-  if (!dominant) throw new Error('Unable to sample the generated green-screen color.')
+  const dominant = Array.from(buckets.values()).sort((left, right) => right.count - left.count)[0]
+  if (!dominant) return null
 
   return {
     color: {
@@ -111,126 +160,139 @@ function resolveGreenScreenKey(
   }
 }
 
-function hasUsefulAlpha(bitmap: Buffer, pixelCount: number): boolean {
-  let transparentPixels = 0
+function countKeyEvidence(bitmap: Buffer, pixelCount: number, keyColor: PetChromaKeyColor): number {
+  let matches = 0
   for (let pixel = 0; pixel < pixelCount; pixel += 1) {
-    if (bitmap[pixel * 4 + 3] < 250) transparentPixels += 1
+    const offset = pixel * 4
+    if (
+      readAlpha(bitmap, offset) > TRANSPARENT_ALPHA &&
+      isKeyMatch(readRgb(bitmap, offset), keyColor)
+    ) {
+      matches += 1
+    }
   }
-  return transparentPixels / pixelCount >= EXISTING_ALPHA_RATIO
+  return matches / Math.max(1, pixelCount)
 }
 
-function isKeyCandidate(bitmap: Buffer, pixel: number, keyColor: RgbColor): boolean {
-  const color = readRgb(bitmap, pixel * 4)
-  return isGreenScreenPixel(color) && colorDistance(color, keyColor) <= KEY_DISTANCE_OUTER
-}
-
-function collectEdgeConnectedKeyPixels(
+function resolveKeyColor(
   bitmap: Buffer,
   width: number,
   height: number,
-  keyColor: RgbColor
-): Uint8Array {
-  const pixelCount = width * height
-  const connected = new Uint8Array(pixelCount)
-  const queue = new Int32Array(pixelCount)
-  let head = 0
-  let tail = 0
-
-  const enqueue = (pixel: number): void => {
-    if (connected[pixel] || !isKeyCandidate(bitmap, pixel, keyColor)) return
-    connected[pixel] = 1
-    queue[tail] = pixel
-    tail += 1
+  expectedKeyColor: PetChromaKeyColor | undefined
+): {
+  color: PetChromaKeyColor
+  borderCoverage: number
+  source: 'expected' | 'border-sampled'
+} | null {
+  const borderOffsets = collectBorderOffsets(width, height)
+  let expectedCandidate:
+    { color: PetChromaKeyColor; borderCoverage: number; source: 'expected' } | undefined
+  if (expectedKeyColor) {
+    const matchingBorderPixels = borderOffsets.filter((offset) => {
+      return (
+        readAlpha(bitmap, offset) >= 128 && isKeyMatch(readRgb(bitmap, offset), expectedKeyColor)
+      )
+    }).length
+    const borderCoverage = matchingBorderPixels / Math.max(1, borderOffsets.length)
+    // 即使 PNG 边缘已经透明，只要内部仍有足够的期望幕布色，也必须继续全图处理。
+    if (countKeyEvidence(bitmap, width * height, expectedKeyColor) >= MIN_KEY_EVIDENCE_RATIO) {
+      expectedCandidate = { color: expectedKeyColor, borderCoverage, source: 'expected' }
+    }
   }
 
-  for (let x = 0; x < width; x += 1) {
-    enqueue(x)
-    enqueue((height - 1) * width + x)
+  const sampled = sampleBorderKeyColor(bitmap, width, height)
+  if (expectedCandidate && expectedCandidate.borderCoverage >= MIN_BORDER_COVERAGE) {
+    return expectedCandidate
   }
-  for (let y = 1; y < height - 1; y += 1) {
-    enqueue(y * width)
-    enqueue(y * width + width - 1)
+  if (sampled) {
+    return {
+      color: sampled.color,
+      borderCoverage: sampled.borderCoverage,
+      source: 'border-sampled'
+    }
   }
-
-  // 仅从画布边缘向内扩张，角色内部即使存在绿色也不会被全局颜色替换直接挖空。
-  while (head < tail) {
-    const pixel = queue[head]
-    head += 1
-    const x = pixel % width
-    const y = Math.floor(pixel / width)
-    if (x > 0) enqueue(pixel - 1)
-    if (x + 1 < width) enqueue(pixel + 1)
-    if (y > 0) enqueue(pixel - width)
-    if (y + 1 < height) enqueue(pixel + width)
-  }
-
-  return connected
+  return expectedCandidate ?? null
 }
 
-function recoverForegroundChannel(observed: number, background: number, alpha: number): number {
-  if (alpha <= 0.08) return 0
-  return clampByte((observed - (1 - alpha) * background) / alpha)
+function recoverForegroundChannel(
+  observed: number,
+  background: number,
+  chromaAlpha: number
+): number {
+  if (chromaAlpha <= 0.08) return observed
+  return clampByte((observed - (1 - chromaAlpha) * background) / chromaAlpha)
+}
+
+function buildTransparentStats(bitmap: Buffer, pixelCount: number): PetChromaKeyStats {
+  return {
+    mode: 'already-transparent',
+    borderCoverage: 0,
+    transparentRatio: calculateTransparentRatio(bitmap, pixelCount),
+    partialAlphaRatio: calculatePartialAlphaRatio(bitmap, pixelCount)
+  }
 }
 
 export function applyPetChromaKey(
   source: Buffer,
   width: number,
-  height: number
+  height: number,
+  options: PetChromaKeyOptions = {}
 ): PetChromaKeyResult {
   if (width <= 0 || height <= 0 || source.length !== width * height * 4) {
     throw new Error('Invalid BGRA bitmap dimensions for pet chroma keying.')
   }
 
   const pixelCount = width * height
-  if (hasUsefulAlpha(source, pixelCount)) {
-    return {
-      bitmap: Buffer.from(source),
-      stats: {
-        mode: 'already-transparent',
-        borderCoverage: 0,
-        transparentRatio: 0,
-        partialAlphaRatio: 0
-      }
+  const sourceHasAlpha = hasUsefulAlpha(source, pixelCount)
+  const resolved = resolveKeyColor(source, width, height, options.expectedKeyColor)
+  if (!resolved) {
+    if (sourceHasAlpha) {
+      return { bitmap: Buffer.from(source), stats: buildTransparentStats(source, pixelCount) }
     }
+    throw new Error(
+      'Generated image does not contain a reliable chroma-key border or transparent background.'
+    )
   }
 
-  const { color: keyColor, borderCoverage } = resolveGreenScreenKey(source, width, height)
-  const connected = collectEdgeConnectedKeyPixels(source, width, height, keyColor)
   const output = Buffer.from(source)
-  let transparentPixels = 0
+  let removedPixels = 0
   let partialAlphaPixels = 0
 
   for (let pixel = 0; pixel < pixelCount; pixel += 1) {
-    if (!connected[pixel]) continue
     const offset = pixel * 4
-    const observed = readRgb(source, offset)
-    const distance = colorDistance(observed, keyColor)
-    const alpha = smoothstep(
-      (distance - KEY_DISTANCE_INNER) / (KEY_DISTANCE_OUTER - KEY_DISTANCE_INNER)
-    )
+    const sourceAlpha = readAlpha(source, offset)
+    if (sourceAlpha <= TRANSPARENT_ALPHA) continue
 
-    output[offset + 3] = clampByte(alpha * 255)
-    if (output[offset + 3] <= TRANSPARENT_ALPHA) {
+    const observed = readRgb(source, offset)
+    const chromaAlpha = calculateChromaAlpha(observed, resolved.color)
+    if (chromaAlpha >= 1) continue
+
+    // 原始 alpha 表示烟雾、蒸汽等透明效果；色键只允许进一步减少它，不能覆盖它。
+    const outputAlpha = clampByte(sourceAlpha * chromaAlpha)
+    output[offset + 3] = outputAlpha
+    if (outputAlpha <= TRANSPARENT_ALPHA) {
       output[offset] = 0
       output[offset + 1] = 0
       output[offset + 2] = 0
-      transparentPixels += 1
+      removedPixels += 1
       continue
     }
 
-    if (output[offset + 3] < 250) {
-      // 从混合色中反推前景色，避免浅色毛发边缘残留绿色溢色。
-      output[offset] = recoverForegroundChannel(observed.blue, keyColor.blue, alpha)
-      output[offset + 1] = recoverForegroundChannel(observed.green, keyColor.green, alpha)
-      output[offset + 2] = recoverForegroundChannel(observed.red, keyColor.red, alpha)
-      partialAlphaPixels += 1
-    }
+    // 只对色键边缘做逐通道反混合，避免纯透明烟雾被强制恢复成异常亮色。
+    output[offset] = recoverForegroundChannel(observed.blue, resolved.color.blue, chromaAlpha)
+    output[offset + 1] = recoverForegroundChannel(observed.green, resolved.color.green, chromaAlpha)
+    output[offset + 2] = recoverForegroundChannel(observed.red, resolved.color.red, chromaAlpha)
+    if (outputAlpha < 250) partialAlphaPixels += 1
   }
 
-  const transparentRatio = transparentPixels / pixelCount
-  if (transparentRatio < MIN_TRANSPARENT_RATIO || transparentRatio > MAX_TRANSPARENT_RATIO) {
+  const removedRatio = removedPixels / Math.max(1, pixelCount)
+  const transparentRatio = calculateTransparentRatio(output, pixelCount)
+  if (
+    removedRatio > MAX_TRANSPARENT_RATIO ||
+    (!sourceHasAlpha && transparentRatio < MIN_TRANSPARENT_RATIO)
+  ) {
     throw new Error(
-      `Green-screen removal produced an unsafe transparent area (${Math.round(transparentRatio * 100)}%).`
+      `Chroma-key removal produced an unsafe transparent area (${Math.round(transparentRatio * 100)}%).`
     )
   }
 
@@ -238,10 +300,11 @@ export function applyPetChromaKey(
     bitmap: output,
     stats: {
       mode: 'chroma-keyed',
-      keyColor,
-      borderCoverage,
+      keyColor: resolved.color,
+      keyColorSource: resolved.source,
+      borderCoverage: resolved.borderCoverage,
       transparentRatio,
-      partialAlphaRatio: partialAlphaPixels / pixelCount
+      partialAlphaRatio: partialAlphaPixels / Math.max(1, pixelCount)
     }
   }
 }

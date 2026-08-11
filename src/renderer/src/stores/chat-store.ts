@@ -440,6 +440,8 @@ function dbCreateProject(project: Project): void {
     workingFolder: project.workingFolder,
     sshConnectionId: project.sshConnectionId,
     pluginId: project.pluginId,
+    providerId: project.providerId,
+    modelId: project.modelId,
     pinned: project.pinned,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt
@@ -1343,7 +1345,12 @@ interface ChatStore {
   setActiveProject: (id: string | null) => void
   setActiveProjectHome: (id: string | null) => void
   createProject: (
-    input?: Partial<Pick<Project, 'name' | 'workingFolder' | 'sshConnectionId' | 'pluginId'>>
+    input?: Partial<
+      Pick<
+        Project,
+        'name' | 'workingFolder' | 'sshConnectionId' | 'pluginId' | 'providerId' | 'modelId'
+      >
+    >
   ) => Promise<string>
   renameProject: (projectId: string, name: string) => void
   deleteProject: (projectId: string) => Promise<void>
@@ -1355,6 +1362,7 @@ interface ChatStore {
       sshConnectionId: string | null
     }>
   ) => void
+  updateProjectModel: (projectId: string, providerId: string | null, modelId: string | null) => void
 
   // Session CRUD
   createSession: (
@@ -1470,6 +1478,8 @@ interface ProjectRow {
   working_folder: string | null
   ssh_connection_id: string | null
   plugin_id?: string | null
+  provider_id?: string | null
+  model_id?: string | null
   pinned: number
   session_count?: number
 }
@@ -1554,6 +1564,11 @@ function normalizeSessionModelSelectionMode(
   return 'inherit'
 }
 
+function normalizeSessionMode(value: string): SessionMode {
+  // 旧版本曾持久化 readonly；该模式已合并到 chat，读取时归一化而不改数据库结构。
+  return value === 'readonly' ? 'chat' : (value as SessionMode)
+}
+
 function rowToProject(row: ProjectRow): Project {
   return {
     id: row.id,
@@ -1563,6 +1578,8 @@ function rowToProject(row: ProjectRow): Project {
     workingFolder: row.working_folder ?? undefined,
     sshConnectionId: row.ssh_connection_id ?? undefined,
     pluginId: row.plugin_id ?? undefined,
+    providerId: row.provider_id ?? undefined,
+    modelId: row.model_id ?? undefined,
     pinned: row.pinned === 1,
     sessionCount: row.session_count
   }
@@ -1576,7 +1593,7 @@ function rowToSession(row: SessionRow, messages: UnifiedMessage[] = []): Session
     id: row.id,
     title: row.title,
     icon: row.icon ?? undefined,
-    mode: row.mode as SessionMode,
+    mode: normalizeSessionMode(row.mode),
     messages,
     messageCount,
     messagesLoaded: messages.length > 0 || messageCount === 0,
@@ -2678,6 +2695,8 @@ export const useChatStore = create<ChatStore>()(
         workingFolder: input?.workingFolder ?? null,
         sshConnectionId: input?.sshConnectionId ?? null,
         pluginId: input?.pluginId ?? null,
+        providerId: input?.providerId ?? null,
+        modelId: input?.modelId ?? null,
         pinned: false,
         createdAt: now,
         updatedAt: now
@@ -2704,6 +2723,8 @@ export const useChatStore = create<ChatStore>()(
           workingFolder: payload.workingFolder ?? undefined,
           sshConnectionId: payload.sshConnectionId ?? undefined,
           pluginId: payload.pluginId ?? undefined,
+          providerId: payload.providerId ?? undefined,
+          modelId: payload.modelId ?? undefined,
           pinned: false
         }
         set((state) => {
@@ -2924,6 +2945,39 @@ export const useChatStore = create<ChatStore>()(
           updatedAt: now
         })
       }
+    },
+
+    updateProjectModel: (projectId, providerId, modelId) => {
+      const current = get().projects.find((project) => project.id === projectId)
+      if (!current) return
+
+      // 项目模型只决定后续新会话的默认绑定，已有会话保留自己的模型快照，避免历史会话被隐式改写。
+      const normalizedProviderId = providerId?.trim() || null
+      const normalizedModelId = modelId?.trim() || null
+      const nextProviderId = normalizedProviderId && normalizedModelId ? normalizedProviderId : null
+      const nextModelId = normalizedProviderId && normalizedModelId ? normalizedModelId : null
+
+      if (
+        (current.providerId ?? null) === nextProviderId &&
+        (current.modelId ?? null) === nextModelId
+      ) {
+        return
+      }
+
+      const now = Date.now()
+      set((state) => {
+        const project = state.projects.find((item) => item.id === projectId)
+        if (!project) return
+        project.providerId = nextProviderId ?? undefined
+        project.modelId = nextModelId ?? undefined
+        project.updatedAt = now
+      })
+
+      dbUpdateProject(projectId, {
+        providerId: nextProviderId,
+        modelId: nextModelId,
+        updatedAt: now
+      })
     },
 
     loadRecentSessionMessages: async (sessionId, force = false, limit) => {

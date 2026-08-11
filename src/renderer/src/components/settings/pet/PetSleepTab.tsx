@@ -47,9 +47,7 @@ export function PetSleepTab(): React.JSX.Element {
   const prompt = usePetDreamStore((state) => state.prompt)
   const keywords = usePetDreamStore((state) => state.keywords)
   const sleepTalkMinLength = usePetDreamStore((state) => state.sleepTalkMinLength)
-  const bubbleMinDurationSeconds = usePetDreamStore(
-    (state) => state.bubbleMinDurationSeconds
-  )
+  const bubbleMinDurationSeconds = usePetDreamStore((state) => state.bubbleMinDurationSeconds)
   const [dreamHydrated, setDreamHydrated] = useState(usePetDreamStore.persist.hasHydrated())
   const draftDirtyRef = useRef(false)
 
@@ -57,9 +55,7 @@ export function PetSleepTab(): React.JSX.Element {
   const [promptDraft, setPromptDraft] = useState(prompt || BUILTIN_PET_DREAM_PROMPT)
   const [keywordsDraft, setKeywordsDraft] = useState(keywords)
   const [sleepTalkMinLengthDraft, setSleepTalkMinLengthDraft] = useState(sleepTalkMinLength)
-  const [bubbleMinDurationDraft, setBubbleMinDurationDraft] = useState(
-    bubbleMinDurationSeconds
-  )
+  const [bubbleMinDurationDraft, setBubbleMinDurationDraft] = useState(bubbleMinDurationSeconds)
   const [imageSelection, setImageSelection] = useState(
     activeImageProviderId && activeImageModelId
       ? toModelValue(activeImageProviderId, activeImageModelId)
@@ -94,14 +90,7 @@ export function PetSleepTab(): React.JSX.Element {
     setKeywordsDraft(keywords)
     setSleepTalkMinLengthDraft(sleepTalkMinLength)
     setBubbleMinDurationDraft(bubbleMinDurationSeconds)
-  }, [
-    bubbleMinDurationSeconds,
-    dreamEnabled,
-    dreamHydrated,
-    keywords,
-    prompt,
-    sleepTalkMinLength
-  ])
+  }, [bubbleMinDurationSeconds, dreamEnabled, dreamHydrated, keywords, prompt, sleepTalkMinLength])
 
   useEffect(() => {
     setImageSelection(
@@ -116,8 +105,7 @@ export function PetSleepTab(): React.JSX.Element {
     const normalizedPrompt = promptDraft.trim()
     const nextConfig: PetDreamConfig = {
       dreamEnabled: enabledDraft,
-      prompt:
-        normalizedPrompt === BUILTIN_PET_DREAM_PROMPT.trim() ? '' : normalizedPrompt,
+      prompt: normalizedPrompt === BUILTIN_PET_DREAM_PROMPT.trim() ? '' : normalizedPrompt,
       keywords: keywordsDraft.trim(),
       sleepTalkMinLength: sleepTalkMinLengthDraft,
       bubbleMinDurationSeconds: bubbleMinDurationDraft
@@ -269,9 +257,7 @@ export function PetSleepTab(): React.JSX.Element {
           rows={9}
           className="text-xs leading-relaxed"
         />
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          {t('sleep.promptHint')}
-        </p>
+        <p className="text-[11px] leading-relaxed text-muted-foreground">{t('sleep.promptHint')}</p>
         <div className="space-y-1.5 border-t border-border/50 pt-3">
           <p className="text-xs font-medium">{t('sleep.keywords')}</p>
           <Input

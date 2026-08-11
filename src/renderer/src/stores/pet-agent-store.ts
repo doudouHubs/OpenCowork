@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { ipcStorage } from '@renderer/lib/ipc/ipc-storage'
+import type { ReasoningEffortLevel } from '@renderer/lib/api/types'
 
 export type PetProactiveFreq = 'low' | 'medium' | 'high'
 
@@ -21,6 +22,8 @@ export const PET_PROACTIVE_DAILY_CAP: Record<PetProactiveFreq, number> = {
 export interface PetAgentConfig {
   providerId: string | null
   modelId: string | null
+  /** 为 null 时保持宠物的快速模式，否则使用选中的模型推理等级。 */
+  reasoningEffort: ReasoningEffortLevel | null
   /** Empty string means the built-in prompt is used. */
   systemPrompt: string
   projectId: string | null
@@ -66,6 +69,7 @@ export const usePetAgentStore = create<PetAgentStore>()(
     (set) => ({
       providerId: null,
       modelId: null,
+      reasoningEffort: null,
       systemPrompt: '',
       projectId: null,
       projectName: null,
@@ -90,6 +94,7 @@ export const usePetAgentStore = create<PetAgentStore>()(
       partialize: (state) => ({
         providerId: state.providerId,
         modelId: state.modelId,
+        reasoningEffort: state.reasoningEffort,
         systemPrompt: state.systemPrompt,
         projectId: state.projectId,
         projectName: state.projectName,

@@ -79,6 +79,8 @@ internal static class DbProjectTools
             var sshConnectionId = NormalizeOptional(JsonHelpers.GetString(parameters, "sshConnectionId"));
             var workingFolder = NormalizeOptional(JsonHelpers.GetString(parameters, "workingFolder"));
             var pluginId = NormalizeOptional(JsonHelpers.GetString(parameters, "pluginId"));
+            var providerId = NormalizeOptional(JsonHelpers.GetString(parameters, "providerId"));
+            var modelId = NormalizeOptional(JsonHelpers.GetString(parameters, "modelId"));
             var pinned = JsonHelpers.GetBool(parameters, "pinned", false) ? 1 : 0;
             var createdAt = JsonHelpers.GetLong(parameters, "createdAt", now);
             var updatedAt = JsonHelpers.GetLong(parameters, "updatedAt", now);
@@ -105,6 +107,8 @@ internal static class DbProjectTools
                 WorkingFolder = workingFolder,
                 SshConnectionId = sshConnectionId,
                 PluginId = pluginId,
+                ProviderId = providerId,
+                ModelId = modelId,
                 Pinned = pinned,
                 CreatedAt = createdAt,
                 UpdatedAt = updatedAt
@@ -300,8 +304,8 @@ internal static class DbProjectTools
     }
 
     private const string ProjectSelectSql = """
-        SELECT p.id, p.name, p.working_folder, p.ssh_connection_id, p.plugin_id, p.pinned,
-               p.created_at, p.updated_at,
+        SELECT p.id, p.name, p.working_folder, p.ssh_connection_id, p.plugin_id,
+               p.provider_id, p.model_id, p.pinned, p.created_at, p.updated_at,
                (SELECT COUNT(*) FROM sessions s WHERE s.project_id = p.id) AS session_count
           FROM projects p
         """;
@@ -367,10 +371,12 @@ internal static class DbProjectTools
                 WorkingFolder = GetNullableString(reader, 2),
                 SshConnectionId = GetNullableString(reader, 3),
                 PluginId = GetNullableString(reader, 4),
-                Pinned = reader.IsDBNull(5) ? 0 : reader.GetInt32(5),
-                CreatedAt = reader.GetInt64(6),
-                UpdatedAt = reader.GetInt64(7),
-                SessionCount = reader.IsDBNull(8) ? 0 : reader.GetInt32(8)
+                ProviderId = GetNullableString(reader, 5),
+                ModelId = GetNullableString(reader, 6),
+                Pinned = reader.IsDBNull(7) ? 0 : reader.GetInt32(7),
+                CreatedAt = reader.GetInt64(8),
+                UpdatedAt = reader.GetInt64(9),
+                SessionCount = reader.IsDBNull(10) ? 0 : reader.GetInt32(10)
             });
         }
 
@@ -387,9 +393,11 @@ internal static class DbProjectTools
             transaction,
             """
             INSERT INTO projects (
-              id, name, working_folder, ssh_connection_id, plugin_id, pinned, created_at, updated_at
+              id, name, working_folder, ssh_connection_id, plugin_id, provider_id, model_id,
+              pinned, created_at, updated_at
             ) VALUES (
-              $id, $name, $workingFolder, $sshConnectionId, $pluginId, $pinned, $createdAt, $updatedAt
+              $id, $name, $workingFolder, $sshConnectionId, $pluginId, $providerId, $modelId,
+              $pinned, $createdAt, $updatedAt
             )
             """,
             new DbSql.SqlParam("$id", row.Id),
@@ -397,6 +405,8 @@ internal static class DbProjectTools
             new DbSql.SqlParam("$workingFolder", row.WorkingFolder),
             new DbSql.SqlParam("$sshConnectionId", row.SshConnectionId),
             new DbSql.SqlParam("$pluginId", row.PluginId),
+            new DbSql.SqlParam("$providerId", row.ProviderId),
+            new DbSql.SqlParam("$modelId", row.ModelId),
             new DbSql.SqlParam("$pinned", row.Pinned),
             new DbSql.SqlParam("$createdAt", row.CreatedAt),
             new DbSql.SqlParam("$updatedAt", row.UpdatedAt));
@@ -416,6 +426,8 @@ internal static class DbProjectTools
                    working_folder = $workingFolder,
                    ssh_connection_id = $sshConnectionId,
                    plugin_id = $pluginId,
+                   provider_id = $providerId,
+                   model_id = $modelId,
                    pinned = $pinned,
                    updated_at = $updatedAt
              WHERE id = $id
@@ -424,6 +436,8 @@ internal static class DbProjectTools
             new DbSql.SqlParam("$workingFolder", row.WorkingFolder),
             new DbSql.SqlParam("$sshConnectionId", row.SshConnectionId),
             new DbSql.SqlParam("$pluginId", row.PluginId),
+            new DbSql.SqlParam("$providerId", row.ProviderId),
+            new DbSql.SqlParam("$modelId", row.ModelId),
             new DbSql.SqlParam("$pinned", row.Pinned),
             new DbSql.SqlParam("$updatedAt", row.UpdatedAt),
             new DbSql.SqlParam("$id", row.Id));
@@ -465,6 +479,20 @@ internal static class DbProjectTools
         {
             row.PluginId = pluginElement.ValueKind == JsonValueKind.String
                 ? NormalizeOptional(pluginElement.GetString())
+                : null;
+        }
+
+        if (patch.TryGetProperty("providerId", out var providerElement))
+        {
+            row.ProviderId = providerElement.ValueKind == JsonValueKind.String
+                ? NormalizeOptional(providerElement.GetString())
+                : null;
+        }
+
+        if (patch.TryGetProperty("modelId", out var modelElement))
+        {
+            row.ModelId = modelElement.ValueKind == JsonValueKind.String
+                ? NormalizeOptional(modelElement.GetString())
                 : null;
         }
 

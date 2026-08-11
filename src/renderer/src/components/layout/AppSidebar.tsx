@@ -747,12 +747,19 @@ export function AppSidebar(): React.JSX.Element {
                                 {t('sidebar.switchMode')}
                               </ContextMenuSubTrigger>
                               <ContextMenuSubContent>
-                                {sessionModeOptions
-                                  .filter((mode) => !session.projectId || mode !== 'chat')
-                                  .map((m) => (
+                                {(session.projectId ? sessionModeOptions : (['chat'] as const)).map(
+                                  (m) => (
                                     <ContextMenuItem
                                       key={m}
-                                      disabled={session.mode === m}
+                                      disabled={
+                                        session.mode === m ||
+                                        runningSessions[session.id] === 'running' ||
+                                        runningSessions[session.id] === 'retrying' ||
+                                        runningSubAgentSessionIds.has(session.id) ||
+                                        runningBackgroundSessionIds.has(session.id) ||
+                                        streamingSessionIds.has(session.id) ||
+                                        activeTeamSessionId === session.id
+                                      }
                                       onClick={() => {
                                         updateSessionMode(session.id, m)
                                         toast.success(t('sidebar_toast.switchedMode', { mode: m }))
@@ -761,7 +768,8 @@ export function AppSidebar(): React.JSX.Element {
                                       {modeIcons[m]}
                                       <span className="capitalize">{t(`sidebar.mode.${m}`)}</span>
                                     </ContextMenuItem>
-                                  ))}
+                                  )
+                                )}
                               </ContextMenuSubContent>
                             </ContextMenuSub>
                             <ContextMenuSeparator />
